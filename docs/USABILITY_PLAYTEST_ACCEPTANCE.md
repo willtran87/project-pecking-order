@@ -127,7 +127,9 @@ Every session also samples four common capabilities:
 Use a player unfamiliar with *Pecking Order*. Ask them to start a new campaign,
 complete First Clutch, find the current objective, explain why Feed Fund changed,
 identify the leading bottleneck, compare two disclosed options, and recover from
-one deliberately invited reversible route mistake. Do not define the insurance
+one deliberately invited reversible route mistake. If the player makes two
+consecutive off-specialty route changes, observe whether they notice and use the
+temporary recovery action without moderator prompting. Do not define the insurance
 or farm-corporate vocabulary for them.
 
 Pass when at least 80% of tasks and every critical task are completed unaided,

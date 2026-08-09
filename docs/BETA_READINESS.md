@@ -29,7 +29,7 @@ This document turns the beta-hardening backlog into acceptance criteria. It dist
 15. **Accessibility:** semantic actions, keyboard/controller focus restoration, global reduced motion, independent camera-motion and particle-density levels, bounded camera sensitivity, color-vision-safe cues, remapping, sanitized live narration, exact 16:9 canvas containment, and no-horizontal-overflow checks are release contracts. Settings exposes one of four persisted categories at a time, supports Left/Right category navigation, narrates only the active group, and remains contained at 150% interface scale with moderately expanded English copy across desktop, compact landscape, and portrait fixtures. Flockwatch's Capital page also clears its vertical scrollbar at 150%, keeps every briefing descendant inside the effective reading viewport, and presents cash, cost, and market information as short ledger rows instead of clipped paragraphs. Capital Blueprint, Campus Portfolio, and Campus Expansion independently pass 390x844, 150%, expanded-copy stress with wrapped headings, shrinkable selectors and controls, vertical-only planning, and every fixed economic action still reachable. Probation intake, between-shift reports, and final review pass the same portrait stress with shrinkable actions, a bounded challenge selector, and vertical-only modal reachability. Farm Mutual's Contract Board passes the same stress while preserving binder selection, pricing, accreditation, terms, negotiation state, and reachable fixed Sign/Decline actions. Facility commissioning and campus authorization/construction receipts also preserve their exact economic ledgers and both held actions under that stress through wrapped columns/headings, vertical-only documents, and responsive fixed rails. Character cutouts preserve their approved portrait, speaker identity, complete thought, filing note, and File Away action under the same stress, with equivalent semantic narration and reduced-motion behavior. This resilience contract does not claim localization support.
 16. **Playtestability:** deterministic seeds, challenge contracts, full-probation routes, multi-year matrices, runtime soaks, rendered Office fixtures, and the official browser client make regressions reproducible. Qualitative human playtests remain a release activity, not a code claim. The seven-focus playtest protocol separately measures comprehension, friction, pacing, fun, strategic depth, feedback clarity, and long-session fatigue against the exact candidate.
 17. **Balance:** integer-cent accounting, exact effect previews/receipts, authored route matrices, failure controls, atomic rejection, bounded queues/capacity, and deterministic campaign playthroughs protect solvency and strategic viability.
-18. **Release safeguards:** verified campaign backup/restore, strict save migrations, direct Pages preference bridging, production serving of the complete Godot payload, synchronized `docs/` and `web/public/game/` payloads, the local beta release gate, and CI Web/parity checks prevent stale, inaccessible, or mismatched deployments.
+18. **Release safeguards:** verified campaign backup/restore, strict save migrations, direct Pages preference bridging, production serving of the complete Godot payload, synchronized `docs/` and `web/public/game/` payloads, the local beta release gate, and CI native-economy plus Web/parity checks prevent stale, inaccessible, economically broken, or mismatched deployments. CI pins the official Godot 4.7 Windows archive by SHA-256 and uploads the bounded native shard evidence.
 
 ## Gate commands
 
@@ -39,7 +39,24 @@ Run the complete local gate from the repository root:
 ./tools/verify_beta_release.ps1
 ```
 
-The gate requires Node 22.13 or newer. When more than one Node installation is present, pass its folder with `-NodeDirectory`. The gate writes a machine-readable report to `output/release/beta-release-gate.json`. The full isolated Godot suite remains available through `tools/run_godot_full_suite.ps1` for release candidates.
+The gate requires Node 22.13 or newer. When more than one Node installation is present, pass its folder with `-NodeDirectory`. The gate writes a machine-readable report to `output/release/beta-release-gate.json`. Its native release set includes the campaign balance matrix, save store, semantic recovery, checkpoint coordination, operations economy, and persistence; the full isolated Godot suite remains available through `tools/run_godot_full_suite.ps1` for release candidates.
+
+Generate the exact-candidate readiness manifest and one-page blocker dashboard
+after every export, gate run, commit, or evidence update:
+
+```powershell
+./tools/write_release_readiness_report.ps1
+```
+
+The JSON report records the current commit, authoritative PCK identity, all nine
+`docs/` versus `web/public/game/` payload comparisons, all six shipping PCK
+locations, automated-gate freshness, and both seven-session evidence matrices.
+Its Markdown companion lists only current blockers and their exact next
+actions. Pass `-RequireReleaseReady` in a publication workflow to fail closed
+when the worktree is not frozen, a payload differs, automation is stale, an
+evidence record targets another candidate, or any required session is pending.
+The beta gate exercises this reporting contract without converting legitimate
+external blockers into fabricated passes.
 
 The current exhaustive candidate proof is
 `output/godot-full-suite-20260731-rooster-operations-glance-v1/full-suite-summary.json`: all 212

@@ -79,7 +79,7 @@ Evidence: `claim_state.gd`, `department_simulation.gd`,
 
 ## Egg yield, risk, and economy
 
-- [x] Eggs are authorized only from completed seated claim work and remain
+- [x] Eggs are authorized only from completed seated file work and remain
       visibly distinct as sound, golden, or cracked through grading and review.
 - [x] Clean-clutch reward, estimated crack risk, exact dollars, protected
       reserves, standing, welfare, and decision effects are disclosed.
@@ -178,8 +178,8 @@ Evidence: `EXPANSION_ECONOMY.md`, `opening_experience_progression_test.gd`,
       floating exposition.
 - [x] Overview and detail cameras preserve the cheerful low-poly diorama and
       suppress sub-pixel copy without erasing physical fixtures.
-- [x] The claims floor now repeats claimant correspondence, a denial stamp,
-      returned-appeal archives, redacted evidence, and an authoritative claim
+- [x] The peckwork floor now repeats claimant correspondence, a denial stamp,
+      returned-appeal archives, redacted evidence, and an authoritative file
       closure board alongside lane folders and the grading system.
 - [x] Gallery plaques convert a named hen's frozen contribution into a farmer or
       management achievement.
@@ -258,6 +258,10 @@ Evidence: `office_storytelling.gd`, `environmental_signage.gd`,
       identity, capital and liability, build capacity, named staffing, visible
       outcome, and both held actions under the same portrait stress. Expanded
       headings wrap and fixed actions trim without widening the receipt.
+- [x] A held campus receipt owns the complete notification layer: opening it
+      archives any prior action-outcome semantics and removes every transient
+      consequence card before the live parcel is exposed, preventing stale
+      policy chips from floating above the new authoritative result.
 
 Browser evidence: 390x844 portrait, 844x390 landscape, and 1280x720 desktop
 showed contained 16:9 canvases and no horizontal overflow; visible mobile controls
@@ -321,6 +325,13 @@ Evidence: `office_audio_director.gd`, `office_audio_feedback.gd`,
       ledgers/reviews, and later rework, petitions, or named claimant appeals.
 - [x] Highest-count staging, hot paths, bounded effect pools, input, readable
       text, and runtime-soak contracts have automated coverage.
+- [x] The complete two-cycle Web soak keeps each live diagnostic below 64 KiB,
+      round-trips two verified portable backups, and reports zero browser,
+      native-memory, WASM-memory, or orphan-node growth failures.
+- [x] High-load diagnostics project current player-relevant contract and campus
+      authority rather than recursive hidden catalogs. Production captures stay
+      below 65,536 bytes at Campus Portfolio (62,236), Economic Briefing
+      (59,821), and during a complete active egg receipt (62,577).
 - [x] The release gate fails on broken progression, value mismatch, unreadable
       required information, inaccessible input, stale exports, or payload parity.
 - [x] Automated critical-flow coverage includes route Undo plus cancel/confirm

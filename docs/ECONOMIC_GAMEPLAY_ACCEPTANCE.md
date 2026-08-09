@@ -52,6 +52,23 @@ accept.
 12. **Responsive economic actions — implemented; human acceptance pending.**
     Buying, commissioning, staffing, routing, undo, and rejected filings produce
     immediate state, receipt, semantic feedback, and checkpoint changes.
+    A successful manual route also closes its own instruction loop: guidance
+    acknowledges the filed tray, advances to Resume or watch the next file,
+    focuses Resume without implicitly starting time, and explains both current-
+    file deferral and the still-available one-level Undo in progressive detail.
+    High-frequency rejected route, one-level Undo, and Priority Peck inputs use
+    one compact priority-visible recovery verb while their exact cause and next
+    rule remain available to tooltips, assistive narration, and Shift Record;
+    they cannot silently replace text inside a hidden toast panel.
+    The same contract covers claimant paths, personnel, facilities, provisions,
+    Farmgate, Gallery, Flock Relations, internships, management, and staffing.
+    Rejections remain non-mutating, and their exact causes survive Priority,
+    Archive Only, Flockwatch ownership, and Web narration.
+    Progression-critical capital, campus, Farm Mutual, milestone, Senior Roost,
+    sponsorship, transition, and recovery holds follow the same contract. A
+    non-confirmation management screen keeps the compact action visible while
+    its full reason remains in the screen's owned narration; irreversible
+    confirmations still suppress competing receipts.
     Automation covers response contracts, but perceived satisfaction remains a
     usability-playtest criterion.
 13. **Observe-plan-act-adapt rhythm — shipped.** Today and Capital expose the
@@ -100,7 +117,11 @@ accept.
    distinct reward scales.
 6. **Celebrate smart play — shipped.** Fit, recovery, clean binders, incident
    pivots, welfare, efficiency, and unusual strategy commendations receive
-   receipts and presentation, not only Fund gains.
+   receipts and presentation, not only Fund gains. Repeated out-of-fit routing
+   now closes its anticipation-action-consequence loop: correcting the exact
+   coached hen earns one bounded `FIT RESTORED` milestone with restorative
+   audio/haptics and full assistive reasoning, while unrelated valid routing
+   clears the streak without a misleading celebration.
 7. **Curiosity and progressive revelation — shipped.** First Clutch, probation
    days, standing, facilities, governance, campus, and Senior Books disclose new
    interactions in stages.
@@ -117,9 +138,13 @@ accept.
 11. **Setbacks become problems — shipped.** Arrears, breaches, poor welfare,
     failed Books, and capacity pressure open debt, downsizing, repricing,
     procurement, or restructuring decisions.
-12. **Immediate and self-directed goals — shipped.** Today shows the current
-    order while commendations, standing, facilities, strategy routes, campus,
-    and optional Senior Books remain discoverable ambitions.
+12. **Immediate and self-directed goals — shipped.** Today labels all three
+    daily goals as active, exposes their combined score reward, and retains the
+    clean-sweep bonus and strongest-driver navigation in tooltip and accessible
+    detail. The permanent HUD separately names the operating egg quota, so a
+    higher scored stretch goal does not appear to contradict the shift target.
+    Commendations, standing, facilities, strategy routes, campus, and optional
+    Senior Books remain discoverable ambitions.
 13. **Stopping and re-entry — shipped.** Shift reviews, annual reviews,
     checkpoint summaries, Continue preview, pause-on-focus-loss, and portable
     backup create natural exits and restore the unresolved context. Continue
@@ -404,6 +429,10 @@ accept.
    malformed context cannot partially activate a save.
 9. **Resolution/input coverage — verified.** Desktop, portrait, landscape,
    keyboard, mouse, controller, and touch contracts have automated coverage.
+   The persistent HUD action is input-equivalent to the visible contextual
+   control: it now identifies whether activation executes, navigates, or merely
+   focuses the next safe control, and selected-goal drivers work through that
+   global keyboard/controller route without filing a gameplay choice.
 10. **Configuration — shipped.** Four shallow, persisted Settings categories
     separate Audio Mix, Comfort & Display, Controls, and Career Backup instead
     of exposing one long mixed form. Remapping, independent audio, presentation
@@ -470,16 +499,18 @@ accept.
    routing, working, grading, collecting, and reinvesting.
 2. **One major system at a time — shipped.** Progressive unlock schedule.
 3. **Production/expense/demand/profit relationship — shipped.** First review and
-   Capital briefing connect secured claim work to exact operating margin.
+   Capital briefing connect secured egg credit to exact operating margin.
 4. **Safe experimentation — shipped.** Early claims, pause, save checkpoints,
    standard-book fallback, recovery, and retriable probation.
 5. **Contextual first-use guidance — shipped.** Page discovery, tutorial prompts,
    tooltips, blocked reasons, and inspection hints.
 6. **Plain terminology — shipped.** Satirical label is paired with practical
    description, exact value, and units.
-7. **Skip/revisit/disable — shipped.** First Clutch can be skipped; handbook,
-   disclosures, dossiers, and guidance can be revisited; sensory guidance can be
-   reduced.
+7. **Skip/revisit/disable — shipped.** First Clutch can be hidden or disabled;
+   an unfinished coach can resume its exact saved step, while an always-enabled
+   Settings action opens a non-mutating five-icon First Clutch playbook after
+   completion or skip. Disclosures and dossiers remain revisitable, and sensory
+   guidance can be reduced.
 8. **Durable early habits — shipped.** Inspect, route for fit, protect shells,
    watch strain/reserves, and compare tradeoffs stay relevant.
 9. **What and why — shipped.** Buttons state effects while forecasts and dossiers
@@ -521,6 +552,9 @@ accept.
    market schedule; uncertainty is explicit.
 3. **Exploit/dominance tests — verified.** Balance profiles, invariant tests,
    strict transaction guards, persistence tamper tests, and bounded processing.
+   Every Standard replay docket now rejects a doctrine that weakly dominates
+   all alternatives, requires materially distinct outcome vectors, and proves
+   that changing docket conditions changes the score-leading doctrine.
 4. **No circular money — verified.** There is no resale loop; purchases are
    guarded one-way commitments and revenue only enters through filed outcomes.
 5. **Upgrade balance — verified.** Capital, added recurring cost, prerequisites,
@@ -557,7 +591,12 @@ accept.
 6. **Transfer/cloud — shipped where supported.** Portable backup is safe and
    explained; managed cloud sync is not part of this static single-player build.
 7. **No silent loss — shipped.** Failed imports/restores reject atomically and
-   preserve the prior state; transaction failures return reasons.
+   preserve the prior state; transaction failures return reasons. A failed
+   first New File checkpoint stays on intake with `NEW FILE HELD · RETRY SAVE`
+   and no resumable authority. If every recovery candidate fails semantic
+   validation, Campaign, Office, and Senior state remain byte-for-byte intact,
+   Continue is disabled, and the intake owner shows `SAVE HELD · REVIEW
+   RECOVERY` with the exact bounded cause in live narration and diagnostics.
 
 ## Accessibility and Player Preferences
 
@@ -587,7 +626,10 @@ accept.
     effects, outcomes, and both held actions under that stress as a vertical-only
     economic document. Campus authorization and construction receipts likewise
     preserve parcel/module/pad identity, capital/liability, build capacity,
-    staffing, effects, and held Return/Continue actions.
+    staffing, effects, and held Return/Continue actions. Their blocking reveal
+    also retires any prior transient action cards while preserving the archived
+    semantic receipt, so old policy feedback cannot compete with the live-world
+    result or its accessible narration.
 4. **Reduced sensory load — shipped.** Global reduced motion is complemented
    by independent camera-motion and particle-density controls. Camera Motion
    Off removes passive auto-framing and applies requested views immediately;
@@ -638,12 +680,21 @@ confirm.
    `output/godot-full-suite-20260730-intern-economy-v2/full-suite-summary.json`
    discovers, selects, completes, and passes all 212 native contracts with zero failures,
    timeouts, or engine-error signatures.
+   The beta gate additionally treats the campaign balance playthrough, save
+   store, semantic recovery, checkpoint coordination, operations economy, and
+   persistence as release-blocking native contracts instead of relying only on
+   rendered Web-shell tests.
 10. **Stable/security/cheating — shipped where relevant.** Strict local schemas,
     transaction guards, atomic restore, and no server economy. Anti-cheat is N/A
     to an offline single-player satire.
 11. **Production readiness — automation complete; external sign-off remains.**
     Native/web suites, production server, responsive captures, and automated
-    accessibility contracts are repeatable. Final release still requires human
+    accessibility contracts are repeatable. GitHub's quality workflow installs
+    the pinned Godot 4.7 Windows runtime from the official build release,
+    verifies its SHA-256 before extraction, runs seven critical economic,
+    balance, save, recovery, and interaction contracts through the bounded
+    process-tree-cleaning shard runner, and retains their logs as CI evidence.
+    Final release still requires human
     screen-reader, browser/device, audio, and representative low-end hardware
     acceptance plus separately moderated comprehension, friction, pacing, fun,
     strategic-depth, feedback-clarity, and long-session-fatigue playtests;
@@ -987,7 +1038,7 @@ real transaction by `tests/career_sponsorship_integration_test.gd`.
 - The disclosure fits as `REVIEW/HIDE CREDIT / <count>`. Expanded cards use the
   stable strategy identities `LAYER`, `RESULTS`, and `METHOD`, then compare
   `COST`, `NET`, and `STAND` in aligned tiles. Their distinct routine actions
-  are `CREDIT LAYER`, `POST RESULTS`, and `CLAIM METHOD`.
+  are `CREDIT LAYER`, `POST RESULTS`, and `FARMER METHOD`.
 - Full campaign names and flavor, frozen evidence, exact cost, payout, Feed Fund
   effect, standing effect, authorization reason, attribution, and permanent
   labor/public record consequences remain in hidden component state, contextual

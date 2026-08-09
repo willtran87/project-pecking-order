@@ -208,7 +208,7 @@ The IT Coop work bonus assists only hens who are really employed, seated, workin
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Level 1: Cable & Repair Bench | 6 / 1 | $130.00 | $10.00 | 103% | 150 min | 1.0 | $22.00 |
 | Level 2: Predictive Dispatch Rack | 9 / 2 | $200.00 | $17.00 | 106% | 120 min | 1.8 | $26.00 |
-| Level 3: Automated Claims Sorter | 12 / 3 | $300.00 | $26.00 | 110% | 60 min | 2.8 | $30.00 |
+| Level 3: Automated File Sorter | 12 / 3 | $300.00 | $26.00 | 110% | 60 min | 2.8 | $30.00 |
 
 Automation never creates a file, advances an empty chair, bypasses laying or grading, or credits a farmer delivery. Its recurring compliance exposure and escalating spreadsheet-failure penalties make the benefit a disclosed risk surface rather than free throughput. AUTO remains an opt-in assignment on each employed hen; there is no separate selectable automation protocol.
 
@@ -377,7 +377,7 @@ North Meadow is the first player-owned parcel outside the fixed thirteen-facilit
 | Connect circulation | $28.00 | $1.50 | Commissions the protected `2.10m` service-and-walking spine |
 | Connect power | $35.00 | $2.25 | Energizes the parcel and satisfies the routing pod's second operating dependency |
 | Connect cold chain | $60.00 | $4.00 | Enables six additional Farmgate storage lots once the pod is operational |
-| Place Egg Routing Pod | $75.00 | $5.00 | Adds six live claim slots only when circulation and power are commissioned |
+| Place Egg Routing Pod | $75.00 | $5.00 | Adds six live-file slots only when circulation and power are commissioned |
 | Relocate the pod | $18.00 | $0.00 | Moves the installed module between the two legal pads without duplicating it |
 
 A fully commissioned meadow costs $283.00 in capital and $15.75 per day. The optional relocation raises lifetime capital spend to $301.00 without changing upkeep. `Meadow West` and `Meadow East` are valid module sockets; `Service Spine` is deliberately rejected because it would block circulation. Rejections are atomic, preserve the Feed Fund, and explain the physical reason in the same planner that issued the request.
