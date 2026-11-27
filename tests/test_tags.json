@@ -1217,6 +1217,10 @@
   "ledger_aware_ending_test.gd": [
    "fast",
    "campaign"
+  ],
+  "save_migration_registry_test.gd": [
+   "fast",
+   "persistence"
   ]
  }
 }
