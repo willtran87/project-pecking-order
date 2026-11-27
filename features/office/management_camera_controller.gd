@@ -19,7 +19,9 @@ signal context_hover_changed(worker_id: int, context_id: StringName, hovered: bo
 @export_range(1.0, 24.0, 0.1) var manual_pan_damping_speed: float = 14.0
 @export_range(1.0, 24.0, 0.1) var zoom_damping_speed: float = 10.0
 @export_range(1.0, 24.0, 0.1) var safe_frame_damping_speed: float = 9.0
-@export_range(0.1, 1.0, 0.01) var focused_size_ratio: float = 0.31
+# 0.36 frames the selected hen with her neighbours (about three desks) instead
+# of a single cubicle, so the floor reads as a team on first focus.
+@export_range(0.1, 1.0, 0.01) var focused_size_ratio: float = 0.36
 @export_range(2.0, 8.0, 0.1) var minimum_focused_size: float = 4.0
 @export_range(6.0, 16.0, 0.1) var maximum_focused_size: float = 14.5
 @export_range(0.05, 0.4, 0.01) var wheel_zoom_ratio: float = 0.12

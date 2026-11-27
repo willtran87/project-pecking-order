@@ -538,6 +538,14 @@ func _first_clutch_reinvestment_decision(status: Dictionary) -> Dictionary:
 			&"nest_cushion":
 				benefit_label = "SOFTER NEST"
 				benefit_glance = "LESS STRAIN"
+		# Words first on the very first purchase; the exact figure stays in the
+		# accessible preview and returns when Exact terms is on.
+		if not bool(office._player_preferences.get("exact_terms", false)):
+			benefit_glance = {
+				&"peckwork_tools": "FASTER WORK",
+				&"shell_lamp": "FEWER CRACKS",
+				&"nest_cushion": "LESS STRAIN",
+			}.get(option_id, benefit_glance)
 		var exact_preview := (
 			"MABEL'S DESK  //  %s  //  LEVEL %d -> %d\n"
 			+ "EXACT RECEIPT  //  $%.2f LIST  -  $%.2f MATCH  =  $%.2f FEED FUND\n"

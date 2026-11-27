@@ -50,8 +50,7 @@ switch the schedule off see everything.
 | 4 | Capital: facilities, treasury terms, campus, middle managers |
 | 5 | (nothing new: the ending is about what you did) |
 
-Exact cash math (list price, match, reserves) is hidden behind **Exact
-terms** in Comfort & Controls until the player turns it on.
+Decision cards and the first purchase describe effects in words (FASTER, LESS STRAIN, FEWER CRACKS); the exact percentage stays in the tooltip, and **Exact figures** in Comfort & Controls shows the numbers on the cards.
 
 ## Endings
 

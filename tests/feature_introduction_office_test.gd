@@ -88,8 +88,17 @@ func _run() -> void:
 	_check(
 		pulse._scheduled_playbook_options(mixed).size() == mixed.size()
 		and bool(office.call("_feature_introduced", &"flock_ties"))
+		and (office.call("_scheduled_flockwatch_hidden_pages") as Array) == [FlockwatchNavigation.PAGE_CAPITAL],
+		"shift 3 introduces the remaining floor layers but still holds capital",
+		failures,
+	)
+
+	# Shift 4: the capital layer (facilities, treasury terms, campus) arrives.
+	simulation.day = 4
+	_check(
+		bool(office.call("_feature_introduced", &"capital_blueprint"))
 		and (office.call("_scheduled_flockwatch_hidden_pages") as Array).is_empty(),
-		"shift 3 introduces the remaining optional layers",
+		"shift 4 introduces capital and the build plan",
 		failures,
 	)
 

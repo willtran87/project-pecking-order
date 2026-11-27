@@ -7,12 +7,14 @@ is [progress.md](progress.md); older detail is in
 ## Unreleased: review improvements
 
 ### Players
-- Chapter-gated systems: advanced economy surfaces (treasury terms, facilities,
-  campus, managers) appear only once the campaign introduces them.
-- Plain-language consequences first; exact figures stay one toggle away
-  ("Exact terms" in Comfort & Controls).
-- Endings now draw on the whole campaign's complicity ledger, not only the
-  Day-4 restructuring choice.
+- Chapter gating: the capital layer (facilities, build plan, staffing/cases
+  shortcuts, Flockwatch Capital) now arrives on shift 4.
+- Words before numbers: decision cards and the first purchase say FASTER,
+  LESS STRAIN, FEWER CRACKS; exact figures are in tooltips and behind
+  "Exact figures" in Comfort & Controls.
+- Endings read the whole campaign's complicity ledger: contesting the
+  ranking after a company-first campaign becomes "A Late Objection", and
+  contradictory choices change the coda.
 - HUD fixes: one notification lane, larger effect-chip text, cleaner speed and
   settings labels, rule picker no longer looks pre-selected.
 - A "Preparing the office" loading screen with real progress.

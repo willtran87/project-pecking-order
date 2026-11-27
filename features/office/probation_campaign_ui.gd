@@ -1692,7 +1692,9 @@ func _build_modal_host() -> void:
 	var scrim := ColorRect.new()
 	scrim.name = "ProbationModalScrim"
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scrim.color = Color(0.012, 0.024, 0.033, 0.88)
+	# Navy, not black, and translucent enough that the office reads behind the
+	# intake card; the card itself supplies the text contrast.
+	scrim.color = Color(0.055, 0.085, 0.115, 0.7)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_modal_host.add_child(scrim)
 
@@ -5152,6 +5154,8 @@ func _refresh_final_ending_glance(
 			beats = _ending_beats("FLOCK", "SUPPORTED", "CARE", "FILED", "COST", "NOTED")
 		&"collective_bargaining":
 			beats = _ending_beats("FLOCK", "UNITED", "VOICE", "FILED", "RANK", "CONTESTED")
+		&"late_objection":
+			beats = _ending_beats("RANK", "CONTESTED", "LEDGER", "UNCHANGED", "FLOCK", "WARY")
 		&"probation_terminated":
 			beats = _ending_beats("FILE", "CLOSED", "FLOCK", "RECORDED", "BADGE", "RECLAIMED")
 		&"probationary_rooster":

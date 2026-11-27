@@ -316,7 +316,14 @@ func _mount_decision_effect_chips(
 		icon.set_badge_size(18.0)
 		icon.configure(StringName(chip.get("icon", &"goal")), accent)
 		content.add_child(icon)
-		var label := office._make_label(String(chip.get("copy", "CHANGE")), 10, accent)
+		# Words first: exact figures stay in the tooltip unless the player turned
+		# on Exact terms in Comfort & Controls.
+		var exact_terms := bool(office._player_preferences.get("exact_terms", false))
+		var chip_copy := String(chip.get("copy", "CHANGE"))
+		if not exact_terms and not String(chip.get("plain", "")).is_empty():
+			chip_copy = String(chip.get("plain"))
+			panel.tooltip_text = "%s (%s)" % [panel.tooltip_text, String(chip.get("copy", ""))]
+		var label := office._make_label(chip_copy, 10, accent)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE

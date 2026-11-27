@@ -32,7 +32,7 @@ func _run() -> void:
 	var default_preferences: Dictionary = PlayerPreferencesStoreScript.defaults()
 	_check(PlayerPreferencesStoreScript.validate(default_preferences).is_empty(), "defaults should satisfy the strict persistence schema", failures)
 	_check(
-		default_preferences.keys().size() == 20
+		default_preferences.keys().size() == 21
 		and (default_preferences.get("audio", {}) as Dictionary).keys().size() == 7
 		and String(default_preferences.get("settings_category", "")) == "comfort"
 		and String(default_preferences.get("notice_level", "")) == "all"
@@ -44,6 +44,7 @@ func _run() -> void:
 		and String(default_preferences.get("animation_speed", "")) == "standard"
 		and String(default_preferences.get("tooltip_delay", "")) == "standard"
 		and String(default_preferences.get("guidance_mode", "")) == "full"
+		and not bool(default_preferences.get("exact_terms", true))
 		and bool(default_preferences.get("haptics_enabled", false))
 		and bool(default_preferences.get("pause_when_unfocused", false)),
 		"preferences should remain a compact campaign-independent contract",
@@ -224,6 +225,7 @@ func _run() -> void:
 	legacy_preferences.erase("haptics_enabled")
 	legacy_preferences.erase("pause_when_unfocused")
 	legacy_preferences.erase("settings_category")
+	legacy_preferences.erase("exact_terms")
 	legacy_preferences.erase("guidance_mode")
 	(legacy_preferences.get("audio", {}) as Dictionary).erase("ambient")
 	var legacy_envelope := {
@@ -258,6 +260,7 @@ func _run() -> void:
 	_check(store.delete_preferences(), "migrated preference fixture should be removable", failures)
 	var schema_five_preferences := default_preferences.duplicate(true)
 	schema_five_preferences.erase("guidance_mode")
+	schema_five_preferences.erase("exact_terms")
 	schema_five_preferences.erase("settings_category")
 	schema_five_preferences.erase("particle_level")
 	schema_five_preferences.erase("camera_motion")
@@ -284,6 +287,7 @@ func _run() -> void:
 	_check(store.delete_preferences(), "schema-five migration fixture should be removable", failures)
 	var schema_six_preferences := default_preferences.duplicate(true)
 	schema_six_preferences.erase("guidance_mode")
+	schema_six_preferences.erase("exact_terms")
 	schema_six_preferences.erase("settings_category")
 	schema_six_preferences.erase("particle_level")
 	schema_six_preferences.erase("camera_motion")
@@ -317,6 +321,7 @@ func _run() -> void:
 	_check(store.delete_preferences(), "schema-six migration fixture should be removable", failures)
 	var schema_seven_preferences := default_preferences.duplicate(true)
 	schema_seven_preferences.erase("guidance_mode")
+	schema_seven_preferences.erase("exact_terms")
 	schema_seven_preferences.erase("settings_category")
 	schema_seven_preferences.erase("particle_level")
 	schema_seven_preferences.erase("camera_motion")
@@ -341,6 +346,7 @@ func _run() -> void:
 	_check(store.delete_preferences(), "schema-seven migration fixture should be removable", failures)
 	var schema_eight_preferences := default_preferences.duplicate(true)
 	schema_eight_preferences.erase("guidance_mode")
+	schema_eight_preferences.erase("exact_terms")
 	schema_eight_preferences.erase("settings_category")
 	var schema_eight_envelope := {
 		"format": PlayerPreferencesStoreScript.PREFERENCES_FORMAT,
@@ -359,6 +365,7 @@ func _run() -> void:
 	_check(store.delete_preferences(), "schema-eight migration fixture should be removable", failures)
 	var schema_nine_preferences := default_preferences.duplicate(true)
 	schema_nine_preferences.erase("guidance_mode")
+	schema_nine_preferences.erase("exact_terms")
 	var schema_nine_envelope := {
 		"format": PlayerPreferencesStoreScript.PREFERENCES_FORMAT,
 		"schema_version": 9,
@@ -374,6 +381,25 @@ func _run() -> void:
 		failures,
 	)
 	_check(store.delete_preferences(), "schema-nine migration fixture should be removable", failures)
+	var schema_ten_preferences := default_preferences.duplicate(true)
+	schema_ten_preferences.erase("exact_terms")
+	schema_ten_preferences["ui_scale"] = 1.25
+	var schema_ten_envelope := {
+		"format": PlayerPreferencesStoreScript.PREFERENCES_FORMAT,
+		"schema_version": 10,
+		"preferences": schema_ten_preferences,
+		"metadata": {"saved_at_unix": 0, "save_revision": 9},
+	}
+	_check(_write_raw(TEST_PRIMARY_PATH, JSON.stringify(schema_ten_envelope)), "test should write a schema-ten fixture", failures)
+	var migrated_schema_ten := store.load_preferences()
+	_check(
+		migrated_schema_ten.get("exact_terms", true) == false
+		and is_equal_approx(float(migrated_schema_ten.get("ui_scale", 0.0)), 1.25)
+		and PlayerPreferencesStoreScript.validate(migrated_schema_ten).is_empty(),
+		"schema-ten preferences should gain words-first terms and keep existing choices",
+		failures,
+	)
+	_check(store.delete_preferences(), "schema-ten migration fixture should be removable", failures)
 	var future_envelope := {
 		"format": PlayerPreferencesStoreScript.PREFERENCES_FORMAT,
 		"schema_version": PlayerPreferencesStoreScript.CURRENT_SCHEMA_VERSION + 1,
