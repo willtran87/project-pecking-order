@@ -211,7 +211,8 @@ const CORE_OVERVIEW_TARGET := Vector3(2.00, 0.65, -0.65)
 # behind the fixed partitions. Home and inspection share this one orientation.
 const CORE_OVERVIEW_POSITION := Vector3(19.30, 23.50, 20.85)
 const CORE_OVERVIEW_SIZE := 19.0
-const FIRST_HEN_FOCUS_SIZE := 6.3
+# Frames Mabel with her neighbouring desks so the opening reads as a team.
+const FIRST_HEN_FOCUS_SIZE := 7.8
 const INSPECTED_CUBICLE_TRANSPARENCY := 0.58
 const OFFICE_FILL_LIGHT_ENERGY := 0.24
 # Camera bounds are presentation-only. The shell and every mature desk socket
@@ -10431,6 +10432,9 @@ func _campaign_future_snapshot(
 		&"collective_bargaining":
 			value = "FLOCK HAS LEVERAGE"
 			detail = "The hens keep a voice in future rankings, credit filings, and working conditions."
+		&"late_objection":
+			value = "TRUST UNEARNED"
+			detail = "The ranking was contested, but the flock organizes without the rooster. Future petitions arrive unsigned."
 		&"probation_terminated":
 			value = "DESKS REMEMBER"
 			detail = "The badge changes hands, but the flock keeps the record of what happened under this rooster."
@@ -10593,7 +10597,8 @@ func _campaign_presentation_snapshot(view: StringName) -> Dictionary:
 	var hen_highlight := _campaign_hen_highlight(completed)
 	var final_message := String(final_evaluation.get("reason", _campaign_state.final_reason))
 	if view == &"final":
-		final_message = "%s\n\n%s\n\nFARMER'S EVALUATION\n%s" % [
+		_first_session_funnel.note_ending(String(ending.get("id", "")))
+		final_message ="%s\n\n%s\n\nFARMER'S EVALUATION\n%s" % [
 			String(ending.get("coda", "The final ledger has been filed.")),
 			String(ending.get("consequence", "")),
 			final_message,
@@ -10853,6 +10858,8 @@ func _present_first_hen_prelude() -> void:
 				0.42,
 				FIRST_HEN_FOCUS_SIZE,
 			)
+			# Re-applied after the camera move, which reports "no hen selected".
+			_set_inspected_cubicle_cutaway(-1)
 	_refresh_first_clutch_ui(snapshot)
 	_update_guidance(snapshot)
 	_ticker_label.text = "%s is already at her desk. Open her file before choosing the flock policy." % target_name
@@ -16476,7 +16483,14 @@ func _set_inspected_cubicle_cutaway(worker_id: int) -> void:
 	var focused_view := _worker_views.get(worker_id) as ChickenView
 	var focused_desk := focused_view.desk_index if focused_view != null and is_instance_valid(focused_view) else -1
 	if _office_storytelling != null:
-		_office_storytelling.set_inspection_collection_cutaway(focused_desk)
+		var collection_desk := focused_desk
+		if collection_desk < 0 and _first_hen_prelude_pending():
+			# The opening frames Mabel without selecting her; her row's overhead
+			# rail and lift tube would otherwise cross her desk in that shot.
+			var prelude_view := _worker_views.get(int(_first_clutch.get("target_worker_id", -1))) as ChickenView
+			if prelude_view != null and is_instance_valid(prelude_view):
+				collection_desk = prelude_view.desk_index
+		_office_storytelling.set_inspection_collection_cutaway(collection_desk)
 	for desk_index in _workstations_by_index:
 		var workstation := _workstations_by_index[desk_index] as Node3D
 		if workstation == null or not is_instance_valid(workstation):

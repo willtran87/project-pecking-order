@@ -1213,6 +1213,10 @@
   "workstation_reinvestment_visual_test.gd": [
    "fast",
    "visual"
+  ],
+  "ledger_aware_ending_test.gd": [
+   "fast",
+   "campaign"
   ]
  }
 }

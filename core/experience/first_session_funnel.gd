@@ -33,6 +33,10 @@ var _reached_msec: Dictionary[StringName, int] = {}
 var _signals: Dictionary[StringName, int] = {}
 var _route_first := false
 var _first_laid_msec := -1
+## Campaign reach for the same fresh file, so a receipt also shows where a
+## player stopped after the first shift. Local only, like everything here.
+var _furthest_shift := 0
+var _ending_id := ""
 
 
 func begin_intake(now_msec: int = -1) -> void:
@@ -43,6 +47,8 @@ func begin_intake(now_msec: int = -1) -> void:
 	_signals.clear()
 	_route_first = false
 	_first_laid_msec = -1
+	_furthest_shift = 0
+	_ending_id = ""
 	mark(&"intake_ready", _started_msec)
 
 
@@ -84,6 +90,7 @@ func observe(
 ) -> void:
 	if not _active or _mode != &"fresh_file":
 		return
+	_furthest_shift = maxi(_furthest_shift, int(simulation_snapshot.get("day", 0)))
 	_route_first = _route_first or bool(first_clutch.get("route_first_lesson", false))
 	if _first_laid_msec < 0 and bool(first_clutch.get("delivery_laid", false)):
 		_first_laid_msec = _now(now_msec)
@@ -182,6 +189,7 @@ func snapshot(now_msec: int = -1) -> Dictionary:
 		"signals": signal_snapshot,
 		"friction_flags": friction_flags,
 		"opening_timing": _opening_timing(),
+		"campaign": {"furthest_shift": _furthest_shift, "ending_id": _ending_id},
 		"micro_shift": {
 			"budget_seconds": 45 if _route_first else 30,
 			"beat_count": micro_beats.size(),
@@ -218,6 +226,12 @@ func export_receipt(now_msec: int = -1) -> String:
 	payload["transmitted"] = false
 	payload["instructions"] = "Share this file only if you choose to participate in a playtest or bug report."
 	return JSON.stringify(payload, "  ")
+
+
+## Records the final ending for this fresh file (no-op for resumed files).
+func note_ending(ending_id: String) -> void:
+	if _active and _mode == &"fresh_file":
+		_ending_id = ending_id
 
 
 func _definition(milestone_id: StringName) -> Dictionary:

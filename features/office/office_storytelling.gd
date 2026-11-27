@@ -406,13 +406,16 @@ func set_inspection_collection_cutaway(desk_index: int) -> void:
 	if desk_index >= 0 and desk_index < _desk_positions.size():
 		focused_row = row_zs.find(_desk_positions[desk_index].z + 0.70)
 	for row_index in row_zs.size():
+		# The rail one row nearer the camera (+z) is overhead too, so in this
+		# projection it also crosses the selected desk; omit both rows.
+		var occludes := focused_row >= 0 and (row_index == focused_row or row_index == focused_row + 1)
 		_set_inspection_collection_mesh(
 			"OverheadRowRail_%02d" % row_index,
-			row_index == focused_row,
+			occludes,
 		)
 		_set_inspection_collection_mesh(
 			"OverheadRowRail_%02dGlow" % row_index,
-			row_index == focused_row,
+			occludes,
 		)
 	for pickup_index in _desk_positions.size():
 		_set_inspection_collection_mesh(

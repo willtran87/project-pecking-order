@@ -12,7 +12,7 @@ extends RefCounted
 const OfficeActionCatalogScript := preload("res://core/settings/office_action_catalog.gd")
 const SemanticColorPaletteScript := preload("res://core/settings/semantic_color_palette.gd")
 
-const CURRENT_SCHEMA_VERSION := 10
+const CURRENT_SCHEMA_VERSION := 11
 const PREFERENCES_FORMAT := "pecking_order_player_preferences"
 const DEFAULT_FILENAME := "player_preferences.json"
 const MAX_FILE_BYTES := 512 * 1024
@@ -93,6 +93,8 @@ static func defaults() -> Dictionary:
 		"animation_speed": "standard",
 		"tooltip_delay": "standard",
 		"guidance_mode": "full",
+		# Off: consequences read in words first; exact figures stay in tooltips.
+		"exact_terms": false,
 		"haptics_enabled": true,
 		"pause_when_unfocused": true,
 		# Empty means the catalog defaults. Only explicit overrides need to be
@@ -171,6 +173,8 @@ static func sanitize(source: Dictionary) -> Dictionary:
 	var guidance_mode := String(source.get("guidance_mode", ""))
 	if guidance_mode in GUIDANCE_MODES:
 		result["guidance_mode"] = guidance_mode
+	if typeof(source.get("exact_terms", null)) == TYPE_BOOL:
+		result["exact_terms"] = bool(source["exact_terms"])
 	if typeof(source.get("haptics_enabled", null)) == TYPE_BOOL:
 		result["haptics_enabled"] = bool(source["haptics_enabled"])
 	if typeof(source.get("pause_when_unfocused", null)) == TYPE_BOOL:
@@ -191,7 +195,7 @@ static func validate(preferences: Dictionary) -> String:
 		"notice_level", "notice_duration", "effect_level",
 		"particle_level", "camera_motion", "camera_sensitivity",
 		"settings_category",
-		"animation_speed", "tooltip_delay", "guidance_mode", "haptics_enabled",
+		"animation_speed", "tooltip_delay", "guidance_mode", "exact_terms", "haptics_enabled",
 		"pause_when_unfocused", "input_bindings",
 	]
 	var key_error := _exact_string_keys_error(preferences, expected_keys, "preferences")
@@ -248,6 +252,8 @@ static func validate(preferences: Dictionary) -> String:
 		return "preferences.tooltip_delay is invalid"
 	if typeof(preferences.get("guidance_mode")) != TYPE_STRING or String(preferences.get("guidance_mode")) not in GUIDANCE_MODES:
 		return "preferences.guidance_mode is invalid"
+	if typeof(preferences.get("exact_terms")) != TYPE_BOOL:
+		return "preferences.exact_terms must be a Boolean"
 	if typeof(preferences.get("haptics_enabled")) != TYPE_BOOL:
 		return "preferences.haptics_enabled must be a Boolean"
 	if typeof(preferences.get("pause_when_unfocused")) != TYPE_BOOL:
@@ -727,6 +733,16 @@ func _migrate_one_version(envelope: Dictionary, from_version: int) -> Dictionary
 		preferences["guidance_mode"] = "full"
 		migrated["preferences"] = preferences
 		migrated["schema_version"] = 10
+		return migrated
+	if from_version == 10:
+		var migrated := envelope.duplicate(true)
+		var preferences_value: Variant = migrated.get("preferences", {})
+		if not preferences_value is Dictionary:
+			return {}
+		var preferences := (preferences_value as Dictionary).duplicate(true)
+		preferences["exact_terms"] = false
+		migrated["preferences"] = preferences
+		migrated["schema_version"] = 11
 		return migrated
 	return {}
 

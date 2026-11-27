@@ -61,10 +61,16 @@ func _apply_physical_review_layout() -> void:
 
 func _set_review_details_expanded(expanded: bool) -> void:
 	office._review_details_expanded = expanded
-	for node_name in ["ReviewRequisitionsButton", "ReviewCapitalBlueprintButton"]:
+	# Administrative shortcuts follow the chapter schedule: capital surfaces
+	# stay out of the review until the campaign introduces them.
+	var scheduled := {
+		"ReviewRequisitionsButton": &"flockwatch_capital",
+		"ReviewCapitalBlueprintButton": &"capital_blueprint",
+	}
+	for node_name: String in scheduled:
 		var secondary := office.find_child(node_name, true, false) as Button
 		if secondary != null:
-			secondary.visible = expanded
+			secondary.visible = expanded and office._feature_introduced(scheduled[node_name])
 	if office._review_details_scroll != null:
 		office._review_details_scroll.visible = office._review_details_expanded
 	if office._review_details_toggle != null:

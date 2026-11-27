@@ -154,6 +154,9 @@ func _migrate_legacy_preferences(source: Dictionary, from_version: int) -> Dicti
 	if version == 9:
 		migrated["guidance_mode"] = "full"
 		version = 10
+	if version == 10:
+		migrated["exact_terms"] = false
+		version = 11
 	if version != PlayerPreferencesStoreScript.CURRENT_SCHEMA_VERSION:
 		return {}
 	return migrated if PlayerPreferencesStoreScript.validate(migrated).is_empty() else {}
@@ -180,6 +183,8 @@ func _matches_legacy_schema(preferences: Dictionary, version: int) -> bool:
 		expected.append("settings_category")
 	if version >= 10:
 		expected.append("guidance_mode")
+	if version >= 11:
+		expected.append("exact_terms")
 	if not _has_exact_keys(preferences, expected):
 		return false
 	var audio_value: Variant = preferences.get("audio", null)

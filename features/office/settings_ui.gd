@@ -140,6 +140,7 @@ var _animation_speed_selector: OptionButton
 var _tooltip_delay_selector: OptionButton
 var _guidance_mode_selector: OptionButton
 var _contrast_toggle: CheckButton
+var _exact_terms_toggle: CheckButton
 var _haptics_toggle: CheckButton
 var _focus_pause_toggle: CheckButton
 var _first_clutch_replay_button: Button
@@ -942,6 +943,14 @@ func _build_accessibility_section(parent: VBoxContainer) -> void:
 	_contrast_toggle.focus_mode = Control.FOCUS_ALL
 	_contrast_toggle.toggled.connect(_on_contrast_toggled)
 	section.add_child(_contrast_toggle)
+
+	_exact_terms_toggle = CheckButton.new()
+	_exact_terms_toggle.name = "ExactTermsToggle"
+	_exact_terms_toggle.text = "EXACT FIGURES"
+	_exact_terms_toggle.tooltip_text = "Off: choices describe their effect in words (FASTER, LESS STRAIN) and keep the exact percentages in tooltips. On: cards show the exact figures."
+	_exact_terms_toggle.focus_mode = Control.FOCUS_ALL
+	_exact_terms_toggle.toggled.connect(_on_exact_terms_toggled)
+	section.add_child(_exact_terms_toggle)
 	_haptics_toggle = CheckButton.new()
 	_haptics_toggle.name = "HapticsToggle"
 	_haptics_toggle.text = "SUPPORTED-DEVICE HAPTICS"
@@ -1248,6 +1257,7 @@ func _sync_controls_from_preferences() -> void:
 	_tooltip_delay_selector.select(["short", "standard", "long"].find(String(_preferences.get("tooltip_delay", "standard"))))
 	_guidance_mode_selector.select(["full", "essential", "off"].find(String(_preferences.get("guidance_mode", "full"))))
 	_contrast_toggle.button_pressed = bool(_preferences.get("high_contrast", false))
+	_exact_terms_toggle.set_pressed_no_signal(bool(_preferences.get("exact_terms", false)))
 	_haptics_toggle.button_pressed = bool(_preferences.get("haptics_enabled", true))
 	_focus_pause_toggle.button_pressed = bool(_preferences.get("pause_when_unfocused", true))
 
@@ -1334,6 +1344,10 @@ func _on_guidance_mode_selected(index: int) -> void:
 
 func _on_contrast_toggled(enabled: bool) -> void:
 	_set_preference("high_contrast", enabled)
+
+
+func _on_exact_terms_toggled(enabled: bool) -> void:
+	_set_preference("exact_terms", enabled)
 
 
 func _on_haptics_toggled(enabled: bool) -> void:

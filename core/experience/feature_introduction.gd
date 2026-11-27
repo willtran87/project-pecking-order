@@ -20,8 +20,12 @@ const SCHEDULE := {
 	&"feed_party": 3,
 	&"overtime": 3,
 	&"flockwatch_operations": 3,
-	&"flockwatch_capital": 3,
 	&"flockwatch_records": 3,
+	# Shift 4: the capital layer (facilities, treasury terms, campus, managers).
+	# Shifts 1-3 teach the floor; buying the office comes after the player can
+	# read what a purchase would change.
+	&"flockwatch_capital": 4,
+	&"capital_blueprint": 4,
 }
 
 ## Short, player-facing names for the "NEW THIS SHIFT" briefing line.
@@ -37,6 +41,7 @@ const LABELS := {
 	&"flockwatch_operations": "FLOCKWATCH OPS",
 	&"flockwatch_capital": "FLOCKWATCH CAPITAL",
 	&"flockwatch_records": "FLOCKWATCH RECORDS",
+	&"capital_blueprint": "BUILD [CAPITAL]",
 }
 
 ## Features the briefing line names (sub-features are folded into a parent).

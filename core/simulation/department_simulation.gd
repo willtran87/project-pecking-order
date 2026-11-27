@@ -3223,6 +3223,12 @@ func complicity_ledger_snapshot() -> Dictionary:
 
 
 func campaign_ending_snapshot(passed: bool) -> Dictionary:
+	var ending := _campaign_ending_from_restructuring(passed)
+	_apply_ledger_to_ending(ending)
+	return ending
+
+
+func _campaign_ending_from_restructuring(passed: bool) -> Dictionary:
 	var record := flock_restructuring_record.duplicate(true)
 	var worker_name := String(record.get("worker_name", "the lowest-ranked hen"))
 	var option_id := StringName(String(record.get("option_id", "")))
@@ -3285,6 +3291,47 @@ func campaign_ending_snapshot(passed: bool) -> Dictionary:
 				"consequence": "The farmer has requested a cleaner narrative and another week of evidence.",
 			}, true)
 	return base
+
+
+## The Day-4 choice picks the ending; the whole campaign's complicity ledger
+## decides whether the flock believes it. A contested ranking after a campaign
+## spent on the company's side is not collective bargaining, and the other
+## endings gain a coda when the ledger contradicts the final choice.
+func _apply_ledger_to_ending(ending: Dictionary) -> void:
+	var ledger := ending.get("ledger", {}) as Dictionary
+	var verdict := StringName(ledger.get("id", &"unfiled"))
+	var worker_name := String(ending.get("affected_worker_name", "the lowest-ranked hen"))
+	var alignment := "unfiled"
+	match StringName(ending.get("id", &"")):
+		&"collective_bargaining":
+			if verdict == &"company_bird":
+				alignment = "contradicted"
+				ending.merge({
+					"id": &"late_objection",
+					"title": "A LATE OBJECTION",
+					"coda": "You contested the ranking. The flock remembers the shifts before that, and nobody signed on.",
+					"consequence": "%s keeps her chair for now. The flock has started keeping its own minutes." % worker_name,
+				}, true)
+			else:
+				alignment = "aligned" if verdict == &"flock_first" else "mixed"
+		&"farmer_favorite":
+			if verdict == &"flock_first":
+				alignment = "contradicted"
+				ending["coda"] = "%s After a campaign spent covering for the flock, nobody on the floor missed the timing." % String(ending.get("coda", ""))
+			else:
+				alignment = "aligned" if verdict == &"company_bird" else "mixed"
+		&"benevolent_rooster":
+			if verdict == &"company_bird":
+				alignment = "contradicted"
+				ending["consequence"] = "%s The redeployment is filed as a kindness. The rest of the ledger is filed as policy." % String(ending.get("consequence", ""))
+			else:
+				alignment = "aligned" if verdict == &"flock_first" else "mixed"
+	ending["ledger_alignment"] = alignment
+	ending["ledger_line"] = (
+		"%s  ·  %s" % [String(ledger.get("title", "NO FILE YET")), String(ledger.get("summary", ""))]
+		if verdict != &"unfiled" else
+		""
+	)
 
 
 ## Three bounded, named outcomes for the final review. The epilogue reads the
@@ -7479,6 +7526,7 @@ func _directive_effect_chips(directive_id: StringName) -> Array[Dictionary]:
 			"id": &"pace",
 			"icon": &"egg",
 			"copy": "PACE %s%d%%" % ["+" if pace_delta > 0 else "", pace_delta],
+			"plain": "FASTER" if pace_delta > 0 else "SLOWER",
 			"detail": "Production pace changes by %s%d percent for this shift." % ["+" if pace_delta > 0 else "", pace_delta],
 			"beneficial": pace_delta > 0,
 		})
@@ -7488,6 +7536,7 @@ func _directive_effect_chips(directive_id: StringName) -> Array[Dictionary]:
 			"id": &"strain",
 			"icon": &"flock",
 			"copy": "STRAIN %s%d%%" % ["+" if strain_delta > 0 else "", strain_delta],
+			"plain": "MORE STRAIN" if strain_delta > 0 else "LESS STRAIN",
 			"detail": "Flock stress and fatigue growth change by %s%d percent for this shift." % ["+" if strain_delta > 0 else "", strain_delta],
 			"beneficial": strain_delta < 0,
 		})
@@ -7497,6 +7546,7 @@ func _directive_effect_chips(directive_id: StringName) -> Array[Dictionary]:
 			"id": &"risk",
 			"icon": &"shield",
 			"copy": "RISK %s%d%%" % ["+" if risk_delta > 0 else "", risk_delta],
+			"plain": "MORE CRACKS" if risk_delta > 0 else "FEWER CRACKS",
 			"detail": "Shell-crack risk changes by %s%d percentage points for this shift." % ["+" if risk_delta > 0 else "", risk_delta],
 			"beneficial": risk_delta < 0,
 		})
@@ -7506,6 +7556,7 @@ func _directive_effect_chips(directive_id: StringName) -> Array[Dictionary]:
 			"id": &"compliance",
 			"icon": &"files",
 			"copy": "RULES %s%d" % ["+" if compliance_delta > 0 else "", compliance_delta],
+			"plain": "BY THE BOOK" if compliance_delta > 0 else "CUTS CORNERS",
 			"detail": "Coop compliance changes immediately by %s%d." % ["+" if compliance_delta > 0 else "", compliance_delta],
 			"beneficial": compliance_delta > 0,
 		})
@@ -7515,6 +7566,7 @@ func _directive_effect_chips(directive_id: StringName) -> Array[Dictionary]:
 			"id": &"feed",
 			"icon": &"cash",
 			"copy": "FEED %s$%.0f" % ["+" if feed_delta_cents > 0 else "-", absf(float(feed_delta_cents)) / 100.0],
+			"plain": "COSTS FEED" if feed_delta_cents > 0 else "SAVES FEED",
 			"detail": "Daily feed cost changes by %s$%.2f for this shift." % ["+" if feed_delta_cents > 0 else "-", absf(float(feed_delta_cents)) / 100.0],
 			"beneficial": feed_delta_cents < 0,
 		})
