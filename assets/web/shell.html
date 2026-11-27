@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: #e9edf0;
+	background-color: #121a22;
+	overflow: hidden;
+	touch-action: none;
+	font-family: 'Noto Sans', 'Segoe UI', 'Droid Sans', Arial, sans-serif;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+/* Branded boot screen. The engine blocks the page's main thread while it
+   builds the office, so everything that moves here is a CSS transform or
+   opacity animation, which browsers keep running on the compositor. */
+#status {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(ellipse at 50% 35%, #243341 0%, #18232e 55%, #10171e 100%);
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 1.1rem;
+	visibility: hidden;
+	text-align: center;
+	padding: 1.5rem;
+	box-sizing: border-box;
+}
+
+#status-splash {
+	display: none;
+}
+
+#status-egg {
+	width: 64px;
+	height: 80px;
+	border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+	background: linear-gradient(160deg, #fff6df 0%, #f1d9a6 70%, #c89b4a 100%);
+	box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+	transform-origin: 50% 90%;
+	animation: egg-wobble 1.6s ease-in-out infinite;
+}
+
+@keyframes egg-wobble {
+	0%, 100% { transform: rotate(0deg); }
+	20% { transform: rotate(-9deg); }
+	40% { transform: rotate(7deg); }
+	60% { transform: rotate(-4deg); }
+	80% { transform: rotate(2deg); }
+}
+
+#status-title {
+	font-size: clamp(1.6rem, 5vw, 2.6rem);
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	color: #f4d27b;
+	margin: 0;
+}
+
+#status-tagline {
+	font-size: clamp(0.85rem, 2.4vw, 1rem);
+	color: #9eabb5;
+	margin: -0.6rem 0 0.4rem;
+}
+
+#status-stage {
+	font-size: 0.95rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: #73b5a7;
+	min-height: 1.3em;
+}
+
+#status-progress {
+	appearance: none;
+	-webkit-appearance: none;
+	width: min(420px, 80vw);
+	height: 10px;
+	border: 1px solid #50616d;
+	border-radius: 999px;
+	background: #1f2d38;
+	overflow: hidden;
+	display: none;
+}
+
+#status-progress::-webkit-progress-bar { background: #1f2d38; }
+#status-progress::-webkit-progress-value { background: linear-gradient(90deg, #4f8b82, #c89b4a); }
+#status-progress::-moz-progress-bar { background: linear-gradient(90deg, #4f8b82, #c89b4a); }
+
+/* Shown once downloads finish and the engine starts building the office. */
+#status-preparing {
+	display: none;
+	position: relative;
+	width: min(420px, 80vw);
+	height: 1.4em;
+	color: #c8d2da;
+	font-size: 0.95rem;
+}
+
+#status.preparing #status-progress { display: none !important; }
+#status.preparing #status-preparing { display: block; }
+
+#status-preparing span {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	animation: quip-cycle 15s linear infinite;
+}
+
+#status-preparing span:nth-child(2) { animation-delay: 3s; }
+#status-preparing span:nth-child(3) { animation-delay: 6s; }
+#status-preparing span:nth-child(4) { animation-delay: 9s; }
+#status-preparing span:nth-child(5) { animation-delay: 12s; }
+
+@keyframes quip-cycle {
+	0% { opacity: 0; }
+	3%, 17% { opacity: 1; }
+	20%, 100% { opacity: 0; }
+}
+
+#status-hint {
+	font-size: 0.8rem;
+	color: #7d8b96;
+	max-width: 32rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#status-egg { animation: none; }
+	#status-preparing span { animation: none; }
+	#status-preparing span:first-child { opacity: 1; }
+}
+
+#status-notice {
+	display: none;
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status" role="status" aria-live="polite">
+			<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
+			<div id="status-egg" aria-hidden="true"></div>
+			<h1 id="status-title">PECKING ORDER</h1>
+			<p id="status-tagline">Your first shift as rooster starts shortly.</p>
+			<div id="status-stage">Delivering the coop…</div>
+			<progress id="status-progress"></progress>
+			<div id="status-preparing" aria-hidden="true">
+				<span>Fluffing the nests…</span>
+				<span>Laminating motivational posters…</span>
+				<span>Scheduling a meeting about the meeting…</span>
+				<span>Calibrating the egg quota…</span>
+				<span>Reminding the farmer whose idea this was…</span>
+			</div>
+			<div id="status-hint">First visit takes a little longer while your browser prepares the office. Later visits are faster.</div>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+	const statusStage = document.getElementById('status-stage');
+
+	let initializing = true;
+	let statusMode = '';
+	let preparing = false;
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function megabytes(bytes) {
+		return (bytes / (1024 * 1024)).toFixed(1);
+	}
+
+	function enterPreparing() {
+		if (preparing) {
+			return;
+		}
+		preparing = true;
+		statusOverlay.classList.add('preparing');
+		statusStage.textContent = 'Preparing the office…';
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		statusOverlay.classList.remove('preparing');
+		statusStage.textContent = 'The coop could not open.';
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+					statusStage.textContent = `Delivering the coop… ${megabytes(current)} / ${megabytes(total)} MB`;
+					if (current >= total) {
+						// Downloads are done; the engine now compiles and builds the
+						// office on the main thread. Let the browser paint this stage
+						// before that work begins.
+						enterPreparing();
+					}
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>

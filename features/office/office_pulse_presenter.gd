@@ -443,7 +443,7 @@ func _apply_complete_game_loop_presentation(loop: Dictionary, snapshot: Dictiona
 				var worker_id := int(story.get("worker_id", -1))
 				var view := office._worker_views.get(worker_id) as ChickenView
 				if view != null and is_instance_valid(view):
-					view.play_short_bark(bark, &"team")
+					office._hen_bark(view, bark, &"team")
 			if stage == &"final_push" and office._audio_feedback != null:
 				office._audio_feedback.play_shift_alert(float(rhythm.get("intensity", 0.9)))
 	if office._active_playbook_button != null:

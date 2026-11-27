@@ -1,6 +1,8 @@
 class_name ManagementUITheme
 extends RefCounted
 
+## Smallest font size any management surface may request (readability floor).
+const MIN_READABLE_FONT_SIZE := 12
 const INK := Color("e9edf0")
 const MUTED := Color("9eabb5")
 const NAVY := Color("18232e")
@@ -66,6 +68,12 @@ static func create_theme(high_contrast: bool = false, font_scale: float = 1.0) -
 	theme.set_stylebox(&"normal", &"DecisionChoiceButton", _box(Color("1f2d38"), Color("50616d"), 8, 1))
 	theme.set_stylebox(&"hover", &"DecisionChoiceButton", _box(Color("29404a"), teal_bright, 8, 2))
 	theme.set_font_size(&"font_size", &"DecisionChoiceButton", maxi(12, roundi(14.0 * scale)))
+	# Keyboard focus must not read as a choice. Selected cards use a brass
+	# border, so the focus ring on choice cards is a cool white halo drawn just
+	# outside the card instead of the global brass outline.
+	var choice_focus := _outline_box(Color("dff3ff"), 10, focus_width)
+	choice_focus.set_expand_margin_all(3.0)
+	theme.set_stylebox(&"focus", &"DecisionChoiceButton", choice_focus)
 
 	# Quarterly policy cards separate Treasury movement from the operational
 	# result. Shape, sign, and copy all carry meaning so the chips remain useful
@@ -94,13 +102,13 @@ static func create_theme(high_contrast: bool = false, font_scale: float = 1.0) -
 		&"PolicyOutcomeChipLabel",
 	]:
 		theme.set_type_variation(chip_label_type, &"Label")
-		theme.set_font_size(&"font_size", chip_label_type, maxi(10, roundi(11.0 * scale)))
+		theme.set_font_size(&"font_size", chip_label_type, maxi(MIN_READABLE_FONT_SIZE, roundi(12.0 * scale)))
 		theme.set_color(&"font_color", chip_label_type, ink)
 	theme.set_type_variation(&"PolicyCardTitleLabel", &"Label")
 	theme.set_font_size(&"font_size", &"PolicyCardTitleLabel", maxi(11, roundi(12.0 * scale)))
 	theme.set_color(&"font_color", &"PolicyCardTitleLabel", ink)
 	theme.set_type_variation(&"PolicyCardSignalLabel", &"Label")
-	theme.set_font_size(&"font_size", &"PolicyCardSignalLabel", maxi(10, roundi(11.0 * scale)))
+	theme.set_font_size(&"font_size", &"PolicyCardSignalLabel", maxi(MIN_READABLE_FONT_SIZE, roundi(12.0 * scale)))
 	theme.set_color(&"font_color", &"PolicyCardSignalLabel", muted)
 
 	theme.set_type_variation(&"SelectedChoiceButton", &"DecisionChoiceButton")

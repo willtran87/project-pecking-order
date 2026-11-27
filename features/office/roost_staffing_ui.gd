@@ -411,7 +411,7 @@ func _build_release_confirmation() -> void:
 		_release_confirmation.get_cancel_button(),
 	]:
 		action_button.custom_minimum_size.y = 40.0
-		action_button.add_theme_font_size_override("font_size", 11)
+		action_button.add_theme_font_size_override("font_size", 12)
 	_release_confirmation.confirmed.connect(_confirm_release)
 	_release_confirmation.canceled.connect(_cancel_release_confirmation)
 	add_child(_release_confirmation)
@@ -545,7 +545,7 @@ func _build_manager_recruit_confirmation() -> void:
 		_manager_recruit_confirmation.get_cancel_button(),
 	]:
 		action_button.custom_minimum_size.y = 40.0
-		action_button.add_theme_font_size_override("font_size", 11)
+		action_button.add_theme_font_size_override("font_size", 12)
 	_manager_recruit_confirmation.confirmed.connect(_confirm_manager_recruit)
 	_manager_recruit_confirmation.canceled.connect(
 		_cancel_manager_recruit_confirmation
@@ -3265,7 +3265,7 @@ func _clear_children(parent: Node) -> void:
 func _make_label(copy: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = copy
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, font_size))
 	label.add_theme_color_override("font_color", color)
 	return label
 

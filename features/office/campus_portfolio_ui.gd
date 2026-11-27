@@ -1,6 +1,8 @@
 class_name CampusPortfolioUI
 extends Control
 
+const FLOW_CHIP_MAX_WIDTH := 240.0
+
 ## Responsive, intent-only planner for the multi-parcel campus portfolio.
 ##
 ## The control presents authoritative projection data and emits stable intent
@@ -710,7 +712,7 @@ func _rebuild_projects() -> void:
 	_clear_container(_project_host)
 	var projects := _model.projects()
 	if projects.is_empty():
-		var empty := _label("NO ACTIVE WORK / choose one module and one surveyed pad.", 10, COLOR_MUTED)
+		var empty := _wrap_label("NO ACTIVE WORK / choose one module and one surveyed pad.", 10, COLOR_MUTED)
 		empty.name = "CampusPortfolioProjectQueueEmpty"
 		_project_host.add_child(empty)
 		return
@@ -738,7 +740,7 @@ func _rebuild_projects() -> void:
 				if stage_id != &"" else
 				"BUILD PROGRESS / %d OF %d SHIFTS / %s" % [progress, duration, String(project_record.get("status_label", "QUEUED"))]
 			)
-			var stage := _label(stage_copy, 9, COLOR_BRASS)
+			var stage := _flow_chip_label(stage_copy, 9, COLOR_BRASS)
 			stage.name = "CampusPortfolioStage_%s_%s" % [String(job_id), String(stage_id) if stage_id != &"" else "progress"]
 			row.add_child(stage)
 		else:
@@ -748,7 +750,7 @@ func _rebuild_projects() -> void:
 			row.add_child(stage_flow)
 			for stage_record: Dictionary in stages:
 				var stage_id := StringName(String(stage_record.get("id", "")))
-				var stage := _label("%s / %s" % [String(stage_record.get("label", stage_id)).to_upper(), String(stage_record.get("status", "pending")).to_upper()], 9, COLOR_TEAL if StringName(String(stage_record.get("status", ""))) == &"complete" else COLOR_BRASS)
+				var stage := _flow_chip_label("%s / %s" % [String(stage_record.get("label", stage_id)).to_upper(), String(stage_record.get("status", "pending")).to_upper()], 9, COLOR_TEAL if StringName(String(stage_record.get("status", ""))) == &"complete" else COLOR_BRASS)
 				stage.name = "CampusPortfolioStage_%s_%s" % [String(job_id), String(stage_id)]
 				stage_flow.add_child(stage)
 
@@ -1295,9 +1297,22 @@ func _margin(parent: Control, amount: int) -> MarginContainer:
 func _label(text_value: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text_value
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, font_size))
 	label.add_theme_color_override("font_color", color)
 	label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	return label
+
+
+## Single-line label for flow rows, but long copy wraps inside a bounded
+## width so one stage name cannot force the whole panel wider than a phone.
+func _flow_chip_label(text_value: String, font_size: int, color: Color) -> Label:
+	var label := _label(text_value, font_size, color)
+	var size_px := label.get_theme_font_size("font_size")
+	var width := label.get_theme_font("font").get_string_size(text_value, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	# Always wrap (copy can be replaced later, e.g. localized), sized to the
+	# text so short chips stay compact.
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = minf(ceilf(width) + 2.0, FLOW_CHIP_MAX_WIDTH)
 	return label
 
 

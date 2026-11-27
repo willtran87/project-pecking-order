@@ -294,7 +294,7 @@ func reveal_category(
 func primary_action_state() -> Dictionary:
 	if not is_open() or _close_button == null or not _close_button.is_visible_in_tree():
 		return {}
-	var copy := _close_button.text.strip_edges()
+	var copy := _close_button.text.replace(" ", " ").strip_edges()
 	return {
 		"copy": copy,
 		"visible_label": copy,
@@ -650,7 +650,9 @@ func _build_interface() -> void:
 	title_stack.add_child(title)
 	_close_button = Button.new()
 	_close_button.name = "SettingsCloseButton"
-	_close_button.text = "RETURN TO THE FLOOR  [F10 / ESC]"
+	# Non-breaking spaces keep the key hint whole: the label may wrap before
+	# "[F10 / ESC]" on narrow screens but never inside it.
+	_close_button.text = "RETURN TO THE FLOOR  [F10 / ESC]"
 	_close_button.custom_minimum_size = Vector2(220.0, 42.0)
 	_close_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_close_button.focus_mode = Control.FOCUS_ALL

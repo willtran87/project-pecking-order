@@ -142,7 +142,7 @@ func _ready() -> void:
 func _label(copy: String, font_size: int) -> Label:
 	var label := Label.new()
 	label.text = copy
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, font_size))
 	return label
 
 
