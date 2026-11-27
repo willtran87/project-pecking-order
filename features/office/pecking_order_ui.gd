@@ -283,6 +283,6 @@ func _egg_count_copy(eggs: int) -> String:
 func _make_label(copy: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = copy
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, font_size))
 	label.add_theme_color_override("font_color", color)
 	return label

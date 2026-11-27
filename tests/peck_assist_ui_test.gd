@@ -554,7 +554,7 @@ func _run() -> void:
 	)
 	var ultra_button := office.find_child("SpeedButton_3", true, false) as Button
 	var guidance := office.get("_guidance_label") as Label
-	_check(ultra_button != null and "10×/1×" in ultra_button.text, "speed controls should disclose the temporary precision hold", failures)
+	_check(ultra_button != null and "1× HOLD" in ultra_button.text and "10×" in ultra_button.tooltip_text, "speed controls should disclose the temporary precision hold", failures)
 	_check(
 		guidance != null and "PRIORITY FOCUS 1×" in guidance.text,
 		"live guidance should explain the precision window (actual: %s)" % (guidance.text if guidance != null else "<missing>"),

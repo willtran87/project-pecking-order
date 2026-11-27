@@ -633,7 +633,7 @@ func _label(copy: String, size: int, color: Color) -> Label:
 	label.text = copy
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_STOP
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, size))
 	label.add_theme_color_override("font_color", color)
 	return label
 

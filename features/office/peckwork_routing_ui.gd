@@ -2777,7 +2777,7 @@ func _build_first_clutch_coach() -> void:
 	_first_clutch_return_button.text = "RETURN TO HEN"
 	_first_clutch_return_button.tooltip_text = "Return to the coached hen's work file."
 	_first_clutch_return_button.custom_minimum_size = Vector2(108.0, 30.0)
-	_first_clutch_return_button.add_theme_font_size_override("font_size", 10)
+	_first_clutch_return_button.add_theme_font_size_override("font_size", 12)
 	_first_clutch_return_button.clip_text = true
 	_first_clutch_return_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_first_clutch_return_button.visible = false
@@ -2789,7 +2789,7 @@ func _build_first_clutch_coach() -> void:
 	_first_clutch_skip_button.text = "HIDE"
 	_first_clutch_skip_button.tooltip_text = "Hide the optional coach. Reopen it from Settings without rewinding work."
 	_first_clutch_skip_button.custom_minimum_size = Vector2(58.0, 30.0)
-	_first_clutch_skip_button.add_theme_font_size_override("font_size", 10)
+	_first_clutch_skip_button.add_theme_font_size_override("font_size", 12)
 	_first_clutch_skip_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_first_clutch_skip_button.pressed.connect(_on_first_clutch_skip_pressed)
 	row.add_child(_first_clutch_skip_button)
@@ -2897,7 +2897,7 @@ func _build_focus_dossier() -> void:
 	_hen_intent_button.name = "HenIntentAction"
 	_hen_intent_button.text = "SET ROUTE  ›"
 	_hen_intent_button.custom_minimum_size = Vector2(118.0, 25.0)
-	_hen_intent_button.add_theme_font_size_override("font_size", 10)
+	_hen_intent_button.add_theme_font_size_override("font_size", 12)
 	_hen_intent_button.add_theme_constant_override("icon_separation", 4)
 	_hen_intent_button.theme_type_variation = &"DecisionChoiceButton"
 	_hen_intent_button.clip_text = true
@@ -2970,7 +2970,7 @@ func _build_focus_dossier() -> void:
 		tab.set_meta("semantic_icon", semantic_icon)
 		tab.toggle_mode = true
 		tab.custom_minimum_size = Vector2(68.0, 30.0)
-		tab.add_theme_font_size_override("font_size", 9)
+		tab.add_theme_font_size_override("font_size", 12)
 		tab.add_theme_constant_override("icon_separation", 3)
 		tab.tooltip_text = {
 			&"route": "Current file, tray routing, and Priority Peck.",
@@ -2990,7 +2990,7 @@ func _build_focus_dossier() -> void:
 	_details_button.text = "DETAILS"
 	_details_button.tooltip_text = "Show career, trust, grievance, and care details for this hen."
 	_details_button.custom_minimum_size = Vector2(66.0, 24.0)
-	_details_button.add_theme_font_size_override("font_size", 10)
+	_details_button.add_theme_font_size_override("font_size", 12)
 	_details_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_details_button.pressed.connect(_on_details_pressed)
 	selected_row.add_child(_details_button)
@@ -3133,7 +3133,7 @@ func _build_focus_dossier() -> void:
 	_assignment_undo_button.name = "UndoRoutingAssignment"
 	_assignment_undo_button.text = "UNDO ROUTE"
 	_assignment_undo_button.custom_minimum_size = Vector2(126.0, 30.0)
-	_assignment_undo_button.add_theme_font_size_override("font_size", 10)
+	_assignment_undo_button.add_theme_font_size_override("font_size", 12)
 	_assignment_undo_button.theme_type_variation = &"SecondaryButton"
 	_assignment_undo_button.visible = false
 	_assignment_undo_button.pressed.connect(_on_assignment_undo_pressed)
@@ -3142,7 +3142,7 @@ func _build_focus_dossier() -> void:
 	_peck_assist_button.name = "PeckAssistButton"
 	_peck_assist_button.text = "NO ACTIVE FILE"
 	_peck_assist_button.custom_minimum_size = Vector2(166.0, 30.0)
-	_peck_assist_button.add_theme_font_size_override("font_size", 11)
+	_peck_assist_button.add_theme_font_size_override("font_size", 12)
 	_apply_peck_assist_style(_peck_assist_button)
 	_peck_assist_button.pressed.connect(_on_peck_assist_pressed)
 	_assist_row.add_child(_peck_assist_button)
@@ -3213,7 +3213,7 @@ func _build_focus_dossier() -> void:
 		button.name = "ClaimResolution_%s" % String(path_id)
 		button.text = String(path_id).to_upper()
 		button.custom_minimum_size = Vector2(142.0, 26.0)
-		button.add_theme_font_size_override("font_size", 10)
+		button.add_theme_font_size_override("font_size", 12)
 		button.theme_type_variation = &"DecisionChoiceButton"
 		button.pressed.connect(_on_claim_resolution_pressed.bind(path_id))
 		_claim_resolution_section.add_child(button)
@@ -3232,7 +3232,7 @@ func _build_focus_dossier() -> void:
 		button.set_meta("personnel_action_id", action_id)
 		button.text = String(PERSONNEL_ACTION_NAMES[action_id])
 		button.custom_minimum_size = Vector2(142.0, 26.0)
-		button.add_theme_font_size_override("font_size", 11)
+		button.add_theme_font_size_override("font_size", 12)
 		_apply_compact_personnel_style(button, action_id)
 		button.tooltip_text = String(PERSONNEL_ACTION_TOOLTIPS[action_id])
 		button.pressed.connect(_on_personnel_action_pressed.bind(action_id))
@@ -5036,7 +5036,7 @@ func _apply_first_clutch_route_glance() -> void:
 	var target_button := _assignment_buttons[lane] as Button
 	_refresh_worker_identity_marks(lane)
 	target_button.text = "%s  [ENTER]" % _lane_action_name(lane)
-	target_button.add_theme_font_size_override("font_size", 11)
+	target_button.add_theme_font_size_override("font_size", 12)
 	target_button.set_meta("first_clutch_recommended_route", true)
 	target_button.accessibility_name = "Recommended best-fit route: %s. Press Enter." % lane_name
 	var current_lane := StringName(String(worker.get(
@@ -5141,7 +5141,7 @@ func _apply_first_clutch_check_in_glance() -> void:
 		% [action_name, action_description, action_preview]
 	).strip_edges()
 	target_button.text = "FILE CHECK-IN  [ENTER]"
-	target_button.add_theme_font_size_override("font_size", 10)
+	target_button.add_theme_font_size_override("font_size", 12)
 	target_button.tooltip_text = check_in_detail
 	target_button.accessibility_name = check_in_detail
 	target_button.set_meta("accessible_text", check_in_detail)
@@ -5509,7 +5509,7 @@ func _measure_dossier_canvas() -> void:
 func _set_dossier_font_size(control: Control, size: int) -> void:
 	if control.has_theme_font_size_override("font_size") and control.get_theme_font_size("font_size") == size:
 		return
-	control.add_theme_font_size_override("font_size", size)
+	control.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, size))
 	_dossier_font_writes += 1
 
 
@@ -6597,7 +6597,7 @@ func _assignment_tooltip(lane: StringName) -> String:
 func _make_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, font_size))
 	label.add_theme_color_override("font_color", color)
 	return label
 

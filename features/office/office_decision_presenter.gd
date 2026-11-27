@@ -494,7 +494,7 @@ func _spawn_decision_consequence_receipts(
 			panel.set_meta("flies_to_world_target", true)
 			panel.set_meta("world_target_worker_id", world_target_worker_id)
 			if index == 0:
-				world_target_view.play_short_bark("I FELT THAT!", &"team")
+				office._hen_bark(world_target_view, "I FELT THAT!", &"team")
 		var tween := office._presentation_tween(panel)
 		tween.tween_interval(float(index) * 0.07)
 		tween.tween_property(panel, "modulate:a", 1.0, 0.12)

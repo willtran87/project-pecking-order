@@ -863,6 +863,7 @@ var _first_clutch_coach: OfficeFirstClutchCoach = OfficeFirstClutchCoach.new(sel
 var _pulse_presenter: OfficePulsePresenter = OfficePulsePresenter.new(self)
 var _decision_presenter: OfficeDecisionPresenter = OfficeDecisionPresenter.new(self)
 var _guidance_presenter: OfficeGuidancePresenter = OfficeGuidancePresenter.new(self)
+var _status_toast_presenter: OfficeStatusToastPresenter = OfficeStatusToastPresenter.new(self)
 
 
 func _ready() -> void:
@@ -1878,7 +1879,7 @@ func _apply_explicit_font_scale(root_control: Control, scale: float) -> void:
 				control.get_theme_font_size("font_size"),
 			)
 		var base_size := int(control.get_meta(&"preference_base_font_size", 14))
-		control.add_theme_font_size_override("font_size", maxi(10, roundi(base_size * scale)))
+		control.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, roundi(base_size * scale)))
 		# Propagate live font-size changes through parent container layout before
 		# the next frame is drawn.
 		control.update_minimum_size()
@@ -2964,7 +2965,7 @@ func _play_last_cause_replay() -> void:
 	}
 	var worker_view := _worker_views.get(worker_id) as ChickenView
 	if worker_view != null and is_instance_valid(worker_view):
-		worker_view.play_short_bark("THAT DID IT!", &"success")
+		_hen_bark(worker_view, "THAT DID IT!", &"success")
 
 
 # --- OfficeEnvironmentBuilder delegators: implementation lives in office_environment_builder.gd ---
@@ -3988,75 +3989,7 @@ func _process(delta: float) -> void:
 		_character_dialogue_ui.set_suspended(
 			blocking_surface_open or _flockwatch_open or priority_result_visible
 		)
-	# Existing systems publish through the stable ticker label. Detect those
-	# publications here so legacy callers retain their exact copy and receipts,
-	# while the presentation becomes a short-lived toast instead of a permanent
-	# fifty-four-pixel wall across the playable floor.
-	if _ticker_label == null or _ticker_panel == null:
-		return
-	var copy := _ticker_label.text.strip_edges()
-	var now_msec := Time.get_ticks_msec()
-	var restored_priority_display := (
-		_ticker_panel.visible
-		and not _ticker_visible_copy.is_empty()
-		and copy == _ticker_visible_copy
-		and copy != _ticker_last_text
-	)
-	var copy_changed := copy != _ticker_last_text
-	if copy_changed and not restored_priority_display:
-		_ticker_last_accessible_text = copy
-		_ticker_last_publish_msec = now_msec
-		_record_status_copy(copy)
-	if _character_dialogue_ui != null and _character_dialogue_ui.is_presenting():
-		# A character aside gets the player's reading attention. Preserve every
-		# exact system receipt in Shift Record/Flockwatch, but avoid stacking a
-		# second prose surface over the playable floor at the same time.
-		_ticker_panel.visible = false
-		_ticker_visible_copy = ""
-		_ticker_visible_accessible_text = ""
-		if not _ticker_last_text.is_empty():
-			_ticker_label.text = _ticker_last_text
-		return
-	if blocking_surface_open or _flockwatch_open:
-		_ticker_panel.visible = false
-		_ticker_visible_copy = ""
-		_ticker_visible_accessible_text = ""
-		if not _ticker_last_text.is_empty():
-			_ticker_label.text = _ticker_last_text
-		return
-	if restored_priority_display:
-		if now_msec >= _ticker_hide_at_msec:
-			_ticker_panel.visible = false
-			_ticker_visible_copy = ""
-			_ticker_visible_accessible_text = ""
-			_ticker_label.text = _ticker_last_text
-			return
-		return
-	if copy_changed:
-		if _should_preserve_priority_toast(copy, now_msec):
-			# Archive the incoming lower-priority publication while the player still
-			# needs the held action or milestone. Restoring the visible copy keeps
-			# legacy publishers from stealing the only urgent reading surface.
-			_ticker_label.text = _ticker_visible_copy
-		elif not copy.is_empty() and _should_present_status_toast(copy):
-			var starts_new_toast := (
-				not _ticker_panel.visible
-				or _ticker_visible_copy != copy
-			)
-			_ticker_panel.visible = true
-			_ticker_visible_copy = copy
-			_ticker_visible_accessible_text = copy
-			if starts_new_toast:
-				_ticker_shown_at_msec = now_msec
-				_ticker_hide_at_msec = now_msec + _status_toast_hold_msec()
-		else:
-			_ticker_panel.visible = false
-			_ticker_visible_copy = ""
-			_ticker_visible_accessible_text = ""
-	elif _ticker_panel.visible and now_msec >= _ticker_hide_at_msec:
-		_ticker_panel.visible = false
-		_ticker_visible_copy = ""
-		_ticker_visible_accessible_text = ""
+	_status_toast_presenter.process(blocking_surface_open)
 
 
 func _process_hen_social(delta: float, capture_start: bool = false) -> void:
@@ -4252,9 +4185,7 @@ func _publish_status_copy(
 	_ticker_last_publish_msec = now_msec
 	_record_status_copy(copy, publish_flockwatch_diagnostic)
 	if _blocking_management_surface_open() or _flockwatch_open:
-		_ticker_panel.visible = false
-		_ticker_visible_copy = ""
-		_ticker_visible_accessible_text = ""
+		_status_toast_presenter.hide_toast(false)
 		return
 	var semantic_copy := incoming_semantic
 	if _should_preserve_priority_toast(copy, now_msec):
@@ -4271,9 +4202,7 @@ func _publish_status_copy(
 		_ticker_shown_at_msec = now_msec
 		_ticker_hide_at_msec = now_msec + _status_toast_hold_msec()
 	else:
-		_ticker_panel.visible = false
-		_ticker_visible_copy = ""
-		_ticker_visible_accessible_text = ""
+		_status_toast_presenter.hide_toast(false)
 	_ticker_label.tooltip_text = semantic_copy
 	_ticker_label.accessibility_name = semantic_copy
 	_ticker_label.set_meta("accessible_text", semantic_copy)
@@ -6723,7 +6652,7 @@ func _play_shift_highlight_replay(report: Dictionary) -> void:
 			label,
 			float(replay.get("duration_seconds", 3.0)),
 		)
-	worker_view.play_short_bark("MY SHIFT!", &"team")
+	_hen_bark(worker_view, "MY SHIFT!", &"team")
 	if _office_atmosphere != null:
 		_office_atmosphere.pulse_strategy_reward()
 
@@ -7844,7 +7773,7 @@ func _commit_dispatch(worker_id: int) -> bool:
 	var worker_name := String(candidate.get("worker_name", "HEN %d" % (worker_id + 1)))
 	var worker_view := _worker_views.get(worker_id) as ChickenView
 	if worker_view != null:
-		worker_view.play_short_bark(
+		_hen_bark(worker_view,
 			"FLOW LINKED!" if recommended else "FLOW HELD." if fit_tier == &"safe" else "GAMBIT FILED.",
 			&"success" if recommended else &"neutral" if fit_tier == &"safe" else &"risk",
 		)
@@ -8122,7 +8051,7 @@ func _on_worker_assignment_requested(worker_id: int, lane: StringName) -> void:
 	if assignment_changed and lane == StringName(worker_before.get("specialty", &"")):
 		var hen := _worker_views.get(worker_id) as ChickenView
 		if hen != null:
-			hen.play_short_bark("MY SPECIALTY!", &"success")
+			_hen_bark(hen, "MY SPECIALTY!", &"success")
 		_publish_status_copy("SPECIALTY MATCH · FASTER WORK ON MATCHING FILES", false)
 	_update_guidance(_simulation.snapshot())
 	_save_campaign_checkpoint("routing_assignment")
@@ -8568,7 +8497,7 @@ func _on_personnel_action_requested(worker_id: int, action_id: StringName) -> vo
 			reaction = "THAT MEANS A LOT."
 		elif action_id == &"share_credit":
 			reaction = "WE DID THAT TOGETHER."
-		cared_hen.play_short_bark(reaction, &"neutral" if action_id == &"quota_pressure" else &"team")
+		_hen_bark(cared_hen, reaction, &"neutral" if action_id == &"quota_pressure" else &"team")
 	_ticker_label.text = "%s%s" % [String(result.get("outcome", "Personnel action filed.")), preferred_note]
 	if _audio_feedback != null:
 		_audio_feedback.play_decision_resolved()
@@ -8948,7 +8877,8 @@ func _refresh_speed_button_copy(snapshot: Dictionary = {}) -> void:
 			button.set_meta("pause_owner_id", StringName(String(pause_context.get("owner_id", ""))))
 			button.set_meta("pause_context", pause_context.duplicate(true))
 		if limiting and index == _clock.speed_index:
-			button.text = "%s/1×" % labels[index]
+			# Show the speed actually running; the tooltip names the held choice.
+			button.text = "1× HOLD"
 			button.tooltip_text = (
 				"%s remains selected. Inspecting this approaching Priority Peck "
 				+ "temporarily holds the effective clock at 1×; the selected speed resumes automatically."
@@ -14355,20 +14285,20 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 		for teammate_id in [int(result.get("worker_id", -1)), int(result.get("partner_id", -1))]:
 			var teammate := _worker_views.get(teammate_id) as ChickenView
 			if teammate != null:
-				teammate.play_short_bark("TOGETHER!", &"team")
+				_hen_bark(teammate, "TOGETHER!", &"team")
 	if kind == &"preset":
 		_begin_payoff_breath()
 		var plan_hen := _worker_views.get(maxi(0, _active_playbook_focused_worker_id)) as ChickenView
 		_character_dialogue_ui.hold_ambient(3.0)
 		if plan_hen != null:
-			plan_hen.play_short_bark("QUICK FILES, CAREFUL SHELLS!" if choice_id == &"fast" else "SHELL SAFETY FIRST!" if choice_id == &"safe" else "BREAKS ARE PART OF THE PLAN!", &"team")
+			_hen_bark(plan_hen, "QUICK FILES, CAREFUL SHELLS!" if choice_id == &"fast" else "SHELL SAFETY FIRST!" if choice_id == &"safe" else "BREAKS ARE PART OF THE PLAN!", &"team")
 		if _office_atmosphere != null:
 			_office_atmosphere.pulse_strategy_reward()
 	if String(result.get("playbook_kind", "")) == "partnership":
 		for teammate_id in [int(result.get("worker_id", -1)), int(result.get("partner_id", -1))]:
 			var teammate := _worker_views.get(teammate_id) as ChickenView
 			if teammate != null:
-				teammate.play_short_bark("OUR MOVE!", &"team")
+				_hen_bark(teammate, "OUR MOVE!", &"team")
 		if _camera_controller != null and int(result.get("worker_id", -1)) >= 0:
 			_camera_controller.focus_worker(int(result.get("worker_id", -1)))
 		if _office_atmosphere != null:
@@ -14384,11 +14314,11 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 				("ON IT!" if choice_id == &"ring_bell" else "COFFEE!" if choice_id == &"coffee_run" else "CHECKING!") if kind == &"intervention" else
 				"BOK!"
 			)
-			reaction_worker.play_short_bark(reaction_copy, &"team")
+			_hen_bark(reaction_worker, reaction_copy, &"team")
 	if kind == &"hero_case":
 		var hero_worker := _worker_views.get(int(result.get("worker_id", -1))) as ChickenView
 		if hero_worker != null:
-			hero_worker.play_short_bark("FILED!", &"team")
+			_hen_bark(hero_worker, "FILED!", &"team")
 		if _office_atmosphere != null:
 			_office_atmosphere.pulse_strategy_reward()
 	if kind in [&"toy", &"episode", &"display", &"modifier", &"intervention"] and _office_atmosphere != null:
@@ -14668,6 +14598,17 @@ func _focus_management_overlay_primary_action() -> bool:
 		if bool(overlay.call("focus_primary_action")):
 			return true
 	return false
+
+
+# --- OfficeStatusToastPresenter delegators ---
+func _hen_bark(hen: Node, copy: String, tone: StringName = &"neutral") -> void:
+	_status_toast_presenter.route_bark(hen, copy, tone)
+
+
+func _first_clutch_coach_card_control() -> Control:
+	if _routing_ui == null:
+		return null
+	return _routing_ui.find_child("FirstClutchCoach", true, false) as Control
 
 
 # --- OfficeGuidancePresenter delegators: implementation lives in office_guidance_presenter.gd ---
@@ -16340,11 +16281,11 @@ func _on_egg_laid(
 	var worker_after := _worker_record(after_snapshot, worker_id)
 	var lifetime_eggs := int(worker_after.get("eggs_laid", 0))
 	if int(_upgrade_demonstration.get("claim_id", -2)) == claim_id:
-		worker_view.play_short_bark("NEW KIT, FIRST EGG!", &"team")
+		_hen_bark(worker_view, "NEW KIT, FIRST EGG!", &"team")
 	elif lifetime_eggs in [10, 25, 50, 100]:
-		worker_view.play_short_bark("THAT'S MY %dTH EGG!" % lifetime_eggs, &"success")
+		_hen_bark(worker_view, "THAT'S MY %dTH EGG!" % lifetime_eggs, &"success")
 	else:
-		worker_view.play_short_bark(
+		_hen_bark(worker_view,
 			"GOLDEN FILE!" if quality == &"golden" else "NEEDS REWORK." if quality == &"cracked" else "CLEAN SHELL!",
 			&"success" if quality in [&"sound", &"golden"] else &"risk",
 		)
@@ -19718,7 +19659,7 @@ func _make_label(text: String, font_size: int, color: Color = Color("eef1f5")) -
 	label.text = text
 	label.set_meta(&"preference_base_font_size", font_size)
 	var scale := float(_player_preferences.get("ui_scale", 1.0))
-	label.add_theme_font_size_override("font_size", maxi(10, roundi(font_size * scale)))
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, roundi(font_size * scale)))
 	label.add_theme_color_override("font_color", color)
 	return label
 

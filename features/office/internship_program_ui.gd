@@ -85,6 +85,7 @@ func _build_interface() -> void:
 	add_child(heading_row)
 	var heading := _make_label("BRIGHT-EYED ROTATION", 16, COLOR_BRASS)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading_row.add_child(heading)
 	var badge := _make_label("INTERNS", 10, COLOR_TEAL)
 	heading_row.add_child(badge)
@@ -464,7 +465,7 @@ func _accessible_text() -> String:
 func _make_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", maxi(ManagementUITheme.MIN_READABLE_FONT_SIZE, font_size))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
