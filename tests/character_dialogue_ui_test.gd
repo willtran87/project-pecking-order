@@ -312,14 +312,19 @@ func _run() -> void:
 	}, 2)
 	_check(
 		StringName(archive_return.get("speaker_id", &"")) == &"dot"
-		and "backlog" in String(archive_return.get("text", ""))
+		and String(archive_return.get("text", "")) in (DialogueCatalog.RETURN_LINES["BACKLOG"]["lines"] as Array)
 		and StringName(welfare_return.get("speaker_id", &"")) == &"pip"
-		and "wellness program" in String(welfare_return.get("text", ""))
+		and String(welfare_return.get("text", "")) in (DialogueCatalog.RETURN_LINES["WELFARE"]["lines"] as Array)
 		and StringName(clock_return.get("speaker_id", &"")) == &"cornelius"
 		and "no billable minutes" in String(clock_return.get("text", "")),
 		"return beats should translate the saved bottleneck or clock anomaly through the matching cast voice",
 		failures,
 	)
+	var rotated_texts := {}
+	for rotation_day in [1, 2, 3]:
+		var rotated := DialogueCatalog.return_beat({"status_label": "Secured Margin"}, {"status_label": "Economy paused"}, rotation_day)
+		rotated_texts[String(rotated.get("text", ""))] = true
+	_check(rotated_texts.size() == 3, "consecutive return visits should not repeat the same aside", failures)
 	var return_ui := DialogueUI.new()
 	viewport_host.add_child(return_ui)
 	await process_frame

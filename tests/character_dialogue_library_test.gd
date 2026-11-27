@@ -4,7 +4,8 @@ const Library := preload("res://features/office/character_dialogue_library.gd")
 
 const EXPECTED_SPEAKERS := 16
 const EXPECTED_THEME_BUCKETS := 70
-const EXPECTED_UNIQUE_LINES := 293
+# Floor, not a frozen count: adding lines is welcome, losing them is not.
+const MINIMUM_UNIQUE_LINES := 293
 const MINIMUM_LINES_PER_BUCKET := 3
 
 
@@ -71,13 +72,13 @@ func _init() -> void:
 		failures,
 	)
 	_check(
-		authored_line_count == EXPECTED_UNIQUE_LINES,
-		"voice library should contain exactly %d authored lines" % EXPECTED_UNIQUE_LINES,
+		authored_line_count >= MINIMUM_UNIQUE_LINES,
+		"voice library should contain at least %d authored lines" % MINIMUM_UNIQUE_LINES,
 		failures,
 	)
 	_check(
-		seen_lines.size() == EXPECTED_UNIQUE_LINES,
-		"all %d authored lines should be globally unique" % EXPECTED_UNIQUE_LINES,
+		seen_lines.size() == authored_line_count,
+		"all %d authored lines should be globally unique" % authored_line_count,
 		failures,
 	)
 
@@ -91,7 +92,7 @@ func _init() -> void:
 		% [
 			EXPECTED_SPEAKERS,
 			EXPECTED_THEME_BUCKETS,
-			EXPECTED_UNIQUE_LINES,
+			authored_line_count,
 			MINIMUM_LINES_PER_BUCKET,
 		]
 	)
