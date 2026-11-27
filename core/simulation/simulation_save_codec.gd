@@ -4908,7 +4908,9 @@ func _decision_from_save_data(value: Dictionary) -> Dictionary:
 					option[key] = StringName(String(option[key]))
 			restored_options.append(option)
 	restored["options"] = restored_options
-	var petition_value: Variant = restored.get("petition", {})
+	# Only normalize a petition that was saved; adding an empty one would make
+	# every restore -> export cycle grow the checkpoint.
+	var petition_value: Variant = restored.get("petition", null)
 	if petition_value is Dictionary:
 		var petition := (petition_value as Dictionary).duplicate(true)
 		if petition.has("petition_type"):
