@@ -52,13 +52,23 @@ core/settings/   player preferences (separate file from the campaign save)
 2. Bump `SAVE_STATE_VERSION` in `department_simulation.gd`.
 3. `simulation_save_codec.gd`:
    - `export_save_state()`: write the field.
-   - `_migrate_save_state()`: add a `vN-1 -> vN` step that fills the default
-     for older saves. Migrations run in order from the save's version.
-   - `restore_save_state()`: validate type and range **before** mutating;
-     return `false` on anything invalid (saves fail closed).
-4. Add a round-trip and a migration case to `tests/simulation_persistence_test.gd`
-   and, if campaign-level, `tests/campaign_save_store_test.gd`.
-5. Run `./tools/run_tests.ps1 -Tag persistence`.
+   - Register the step in `MIGRATION_STEP_METHODS`
+     (`N-1: "_migrate_vN-1_to_vN"`) and write that function: it takes
+     `(state, original_version)` and returns the migrated copy, or `{}` to
+     reject. Steps v1–v29 are older and live in the `match` inside
+     `_migrate_save_state()`; do not add to it.
+   - `restore_save_state()`: validate type and range **before** mutating and
+     `return _reject(<line>)` on anything invalid (saves fail closed, and
+     `last_restore_rejection()` names the failing check). Top-level scalars
+     read with `int()`/`float()` belong in `RESTORED_INTEGER_FIELDS` /
+     `RESTORED_REAL_FIELDS`.
+4. Generate a fixture for the new schema in `tests/fixtures/saves/`
+   (`simulation_v<N>_<scenario>.json`; keep the older ones).
+   `tests/save_migration_registry_test.gd` restores every fixture, checks the
+   round trip and fails closed on corruption.
+5. Add a round-trip case to `tests/simulation_persistence_test.gd` and, if
+   campaign-level, `tests/campaign_save_store_test.gd`.
+6. Run `./tools/run_tests.ps1 -Tag persistence`.
 
 ## Recipe: add a facility
 
