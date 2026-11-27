@@ -132,7 +132,7 @@ $checks = [ordered]@{}
 $failed = $false
 try {
     $template = Get-Content -LiteralPath (
-        Join-Path $root "docs\usability-playtest-evidence.template.json"
+        Join-Path $root "design\usability-playtest-evidence.template.json"
     ) -Raw | ConvertFrom-Json
     $head = (& git -C $root rev-parse HEAD).Trim().ToLowerInvariant()
     $pckHash = (

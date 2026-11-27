@@ -128,7 +128,7 @@ $checks = [ordered]@{}
 $failed = $false
 try {
     $template = Get-Content -LiteralPath (
-        Join-Path $root "docs\physical-release-evidence.template.json"
+        Join-Path $root "design\physical-release-evidence.template.json"
     ) -Raw | ConvertFrom-Json
     $gitSafeRoot = $root.Replace("\", "/")
     $head = (

@@ -14,7 +14,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FOX = ROOT / "assets" / "models" / "predator_fox.glb"
 CHICKEN = ROOT / "assets" / "models" / "chicken_employee.glb"
 FRAMES = ROOT / "captures" / "predator_fox_pickup_rotate_ragdoll_frames"

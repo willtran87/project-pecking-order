@@ -14,7 +14,7 @@ import bpy
 from mathutils import Vector
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_PATH = PROJECT_ROOT / "assets" / "blender_source" / "feed_party_station.blend"
 MODEL_PATH = PROJECT_ROOT / "assets" / "models" / "feed_party_station.glb"
 PREVIEW_PATH = PROJECT_ROOT / "captures" / "feed_party_station_preview.png"

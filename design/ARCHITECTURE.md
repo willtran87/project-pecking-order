@@ -1,0 +1,97 @@
+# Architecture & Contributor Guide
+
+How the game is put together, where state lives, and the recipes for the most
+common changes. Exact game rules are in [FEATURES.md](FEATURES.md).
+
+## Layers
+
+```
+features/  (Nodes, scenes, UI, 3D)          presentation: reads snapshots, sends commands
+   │  commands (method calls)     ▲ snapshot_changed / domain signals
+   ▼                              │
+core/simulation/DepartmentSimulation        authority: RefCounted, deterministic, headless
+   ├─ *State helpers (campus, treasury, market desk, relations, playbook, ...)
+   ├─ SimulationClock  (ticks per frame, batches publication)
+   └─ SimulationSaveCodec (export / validate / migrate / restore)
+core/campaign/   CampaignState, SeniorRoostState     multi-shift progression
+core/persistence/ CampaignSaveStore, CheckpointCoordinator, CareerPortfolioStore
+core/experience/ read-only guidance/projection helpers (pulse director, loop readability)
+core/settings/   player preferences (separate file from the campaign save)
+```
+
+### Rules
+
+1. **Only `core/` changes game state.** UI code calls a command on
+   `DepartmentSimulation` (e.g. `set_worker_at_workstation`, `fund_feed_party`)
+   and redraws from the next snapshot. Never write simulation fields from
+   `features/`.
+2. **The simulation is deterministic.** All randomness comes from the seeded
+   RNGs created in `DepartmentSimulation`; never use `randi()`/`randf()` or
+   wall-clock time in `core/simulation`.
+3. **Snapshots are read models.** `snapshot()` builds a Dictionary for
+   presentation. It is comparatively expensive: reuse the snapshot passed to
+   `snapshot_changed` instead of calling `snapshot()` again in the same frame.
+4. **No autoloads.** `features/office/office.tscn` (the main scene) composes
+   everything. Pass dependencies explicitly.
+5. **Typed GDScript.** `untyped_declaration` and `unsafe_method_access`
+   warnings are enabled; keep new code fully typed.
+
+### Main files (and their known debt)
+
+| File | Role | Notes |
+|---|---|---|
+| `features/office/office.gd` | Composition root and most floor UI | ~20k lines. New features go in their own controller node under `features/office/`, wired from `office.gd`, not into `office.gd` itself. |
+| `core/simulation/department_simulation.gd` | Simulation authority | ~14k lines. New subsystems get their own `*_state.gd` class (see `farm_treasury_state.gd`, `campus_portfolio_state.gd`) that the simulation owns. |
+| `core/simulation/simulation_save_codec.gd` | Save export/restore/migrate | Friend class: reads simulation internals. Prefer giving new state classes their own `to_save_data()` / `restore_from_save_data()` methods and calling them from the codec. |
+| `features/office/office_preview_runner.gd` | Deterministic preview/fixture scenes | Writes simulation fields directly for staged screenshots; test-only. |
+
+## Recipe: add a saved field
+
+1. Add the field to the owning state class (or `DepartmentSimulation`) with a
+   typed default.
+2. Bump `SAVE_STATE_VERSION` in `department_simulation.gd`.
+3. `simulation_save_codec.gd`:
+   - `export_save_state()`: write the field.
+   - `_migrate_save_state()`: add a `vN-1 -> vN` step that fills the default
+     for older saves. Migrations run in order from the save's version.
+   - `restore_save_state()`: validate type and range **before** mutating;
+     return `false` on anything invalid (saves fail closed).
+4. Add a round-trip and a migration case to `tests/simulation_persistence_test.gd`
+   and, if campaign-level, `tests/campaign_save_store_test.gd`.
+5. Run `./tools/run_tests.ps1 -Tag persistence`.
+
+## Recipe: add a facility
+
+1. Add its key to `FACILITY_ORDER` and its levels/costs/effects to
+   `FACILITY_DEFINITIONS` in `department_simulation.gd`; put runtime logic in
+   `facility_operations.gd` or a new `*_state.gd`.
+2. Gate when it appears in `core/experience/feature_introduction.gd` so new
+   players are not shown it before the chapter that introduces it.
+3. Add the 3D visual as `features/office/<facility>_visual.gd`, driven only by
+   snapshot data.
+4. Add a save field (recipe above) for any new persistent state.
+5. Add an economy test (`tests/*_economy_test.gd`) covering purchase, upkeep
+   and the reserve preflight.
+
+## Recipe: add dialogue
+
+Lines live in `features/office/character_dialogue_catalog.gd`, keyed by
+character and situation. Keep each situation's pool at five or more lines; the
+catalog avoids repeating a recently shown line.
+
+## Testing
+
+- `./tools/run_tests.ps1` runs everything; `-Tag fast` for a quick loop.
+- New failing tests must be fixed, not added to `tests/known_failures.txt`.
+  The list exists only to burn down pre-existing failures.
+- Prefer behavioural assertions (relationships, invariants, ranges) to frozen
+  literals. When a golden value is unavoidable, keep it in one constant with a
+  comment saying how to re-record it.
+
+## Web build
+
+`docs/` holds the committed Godot Web export (served by Pages today).
+`web/` is a Vinext wrapper that serves the same export from
+`web/public/game`, synced from `docs/` by `web/scripts/sync-game.mjs`. See
+[tools/README.md](../tools/README.md) for export, startup-shader preparation
+and the release-asset Pages deployment.

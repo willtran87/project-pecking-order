@@ -111,7 +111,7 @@ usability focuses. No stale result is counted as a pass.
 
 The repository can automate touch event paths, responsive layouts, software WebGL, persistence, audio state, and accessibility narration. Final sign-off still requires representative physical iOS/Android touch interaction, screen-reader/listening checks on real hardware, and integrated/discrete GPU throughput. Those checks cannot be honestly replaced by local simulation.
 
-`docs/PHYSICAL_RELEASE_ACCEPTANCE.md` defines the exact seven-session device
+`design/PHYSICAL_RELEASE_ACCEPTANCE.md` defines the exact seven-session device
 matrix, routes, repetitions, thresholds, evidence bundle, and release decision.
 Initialize `output/release/physical-release-evidence.json` against the committed,
 deployed candidate, complete all seven schema-v2 sessions, and validate it with:
@@ -138,7 +138,7 @@ valid kit creation and registration plus duplicate and incomplete-GPU-bundle
 rejection.
 
 Qualitative experience sign-off is independently tracked through
-`docs/USABILITY_PLAYTEST_ACCEPTANCE.md`. Initialize its exact candidate record
+`design/USABILITY_PLAYTEST_ACCEPTANCE.md`. Initialize its exact candidate record
 and validate the completed seven-focus matrix with:
 
 ```powershell

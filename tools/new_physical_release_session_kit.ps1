@@ -161,7 +161,7 @@ Required check-result keys:
 $checklist
 
 Follow the complete route and thresholds in
-``docs/PHYSICAL_RELEASE_ACCEPTANCE.md``. Preserve the first attempt and record
+``design/PHYSICAL_RELEASE_ACCEPTANCE.md``. Preserve the first attempt and record
 every failure or accepted defect. A ``blocked`` or ``fail`` session is useful
 evidence, but it does not approve the release.
 "@
