@@ -3153,7 +3153,7 @@ func _surprise_opportunity(simulation: Dictionary, routing_momentum: Dictionary,
 		return {"icon": "golden", "label": "GOLDEN FILE", "active": true, "worker_id": golden_target, "risk": "BREAK THE FIT CHAIN", "reward": "GOLDEN DELIVERY", "detail": "A disclosed golden target is live; route the matching file before the opportunity passes.", "deterministic": true}
 	if urgent > 0:
 		return {"icon": "status_need", "label": "RUSH SAVE", "active": true, "worker_id": -1, "risk": "%d URGENT" % urgent, "reward": "ORDER RECOVERY", "detail": "An urgent file can recover an at-risk order through the normal route action.", "deterministic": true}
-	return {"icon": "goal", "label": "OPPORTUNITY READY", "active": int(order_pulse.get("total", 0)) > 0, "worker_id": -1, "risk": "NONE HIDDEN", "reward": "NEXT DISCLOSED PULSE", "detail": "The next opportunity appears from visible routing or order state.", "deterministic": true}
+	return {"icon": "goal", "label": "OPPORTUNITY READY", "active": int(order_pulse.get("total", 0)) > 0, "worker_id": -1, "risk": "NONE HIDDEN", "reward": "NEXT DISCLOSED PULSE", "detail": "Nothing urgent on the floor. Route a waiting tray or check today's orders; the farmer will notice either way.", "deterministic": true}
 
 
 func _core_loop(lifecycle: Dictionary, feedback: Dictionary) -> Dictionary:

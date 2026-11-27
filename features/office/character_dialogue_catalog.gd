@@ -76,6 +76,50 @@ static func opening_beat(day: int = 1) -> Dictionary:
 	)
 
 
+## Saved-file bottleneck -> the cast voice that greets a returning player.
+const RETURN_STATUS_POOLS := {
+	"FEED COVERAGE": "FEED",
+	"LIVE-FILE CAPACITY": "BACKLOG",
+	"ARCHIVE CAPACITY": "BACKLOG",
+	"WORKFLOW DEBT": "BACKLOG",
+	"FLOCK WELFARE": "WELFARE",
+	"SECURED MARGIN": "MARGIN",
+	"MUTUAL REACH": "REACH",
+}
+const RETURN_LINES := {
+	"FEED": {"speaker": &"henrietta", "channel": &"FLOOR CHAT", "lines": [
+		"Nothing moved while we were away. The ration gap waited at its desk and was marked present.",
+		"The feed shortfall kept our seats warm. Procurement calls that continuity of supply.",
+		"We came back to the same empty trough. Facilities has scheduled a strategic refill discussion.",
+	]},
+	"BACKLOG": {"speaker": &"dot", "channel": &"BREAK-ROOM WHISPER", "lines": [
+		"The files waited exactly where we left them. Management has praised the backlog for its retention.",
+		"The pile did not shrink while we were out. Management now calls it a mature backlog with deep institutional memory.",
+		"Every file is still overdue, but consistently overdue. The farmer calls that predictable throughput.",
+	]},
+	"WELFARE": {"speaker": &"pip", "channel": &"PRIVATE ASIDE", "lines": [
+		"Nobody got more tired while the terminal was closed. Management has filed this as a successful wellness program.",
+		"We rested by not being here. HR would like to know if we can be not here more efficiently.",
+		"Nobody cracked while the lights were off. The wellness committee is taking a bow for the darkness.",
+	]},
+	"MARGIN": {"speaker": &"cornelius", "channel": &"MANAGEMENT ASIDE", "lines": [
+		"No costs posted while we were away. Finance has asked whether absence can be scaled.",
+		"The ledger held perfectly still while we were gone. Finance has never seen a period so well behaved.",
+		"Zero spend, zero output, zero variance. Finance is calling it our most disciplined day.",
+	]},
+	"REACH": {"speaker": &"mabel", "channel": &"PRIVATE ASIDE", "lines": [
+		"No claimants were served while the office slept. The farmer's slide will call that disciplined demand.",
+		"The clients waited too. The farmer will describe their patience as brand loyalty.",
+		"Not one claim moved, and Farm Mutual still sent a survey praising our responsiveness.",
+	]},
+	"DEFAULT": {"speaker": &"mabel", "channel": &"PRIVATE ASIDE", "lines": [
+		"The coop stayed paused while we were gone. The quota was kind enough to wait without getting smaller.",
+		"Welcome back. The quota stayed exactly where it was, which is the nicest thing it has ever done.",
+		"We picked up where we stopped. The farmer is already presenting the pause as a planned recovery period.",
+	]},
+}
+
+
 static func return_beat(
 	return_recap: Dictionary,
 	offline_recap: Dictionary,
@@ -105,52 +149,16 @@ static func return_beat(
 			&"MANAGEMENT ASIDE",
 			10.0,
 		)
-	match status_label:
-		"FEED COVERAGE":
-			return _entry(
-				entry_id,
-				&"henrietta",
-				"Nothing moved while we were away. The ration gap waited at its desk and was marked present.",
-				&"FLOOR CHAT",
-				10.0,
-			)
-		"LIVE-FILE CAPACITY", "ARCHIVE CAPACITY", "WORKFLOW DEBT":
-			return _entry(
-				entry_id,
-				&"dot",
-				"The files waited exactly where we left them. Management has praised the backlog for its retention.",
-				&"BREAK-ROOM WHISPER",
-				10.0,
-			)
-		"FLOCK WELFARE":
-			return _entry(
-				entry_id,
-				&"pip",
-				"Nobody got more tired while the terminal was closed. Management has filed this as a successful wellness program.",
-				&"PRIVATE ASIDE",
-				10.0,
-			)
-		"SECURED MARGIN":
-			return _entry(
-				entry_id,
-				&"cornelius",
-				"No costs posted while we were away. Finance has asked whether absence can be scaled.",
-				&"MANAGEMENT ASIDE",
-				10.0,
-			)
-		"MUTUAL REACH":
-			return _entry(
-				entry_id,
-				&"mabel",
-				"No claimants were served while the office slept. The farmer's slide will call that disciplined demand.",
-				&"PRIVATE ASIDE",
-				10.0,
-			)
+	var pool_id := String(RETURN_STATUS_POOLS.get(status_label, "DEFAULT"))
+	var pool := RETURN_LINES[pool_id] as Dictionary
+	var lines := pool["lines"] as Array
+	# Rotate by day so a returning player hears a different aside each visit
+	# while the same saved file always replays the same line.
 	return _entry(
 		entry_id,
-		&"mabel",
-		"The coop stayed paused while we were gone. The quota was kind enough to wait without getting smaller.",
-		&"PRIVATE ASIDE",
+		StringName(pool["speaker"]),
+		String(lines[(maxi(1, day) - 1) % lines.size()]),
+		StringName(pool["channel"]),
 		10.0,
 	)
 
