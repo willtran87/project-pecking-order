@@ -44,3 +44,6 @@ next-env.d.ts
 dev-server*.log
 tsconfig.tsbuildinfo
 .git.local-backup/
+
+# Godot export is synced from ../docs by scripts/sync-game.mjs
+/public/game/

@@ -86,7 +86,7 @@ if ($deployedHash -ne $docsHash) {
     throw "The deployed index.pck at $pckUrl does not match the shipped payload."
 }
 
-$templatePath = Join-Path $root "docs\physical-release-evidence.template.json"
+$templatePath = Join-Path $root "design\physical-release-evidence.template.json"
 $evidence = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
 if ([int]$evidence.schema_version -ne 2) {
     throw "The physical evidence template must use schema version 2."

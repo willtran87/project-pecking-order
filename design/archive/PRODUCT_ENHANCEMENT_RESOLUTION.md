@@ -84,4 +84,4 @@ These are not missing game systems. They are evidence gates that cannot be truth
 - Screen-reader verification with the intended shipping browser/OS combinations.
 - Representative low-end and integrated-GPU hardware soak signoff.
 
-Use `docs/USABILITY_PLAYTEST_ACCEPTANCE.md` for the human-session protocol and retain device/hardware results with the release evidence instead of inferring them from automated tests.
+Use `design/USABILITY_PLAYTEST_ACCEPTANCE.md` for the human-session protocol and retain device/hardware results with the release evidence instead of inferring them from automated tests.

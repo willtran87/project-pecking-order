@@ -100,7 +100,7 @@ if ($deployedHash -ne $docsHash) {
     throw "The deployed index.pck at $pckUrl does not match the shipped payload."
 }
 
-$templatePath = Join-Path $root "docs\usability-playtest-evidence.template.json"
+$templatePath = Join-Path $root "design\usability-playtest-evidence.template.json"
 $evidence = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
 if ([int]$evidence.schema_version -ne 1 -or @($evidence.sessions).Count -ne 7) {
     throw "The usability evidence template must be complete schema version 1."

@@ -187,6 +187,12 @@ try {
         }
     }
 
+    # web/public/game is no longer committed; sync it from docs/ so the
+    # readiness and parity checks below compare the real wrapper payload.
+    Invoke-CheckedCommand -Name "release/sync-wrapper-game" -Command {
+        & node (Join-Path $root "web\scripts\sync-game.mjs")
+    }
+
     $powershellExecutable = (Get-Process -Id $PID).Path
     Invoke-CheckedCommand -Name "release/physical-evidence-contract" -Command {
         & $powershellExecutable `

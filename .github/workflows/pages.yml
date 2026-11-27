@@ -1,0 +1,66 @@
+name: Deploy Pages
+
+# Deploys the newest "web-*" GitHub Release asset (made by
+# tools/publish_web_build.ps1) to GitHub Pages, so the binary export no longer
+# needs to live in git. Requires Settings -> Pages -> Source = "GitHub Actions".
+# Until that switch is made, Pages keeps serving master:/docs and this
+# workflow only runs when started by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to deploy (default: newest web-*)"
+        required: false
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'web-')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Resolve release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          if [ -n "$REQUESTED" ]; then tag="$REQUESTED"; else
+            tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName --jq '[.[] | select(.tagName | startswith("web-"))][0].tagName')
+          fi
+          test -n "$tag" || { echo "No web-* release found"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Download and verify build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site
+          gh release download "${{ steps.tag.outputs.tag }}" -R "$GITHUB_REPOSITORY" --pattern 'pecking-order-web-*.zip' --dir .
+          unzip -q pecking-order-web-*.zip -d site
+          cd site
+          node -e '
+            const fs=require("fs"),c=require("crypto");
+            const m=JSON.parse(fs.readFileSync("web-build-manifest.json","utf8"));
+            for (const f of m.files){const h=c.createHash("sha256").update(fs.readFileSync(f.path)).digest("hex");
+              if(h!==f.sha256){console.error("hash mismatch",f.path);process.exit(1);}}
+            console.log("verified",m.files.length,"files for",m.commit);'
+          touch .nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

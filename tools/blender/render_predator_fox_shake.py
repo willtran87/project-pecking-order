@@ -7,7 +7,7 @@ import bpy
 from mathutils import Vector
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / "assets" / "models" / "predator_fox.glb"
 FRAMES = ROOT / "captures" / "predator_fox_shake_frames"
 

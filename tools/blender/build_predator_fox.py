@@ -1,7 +1,7 @@
 """Build the non-graphic predator fox encounter asset for Pecking Order.
 
 Run from the project root with Blender 5.x:
-  & 'C:/Program Files/Blender Foundation/Blender 5.1/blender.exe' --background --factory-startup --python tools/build_predator_fox.py
+  & 'C:/Program Files/Blender Foundation/Blender 5.1/blender.exe' --background --factory-startup --python tools/blender/build_predator_fox.py
 
 The exported GLB contains named animation clips: Fox_Idle, Fox_NeckGrabShake,
 Fox_CarryWalk, and Fox_PickupRotateShake. The latter three keep a limp,
@@ -17,7 +17,7 @@ import bpy
 from mathutils import Vector
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "assets" / "blender_source" / "predator_fox.blend"
 MODEL = ROOT / "assets" / "models" / "predator_fox.glb"
 PREVIEW = ROOT / "captures" / "predator_fox_carry.png"

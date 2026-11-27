@@ -42,7 +42,7 @@ Entries older than 2026-09-13, moved out of progress.md on 2026-11-18.
 - Goal progress comes from simulation facts and replaces an existing HUD slot. Safety goals also require quota. Accept/cancel, versioned JSON normalization, actual checkpoint staging/activation, and non-purchasing equipment previews have native coverage. No new currency or reward is invented.
 - Corrected local opening telemetry so laid eggs are not counted as physically delivered, and route-first automation is not counted as a player Peck. Production and presentation timings are separate. The deterministic first-production budget passes; software WebGL exceeds the normal-device wall-clock target, which remains to be validated on player hardware.
 - Visual inspection caught a clipped shell-lamp price and unsupported review glyphs; shortened the risk abbreviation and added real vector icons. Actual mouse-driven first delivery/reinvestment passed at 2560x1600 and 1280x720. The authored review layout fixture passes real accept/cancel clicks at high resolution.
-- Real five-participant comprehension/enjoyment evidence remains pending, not substituted with automated success. Implementation details: docs/REWARD_AND_PERSONAL_GOAL_POLISH.md; updated study: docs/FIRST_SHIFT_PLAYTEST_CARD.md.
+- Real five-participant comprehension/enjoyment evidence remains pending, not substituted with automated success. Implementation details: docs/REWARD_AND_PERSONAL_GOAL_POLISH.md; updated study: design/FIRST_SHIFT_PLAYTEST_CARD.md.
 - Final verification: 79/79 release checks passed in 838.974 seconds. Final route-first and projected-equipment regressions passed again after refinements; browser gameplay passed at 900x800, review accept/cancel at 2560x1600 and 900x800, and the prescribed client captured the corrected review icons. No browser errors were reported. Removed font-dependent attention glyphs after compact inspection.
 - Final PCK: 10,875,948 bytes, SHA-256 93FB24CDE172A44DB6EEFC249C9DE75675421323910D294091380C5AC8C0698E; docs, public, and production-wrapper copies agree. Owned test wrapper stopped; ports 3001 and 64989 are free, with no remaining Godot test processes.
 
@@ -53,7 +53,7 @@ Entries older than 2026-09-13, moved out of progress.md on 2026-11-18.
 - Visual review caught clipped automatic-work text and unsupported arrow glyphs; shortened the label and used font-safe separators. Skip now explicitly refreshes normal HUD visibility. Reward presentation retries after competing management surfaces close.
 - Browser verification passed: actual route-and-start through physical reward at 2560x1600 and 1280x720; regular Playbook/routing/hold-to-explain regression at 900x800; prescribed input client at 1280x720. Inspected rendered captures and recorded zero browser errors. Software WebGL needed a longer test deadline for physical animation, without changing game speed or injecting outcomes.
 - The complete release gate passed 78/78 checks in 706.027 seconds. Release PCK SHA-256: 60EE1C4BF69D8AE01A361D5AADB4CBED566C931B05B8D484D8085169E4AC9F46 (10,867,800 bytes).
-- The owned production wrapper was stopped; ports 3001 and 58264 are free, and no owned Godot process remains. Human study remains pending real participants; see docs/ROUTE_FIRST_REWARD_POLISH.md and docs/FIRST_SHIFT_PLAYTEST_CARD.md.
+- The owned production wrapper was stopped; ports 3001 and 58264 are free, and no owned Godot process remains. Human study remains pending real participants; see docs/ROUTE_FIRST_REWARD_POLISH.md and design/FIRST_SHIFT_PLAYTEST_CARD.md.
 
 ## 2026-09-07 - Readable opening loop (visible gameplay changes)
 
@@ -179,7 +179,7 @@ Entries older than 2026-09-13, moved out of progress.md on 2026-11-18.
 - Verified responsive play at 390x844 portrait, 844x390 landscape, and 1280x720 desktop. The wrapper has no horizontal overflow, keeps a contained 16:9 canvas, and exposes 40px mobile action controls.
 - Fixed the Node production wrapper so `/game/index.pck` and the other Godot payload files are served from `dist/client/game` instead of returning 404. Added a production-server test that verifies the rendered shell and byte/hash parity of the served PCK.
 - Reframed Senior Roost as an optional post-campaign management file. The five-shift probation file and its restructuring outcome remain the authored ending; the visible wrapper no longer presents endless scaling as the core objective.
-- Added `docs/CORE_CHECKLIST.md`, mapping every production-checklist concept to implementation and repeatable evidence, while keeping real-device and GPU sign-off explicit as external release work.
+- Added `design/CORE_CHECKLIST.md`, mapping every production-checklist concept to implementation and repeatable evidence, while keeping real-device and GPU sign-off explicit as external release work.
 
 ## 2026-07-25 - Core production checklist: claimant paths and lane identity
 
@@ -1812,7 +1812,7 @@ The next major systems milestone is persistent worker relationships and individu
 - Added six stable employee temperaments with authored labels/descriptions and bounded motion/focus profiles. ChickenView now binds them once and uses them for distinct peck cadence, blink/breath rhythm, and six neutral break idles without changing connected face/wing ownership or seated production rules.
 - Added one named nearest-perchmate bond to every employed hen snapshot. It is derived from already-persistent morale, stress, fatigue, grievance, and flock solidarity, so care and labor choices move it causally without adding currency or save-schema authority. Applicants remain explicitly off the floor.
 - Integrated temperament and the named bond into the existing selected-hen Profile and tooltip rather than adding another menu. The Web guide now describes both discoverable fields.
-- Added `tools/verify_beta_release.ps1`, a machine-readable release gate covering representative native contracts, Web lint/rendered accessibility behavior, and exact nine-file Pages/localhost parity. Added a Windows CI quality gate and `docs/BETA_READINESS.md` with explicit acceptance criteria and honest hardware-only sign-off boundaries.
+- Added `tools/verify_beta_release.ps1`, a machine-readable release gate covering representative native contracts, Web lint/rendered accessibility behavior, and exact nine-file Pages/localhost parity. Added a Windows CI quality gate and `design/BETA_READINESS.md` with explicit acceptance criteria and honest hardware-only sign-off boundaries.
 - Focused `personnel_career_test.gd`, `claim_routing_ui_test.gd`, and `chicken_render_hot_path_test.gd` verification passes. The tests lock six deterministic identities, causal bond movement, applicant exclusion, contained dossier copy, stable imported-model bindings, neutral wings, and hidden-route behavior.
 - Verified the served localhost build at the default desktop viewport, 2560x1600, 390x844 portrait, and 844x390 landscape. The dossier remained contained, both mobile breakpoints had zero horizontal overflow and exposed the touch-control shell, and browser diagnostics contained no warnings or errors.
 - The final isolated native suite passed all 187/187 Godot tests with zero failures or timeouts at `output/regression/beta-hardening-full-final/full-suite-summary.json`. The refreshed ten-check release gate passed representative native contracts, 42/42 rendered Web behavior/accessibility tests, lint, and exact nine-file parity at `output/release/beta-release-gate.json`. The synchronized 6,191,580-byte `index.pck` has SHA-256 `EB1F56E5EC8C55665FED7D70D82102320B111AAB808A095DF78FABCDA74B4485`.
@@ -1843,7 +1843,7 @@ The next major systems milestone is persistent worker relationships and individu
   narration. The component never owns or mutates economic state.
 - Added `tests/economic_briefing_test.gd`; focused economy/navigation/density
   verification passes.
-- Added `docs/ECONOMIC_GAMEPLAY_ACCEPTANCE.md`, mapping every supplied checklist
+- Added `design/ECONOMIC_GAMEPLAY_ACCEPTANCE.md`, mapping every supplied checklist
   item to shipped behavior, an explicit scoped non-goal, or honest external
   hardware/accessibility sign-off.
 - Promoted the briefing to the first Capital filing section after the first
@@ -1934,13 +1934,13 @@ The next major systems milestone is persistent worker relationships and individu
 ## 2026-07-26 — Objective physical release sign-off
 
 - Replaced the remaining generic hardware caveat with
-  `docs/PHYSICAL_RELEASE_ACCEPTANCE.md`, a seven-session physical matrix covering
+  `design/PHYSICAL_RELEASE_ACCEPTANCE.md`, a seven-session physical matrix covering
   iOS touch, Android touch, desktop and mobile screen readers, listening quality,
   integrated GPU, and discrete GPU.
 - Defined exact touch repetitions, screen-reader routes, audio checks, Balanced
   quality GPU thresholds, evidence hashing, issue handling, and release-owner
   approval criteria.
-- Added `docs/physical-release-evidence.template.json` so the external evidence
+- Added `design/physical-release-evidence.template.json` so the external evidence
   is recorded against an exact commit, deployed URL, and `index.pck` hash rather
   than informal notes.
 - Added `tools/verify_physical_release_evidence.ps1`. It rejects stale or
@@ -2923,7 +2923,7 @@ The next major systems milestone is persistent worker relationships and individu
 
 - Reopened the complete supplied economic-gameplay objective instead of treating
   the successful release gate as proof of every design and human-experience
-  requirement. The existing `docs/ECONOMIC_GAMEPLAY_ACCEPTANCE.md` compressed
+  requirement. The existing `design/ECONOMIC_GAMEPLAY_ACCEPTANCE.md` compressed
   the objective and omitted the dedicated Player Experience and Gameplay Depth
   sections; it now records the missing Core clauses and both omitted sections,
   explicitly separating automated implementation evidence from pending human
@@ -14183,7 +14183,7 @@ The next major systems milestone is persistent worker relationships and individu
 - Tightened the measured First Clutch micro-shift from 60 seconds to a 30-second 5/12/22/30 `PLAN → ROUTE → REACT → REWARD` target while retaining the prepared file, protected payoff, smart plan default, and skippable coaching.
 - Extended the physical manager station's interrupt-safe three-beat language to accepted routes and all accepted Playbook actions without adding collision, authority, or a new HUD panel.
 - Consolidated decision-relevant hen identities, de-duplicated bonded pairs, six existing office hotspots, twelve deterministic case constellations, a three-slot player-authored build, rival forecasts, three-level reward cadence, learned verbs, recurring stories, and proof-gated routine automation.
-- Added `docs/CONSOLIDATED_GAME_LOOP_RESOLUTION.md`, a practical five-person `docs/FIRST_SHIFT_PLAYTEST_CARD.md`, and an exact native contract. Real participant results remain honestly external and are not represented as complete.
+- Added `docs/CONSOLIDATED_GAME_LOOP_RESOLUTION.md`, a practical five-person `design/FIRST_SHIFT_PLAYTEST_CARD.md`, and an exact native contract. Real participant results remain honestly external and are not represented as complete.
 - Godot import and the focused consolidated, intuitive reward, complete loop, compelling loop, tactile loop, UI, render-hot-path, and audio contracts pass.
 - Production browser audits pass at 2560×1600, 1440×900, and 844×390 with zero console/page errors; original-size inspection confirms icon-led hierarchy, contained Playbook choices, and unclipped compact touch controls.
 - The complete beta release gate passes 71/71 checks in 694.54 seconds. Both release targets contain the byte-identical 10,734,412-byte PCK with SHA-256 `3E65136928897DF3DDABCF259899B7F50A96DDFC673E2FB44A378F661395D3FC`.

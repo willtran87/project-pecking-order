@@ -2,7 +2,7 @@
 
 Run with Blender 5.x in background mode from the project root::
 
-    blender --background --factory-startup --python tools/build_chicken_employee.py
+    blender --background --factory-startup --python tools/blender/build_chicken_employee.py
 
 The character keeps the legacy empty/object names consumed by Godot while also
 shipping a small deformation armature and authored action library.  The feather
@@ -20,7 +20,7 @@ import bpy
 from mathutils import Vector
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_PATH = PROJECT_ROOT / "assets" / "blender_source" / "chicken_employee.blend"
 MODEL_PATH = PROJECT_ROOT / "assets" / "models" / "chicken_employee.glb"
 PREVIEW_PATH = PROJECT_ROOT / "captures" / "chicken_employee_rebuild.png"

@@ -700,8 +700,8 @@ confirm.
     strategic-depth, feedback-clarity, and long-session-fatigue playtests;
     automation cannot honestly certify those experiences. The exact physical and
     playtest matrices, thresholds, and machine-validated evidence contracts live
-    in `docs/PHYSICAL_RELEASE_ACCEPTANCE.md` and
-    `docs/USABILITY_PLAYTEST_ACCEPTANCE.md`. The project owner accepted
+    in `design/PHYSICAL_RELEASE_ACCEPTANCE.md` and
+    `design/USABILITY_PLAYTEST_ACCEPTANCE.md`. The project owner accepted
     qualitative usability for continued release work on 2026-07-28 without
     claiming participant metrics or weakening the optional structured validator.
 
@@ -712,16 +712,16 @@ confirm.
 - `features/office/economic_briefing_ui.gd` — compact Capital decision support.
 - `features/office/flockwatch_navigation.gd` — progressive pages and accessible
   Capital summary.
-- `docs/CORE_CHECKLIST.md` — authored production acceptance record.
-- `docs/EXPANSION_ECONOMY.md` — exact economy/facility rules and costs.
-- `docs/BETA_READINESS.md` — release evidence and honest external checks.
-- `docs/PHYSICAL_RELEASE_ACCEPTANCE.md` and
-  `docs/physical-release-evidence.template.json` — physical-device protocol,
+- `design/CORE_CHECKLIST.md` — authored production acceptance record.
+- `design/EXPANSION_ECONOMY.md` — exact economy/facility rules and costs.
+- `design/BETA_READINESS.md` — release evidence and honest external checks.
+- `design/PHYSICAL_RELEASE_ACCEPTANCE.md` and
+  `design/physical-release-evidence.template.json` — physical-device protocol,
   objective thresholds, and sign-off record.
 - `tools/verify_physical_release_evidence.ps1` — release identity, session,
   threshold, evidence-hash, and approval validator.
-- `docs/USABILITY_PLAYTEST_ACCEPTANCE.md`,
-  `docs/usability-playtest-evidence.template.json`, and
+- `design/USABILITY_PLAYTEST_ACCEPTANCE.md`,
+  `design/usability-playtest-evidence.template.json`, and
   `tools/verify_usability_playtest_evidence.ps1` define separate
   human-experience sessions, task metrics, content-verified bundles, and final
   approval.

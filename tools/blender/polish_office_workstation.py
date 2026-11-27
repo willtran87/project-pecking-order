@@ -1,13 +1,13 @@
 """Refine authored workstation edges; retain every gameplay attachment node.
 
-Run: blender --background --python tools/polish_office_workstation.py
+Run: blender --background --python tools/blender/polish_office_workstation.py
 The named modifiers make this pass safe to repeat without accumulating bevels.
 """
 from pathlib import Path
 import math
 import bpy
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "assets/blender_source/office_workstation.blend"
 bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
 root = bpy.data.objects["OfficeWorkstation"]

@@ -9,7 +9,7 @@ from pathlib import Path
 import bpy
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FOX_SOURCE = ROOT / "assets" / "blender_source" / "predator_fox.blend"
 CHICKEN_MODEL = ROOT / "assets" / "models" / "chicken_employee.glb"
 OUTPUT = ROOT / "captures" / "predator_fox_real_chicken_proof.png"

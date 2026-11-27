@@ -3,7 +3,7 @@
 Run through Blender so the source .blend remains the authority:
 
     blender --background assets/blender_source/office_workstation.blend \
-        --python tools/optimize_office_workstation.py -- --mode optimize \
+        --python tools/blender/optimize_office_workstation.py -- --mode optimize \
         --export assets/models/office_workstation.glb
 
 The operation deliberately leaves the runtime-addressed nodes (screen elements,
