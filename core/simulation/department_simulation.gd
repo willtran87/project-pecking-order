@@ -4018,6 +4018,11 @@ func restore_save_state(data: Dictionary) -> bool:
 	return _save_codec.restore_save_state(data)
 
 
+## Source location of the check that rejected the last restore ("" on success).
+func last_restore_rejection() -> String:
+	return _save_codec.last_restore_rejection
+
+
 func _validated_incident_response_history(value: Variant, saved_day: int) -> Dictionary:
 	return _save_codec._validated_incident_response_history(value, saved_day)
 

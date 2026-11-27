@@ -9,6 +9,11 @@ extends RefCounted
 ## reference here would form a RefCounted cycle and leak both objects.
 var _sim_ref: WeakRef
 
+## Why the most recent restore_save_state() call failed: the codec source line
+## of the rejecting check ("" after a successful restore). Restores still fail
+## closed; this only makes a rejected checkpoint diagnosable in tests and logs.
+var last_restore_rejection := ""
+
 
 func _init(owner_node: DepartmentSimulation) -> void:
 	_sim_ref = weakref(owner_node)
@@ -59,6 +64,10 @@ func export_save_state() -> Dictionary:
 	sim._feed_procurement.begin_day(sim.day)
 	sim._farmgate_dispatch.begin_day(sim.day)
 	sim._campus_portfolio.begin_day(sim.day, sim._campus_portfolio_context())
+	sim.flock_relationships.begin_day(sim.day)
+	# Restore finishes with _ensure_active_playbook(); do the same here so a
+	# playbook left from an earlier day is exported exactly as it would restore.
+	sim._ensure_active_playbook()
 	# Administrative/test fixtures may set permanent facility ownership directly.
 	# Materialize every already-funded post before serializing that authority.
 	sim._ensure_manager_posts_for_office_level()
@@ -289,72 +298,73 @@ func export_save_state() -> Dictionary:
 
 func restore_save_state(data: Dictionary) -> bool:
 	var sim: DepartmentSimulation = _sim_ref.get_ref()
+	last_restore_rejection = ""
 	## Rebuild reference data before mutating this simulation. A damaged checkpoint
 	## therefore fails closed and leaves the current session playable.
 	var migrated_data := _migrate_save_state(data)
 	if migrated_data.is_empty():
-		return false
+		return _reject(306)
 	data = migrated_data
 	var worker_values: Variant = data.get("workers", [])
 	var queue_values: Variant = data.get("claim_queues", {})
 	var rework_values: Variant = data.get("pending_rework", [])
 	if not worker_values is Array or not queue_values is Dictionary or not rework_values is Array:
-		return false
+		return _reject(312)
 	var worker_data: Array = worker_values as Array
 	if worker_data.size() != sim.workers.size():
-		return false
+		return _reject(315)
 	if not sim._is_integral_number(data.get("day", null)):
-		return false
+		return _reject(317)
 	var saved_day := int(data.get("day", 1))
 	if saved_day < 1 or saved_day > 9999:
-		return false
+		return _reject(320)
 	var restored_internship_program = DepartmentSimulation.InternshipProgramStateScript.new()
 	if not restored_internship_program.restore_save_data(
 		data.get("internship_program_state", null),
 		saved_day,
 	):
-		return false
+		return _reject(326)
 	if not sim._is_integral_number(data.get("career_seed", null)):
-		return false
+		return _reject(328)
 	var restored_career_seed := int(data.get("career_seed", 0))
 	if restored_career_seed < 1 or restored_career_seed > 2_000_000_000:
-		return false
+		return _reject(331)
 	var incident_rng_value: Variant = data.get("incident_rng_state", null)
 	if typeof(incident_rng_value) != TYPE_STRING or not String(incident_rng_value).is_valid_int():
-		return false
+		return _reject(334)
 	var incident_bag_value: Variant = data.get("incident_bag", null)
 	if not incident_bag_value is Array or (incident_bag_value as Array).size() > DepartmentSimulation.INCIDENT_ORDER.size() - 1:
-		return false
+		return _reject(337)
 	var restored_incident_bag: Array[StringName] = []
 	var seen_incident_ids: Dictionary[StringName, bool] = {}
 	for incident_value in incident_bag_value as Array:
 		if typeof(incident_value) not in [TYPE_STRING, TYPE_STRING_NAME]:
-			return false
+			return _reject(342)
 		var incident_id := StringName(String(incident_value))
 		if incident_id not in DepartmentSimulation.INCIDENT_ORDER or seen_incident_ids.has(incident_id):
-			return false
+			return _reject(345)
 		seen_incident_ids[incident_id] = true
 		restored_incident_bag.append(incident_id)
 	var last_incident_value: Variant = data.get("last_standard_incident_id", null)
 	if typeof(last_incident_value) not in [TYPE_STRING, TYPE_STRING_NAME]:
-		return false
+		return _reject(350)
 	var restored_last_standard_incident_id := StringName(String(last_incident_value))
 	if (
 		restored_last_standard_incident_id != &""
 		and restored_last_standard_incident_id not in DepartmentSimulation.INCIDENT_ORDER
 	):
-		return false
+		return _reject(356)
 	if (
 		(restored_last_standard_incident_id == &"" and not restored_incident_bag.is_empty())
 		or seen_incident_ids.has(restored_last_standard_incident_id)
 	):
-		return false
+		return _reject(361)
 	var response_history_validation := _validated_incident_response_history(
 		data.get("incident_response_history", null),
 		saved_day,
 	)
 	if not bool(response_history_validation.get("valid", false)):
-		return false
+		return _reject(367)
 	var restored_incident_response_history: Array[Dictionary] = []
 	for response_value in response_history_validation.get("history", []):
 		restored_incident_response_history.append((response_value as Dictionary).duplicate(true))
@@ -363,7 +373,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		saved_day,
 	)
 	if not bool(pivot_mastery_validation.get("valid", false)):
-		return false
+		return _reject(376)
 	var restored_pivot_mastery_receipts: Array[Dictionary] = []
 	var restored_pivot_pairs: Dictionary[StringName, bool] = {}
 	for receipt_value in pivot_mastery_validation.get("receipts", []):
@@ -374,9 +384,9 @@ func restore_save_state(data: Dictionary) -> bool:
 		restored_incident_response_history
 	):
 		if not restored_pivot_pairs.has(StringName(derived_receipt.get("pair_id", &""))):
-			return false
+			return _reject(387)
 	if not sim._is_integral_number(data.get("shift_phase", null)):
-		return false
+		return _reject(389)
 	var saved_shift_phase := int(data.get("shift_phase", -1))
 	if saved_shift_phase not in [
 		DepartmentSimulation.ShiftPhase.AWAITING_DIRECTIVE,
@@ -384,10 +394,10 @@ func restore_save_state(data: Dictionary) -> bool:
 		DepartmentSimulation.ShiftPhase.AWAITING_INCIDENT,
 		DepartmentSimulation.ShiftPhase.REVIEW,
 	]:
-		return false
+		return _reject(397)
 	var restored_upgrade_levels := _validated_upgrade_levels(data.get("upgrade_levels", null))
 	if restored_upgrade_levels.size() != DepartmentSimulation.UPGRADE_ORDER.size():
-		return false
+		return _reject(400)
 	for ledger_field in [
 		"requisition_spend_today_cents",
 		"requisition_spend_total_cents",
@@ -395,7 +405,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		"orientation_procurement_match_total_cents",
 	]:
 		if not sim._is_integral_number(data.get(ledger_field, null)):
-			return false
+			return _reject(408)
 	var restored_requisition_spend_today := int(data.get("requisition_spend_today_cents", -1))
 	var restored_requisition_spend_total := int(data.get("requisition_spend_total_cents", -1))
 	var restored_orientation_match_today := int(data.get(
@@ -414,14 +424,14 @@ func restore_save_state(data: Dictionary) -> bool:
 		or restored_orientation_match_today > restored_orientation_match_total
 		or restored_orientation_match_total > DepartmentSimulation.ORIENTATION_PROCUREMENT_MATCH_CAP_CENTS
 	):
-		return false
+		return _reject(427)
 	var validated_reinvestment := _validated_first_clutch_reinvestment(
 		data.get("first_clutch_reinvestment", null),
 		saved_day,
 		restored_upgrade_levels,
 	)
 	if not bool(validated_reinvestment.get("valid", false)):
-		return false
+		return _reject(434)
 	var restored_first_clutch_reinvestment := (
 		validated_reinvestment.get("record", {}) as Dictionary
 	)
@@ -431,7 +441,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		worker_data.size(),
 	)
 	if not bool(active_playbook_validation.get("valid", false)):
-		return false
+		return _reject(444)
 	var restored_active_playbook := (
 		active_playbook_validation.get("record", {}) as Dictionary
 	)
@@ -441,14 +451,14 @@ func restore_save_state(data: Dictionary) -> bool:
 		worker_data.size(),
 	)
 	if not bool(hero_history_validation.get("valid", false)):
-		return false
+		return _reject(454)
 	var restored_hero_case_history := hero_history_validation.get("history", []) as Array[Dictionary]
 	var rival_history_validation := _validated_rival_response_history(
 		data.get("rival_response_history", []),
 		saved_day,
 	)
 	if not bool(rival_history_validation.get("valid", false)):
-		return false
+		return _reject(461)
 	var restored_rival_response_history := rival_history_validation.get("history", []) as Array[Dictionary]
 	var reinvestment_match_used := int(
 		restored_first_clutch_reinvestment.get("procurement_match_used_cents", 0)
@@ -462,36 +472,36 @@ func restore_save_state(data: Dictionary) -> bool:
 		or restored_requisition_spend_total
 		!= _cumulative_upgrade_spend_cents(restored_upgrade_levels) - reinvestment_match_used
 	):
-		return false
+		return _reject(475)
 	if not sim._is_integral_number(data.get("office_capacity", null)):
-		return false
+		return _reject(477)
 	var saved_office_capacity := int(data.get("office_capacity", -1))
 	if (
 		saved_office_capacity < DepartmentSimulation.MINIMUM_STAFF_COUNT
 		or saved_office_capacity > DepartmentSimulation.MAXIMUM_STAFF_CAPACITY
 	):
-		return false
+		return _reject(483)
 	if not sim._is_integral_number(data.get("wage_arrears_cents", null)):
-		return false
+		return _reject(485)
 	var saved_wage_arrears := int(data.get("wage_arrears_cents", -1))
 	if saved_wage_arrears < 0 or saved_wage_arrears > 2_000_000_000:
-		return false
+		return _reject(488)
 	var restored_owned_facilities := _validated_owned_facilities(
 		data.get("owned_facilities", null),
 	)
 	if restored_owned_facilities.size() != DepartmentSimulation.FACILITY_ORDER.size():
-		return false
+		return _reject(493)
 	var restored_manager_roster := _validated_manager_roster(
 		data.get("manager_roster", null),
 		int(restored_owned_facilities.get(DepartmentSimulation.ROOSTER_OPERATIONS_OFFICE_ID, 0)),
 	)
 	if restored_manager_roster.is_empty():
-		return false
+		return _reject(499)
 	for management_field in [
 		"management_reports_today", "management_reports_total", "management_visibility_today",
 	]:
 		if not sim._is_integral_number(data.get(management_field, null)):
-			return false
+			return _reject(504)
 	var restored_reports_today := int(data.get("management_reports_today", -1))
 	var restored_reports_total := int(data.get("management_reports_total", -1))
 	var restored_visibility_today := int(data.get("management_visibility_today", -1))
@@ -500,10 +510,10 @@ func restore_save_state(data: Dictionary) -> bool:
 		or restored_reports_total < restored_reports_today or restored_reports_total > 2_000_000_000
 		or restored_visibility_today < 0 or restored_visibility_today > restored_manager_roster.size()
 	):
-		return false
+		return _reject(513)
 	var restored_last_manager_action_value: Variant = data.get("last_manager_action", {})
 	if not restored_last_manager_action_value is Dictionary:
-		return false
+		return _reject(516)
 	var restored_last_manager_action := (restored_last_manager_action_value as Dictionary).duplicate(true)
 	if not restored_last_manager_action.is_empty():
 		for id_field in ["action_id", "manager_id", "choice_id", "replaced_manager_id"]:
@@ -515,14 +525,14 @@ func restore_save_state(data: Dictionary) -> bool:
 				restored_last_manager_action[money_field] = int(restored_last_manager_action[money_field])
 	var saved_unlock_values: Variant = data.get("campaign_unlocks", {})
 	if not saved_unlock_values is Dictionary:
-		return false
+		return _reject(528)
 	for facility_id in DepartmentSimulation.FACILITY_ORDER:
 		var restored_facility_level := int(restored_owned_facilities.get(facility_id, 0))
 		if restored_facility_level <= 0:
 			continue
 		var definition := DepartmentSimulation.FACILITY_DEFINITIONS[facility_id] as Dictionary
 		if saved_day < sim._facility_unlock_day_for_level(definition, restored_facility_level):
-			return false
+			return _reject(535)
 		var unlock_id := StringName(definition.get("unlock_id", &""))
 		if unlock_id != &"":
 			var saved_unlocks := saved_unlock_values as Dictionary
@@ -531,7 +541,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				saved_unlocks.get(unlock_id, null),
 			)
 			if typeof(unlock_value) != TYPE_BOOL or not bool(unlock_value):
-				return false
+				return _reject(544)
 	var restored_service_coop_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.FARM_MUTUAL_SERVICE_COOP_ID, 0)
 	)
@@ -551,7 +561,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			sim._claim_capacity_for_facilities(restored_owned_facilities) < required_coop_capacity
 			or saved_office_capacity < required_coop_office_capacity
 		):
-			return false
+			return _reject(564)
 	var restored_negotiation_room_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.FARM_MUTUAL_NEGOTIATION_ROOM_ID, 0)
 	)
@@ -561,7 +571,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		restored_negotiation_room_level > 0
 		and restored_service_coop_level < DepartmentSimulation.NEGOTIATION_ROOM_REQUIRED_SERVICE_COOP_LEVEL
 	):
-		return false
+		return _reject(574)
 	var restored_wellness_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.WELLNESS_NEST_ID, 0)
 	)
@@ -572,7 +582,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			restored_wellness_level,
 		)
 	):
-		return false
+		return _reject(585)
 	var restored_training_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.TRAINING_ROOST_ID, 0)
 	)
@@ -588,7 +598,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			)
 		)
 	):
-		return false
+		return _reject(601)
 	var restored_rooster_operations_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.ROOSTER_OPERATIONS_OFFICE_ID, 0)
 	)
@@ -599,7 +609,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			restored_rooster_operations_level,
 		)
 	):
-		return false
+		return _reject(612)
 	var restored_it_coop_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.IT_COOP_ID, 0)
 	)
@@ -619,7 +629,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			)
 		)
 	):
-		return false
+		return _reject(632)
 	var restored_flock_relations_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.FLOCK_RELATIONS_OFFICE_ID, 0)
 	)
@@ -636,7 +646,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			)
 		)
 	):
-		return false
+		return _reject(649)
 	var restored_feed_procurement_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.FEED_PROCUREMENT_COOP_ID, 0)
 	)
@@ -649,7 +659,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			restored_feed_procurement_level,
 		)
 	):
-		return false
+		return _reject(662)
 	var restored_feed_base_capacity := sim._facility_level_schedule_value(
 		DepartmentSimulation.FEED_PROCUREMENT_CAPACITY_SCOOPS,
 		restored_feed_procurement_level,
@@ -673,29 +683,29 @@ func restore_save_state(data: Dictionary) -> bool:
 			)
 		)
 	):
-		return false
+		return _reject(686)
 	var restored_harvest_credit = DepartmentSimulation.HarvestCreditStateScript.new()
 	if not restored_harvest_credit.restore_save_data(
 		data.get("harvest_credit_state", null),
 		saved_day,
 		restored_farmer_relations_gallery_level,
 	):
-		return false
+		return _reject(693)
 	var restored_farm_treasury = DepartmentSimulation.FarmTreasuryStateScript.new()
 	if not restored_farm_treasury.restore_save_data(
 		data.get("farm_treasury_state", null)
 	):
-		return false
+		return _reject(698)
 	# A checkpoint may be taken during the current shift, but its treasury may
 	# never claim to have closed that shift—or a future one—already.
 	if restored_farm_treasury.last_closed_day > maxi(0, saved_day - 1):
-		return false
+		return _reject(702)
 	var validated_campus_expansion := _validated_campus_expansion_state(
 		data.get("campus_expansion", null),
 		saved_day,
 	)
 	if not bool(validated_campus_expansion.get("valid", false)):
-		return false
+		return _reject(708)
 	var restored_campus_expansion := (
 		validated_campus_expansion.get("state", {}) as Dictionary
 	).duplicate(true)
@@ -718,7 +728,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		portfolio_restore_worker_ids,
 		restored_portfolio_context,
 	):
-		return false
+		return _reject(731)
 	var restored_feed_capacity := (
 		restored_feed_base_capacity
 		+ restored_campus_portfolio.feed_capacity_bonus_scoops(restored_portfolio_context)
@@ -730,7 +740,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		restored_feed_capacity,
 		restored_feed_procurement_level,
 	) or not _is_valid_feed_procurement_quote_state(restored_feed_procurement):
-		return false
+		return _reject(743)
 	var restored_farmgate_dispatch_level := int(
 		restored_owned_facilities.get(DepartmentSimulation.FARMGATE_DISPATCH_DEPOT_ID, 0)
 	)
@@ -744,7 +754,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			and restored_farmgate_dispatch_level
 			< int(campus_access_receipt.get("access_farmgate_level", 0))
 		):
-			return false
+			return _reject(757)
 	# Staffing and standing can change after a permanent tier is commissioned.
 	# Authorized desk capacity and the matching physical Packing/Gallery tiers are
 	# permanent structural evidence and therefore remain strict.
@@ -759,7 +769,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			)
 		)
 	):
-		return false
+		return _reject(772)
 	var restored_farmgate_dispatch = DepartmentSimulation.FarmgateDispatchStateScript.new()
 	if not restored_farmgate_dispatch.restore_save_data(
 		data.get("farmgate_dispatch_state", null),
@@ -773,7 +783,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			),
 		restored_farmgate_dispatch_level,
 	):
-		return false
+		return _reject(786)
 	var restored_active_farmgate := restored_farmgate_dispatch.active_mandate as Dictionary
 	if not restored_active_farmgate.is_empty():
 		var active_farmgate_level := int(restored_active_farmgate.get("facility_level", 0))
@@ -794,7 +804,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				!= sim._farmgate_auction_basis_points(expected_farmgate_season_id)
 			)
 		):
-			return false
+			return _reject(807)
 	var restored_last_farmgate_authorization := restored_farmgate_dispatch.last_authorization as Dictionary
 	if not restored_last_farmgate_authorization.is_empty():
 		var authorization_day := int(restored_last_farmgate_authorization.get("target_day", 0))
@@ -809,7 +819,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				!= sim._farmgate_auction_basis_points(authorization_season_id)
 			)
 		):
-			return false
+			return _reject(822)
 	for settlement_value in restored_farmgate_dispatch.history:
 		var settlement := settlement_value as Dictionary
 		var settlement_day := int(settlement.get("day", 0))
@@ -833,7 +843,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				!= sim._farmgate_auction_basis_points(expected_settlement_season_id)
 			)
 		):
-			return false
+			return _reject(846)
 	var restored_capital_records := _validated_capital_records(
 		data.get("pinned_capital_plan_id", null),
 		data.get("last_facility_purchase_receipt", null),
@@ -842,16 +852,16 @@ func restore_save_state(data: Dictionary) -> bool:
 		restored_owned_facilities,
 	)
 	if not bool(restored_capital_records.get("valid", false)):
-		return false
+		return _reject(855)
 	var restored_economic_watch_value: Variant = data.get(
 		"pinned_economic_watch_id",
 		"auto",
 	)
 	if typeof(restored_economic_watch_value) not in [TYPE_STRING, TYPE_STRING_NAME]:
-		return false
+		return _reject(861)
 	var restored_economic_watch_id := StringName(String(restored_economic_watch_value))
 	if restored_economic_watch_id not in DepartmentSimulation.ECONOMIC_WATCH_ORDER:
-		return false
+		return _reject(864)
 	var intake_fields := [
 		"intake_rejections_today",
 		"intake_rejections_total",
@@ -860,7 +870,7 @@ func restore_save_state(data: Dictionary) -> bool:
 	]
 	for intake_field in intake_fields:
 		if not sim._is_integral_number(data.get(intake_field, null)):
-			return false
+			return _reject(873)
 	var restored_intake_rejections_today := int(data.get("intake_rejections_today", -1))
 	var restored_intake_rejections_total := int(data.get("intake_rejections_total", -1))
 	var restored_intake_missed_today := int(data.get("intake_missed_value_today_cents", -1))
@@ -878,7 +888,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		or restored_intake_missed_total > restored_intake_rejections_total * maximum_claim_value_cents
 		or restored_intake_missed_total > 2_000_000_000
 	):
-		return false
+		return _reject(891)
 	var market_ledger_fields := [
 		"market_contracts_signed_total",
 		"market_contracts_succeeded_total",
@@ -892,7 +902,7 @@ func restore_save_state(data: Dictionary) -> bool:
 	]
 	for market_field in market_ledger_fields:
 		if not sim._is_integral_number(data.get(market_field, null)):
-			return false
+			return _reject(905)
 	var restored_contracts_signed := int(data.get("market_contracts_signed_total", -1))
 	var restored_contracts_succeeded := int(data.get("market_contracts_succeeded_total", -1))
 	var restored_contracts_breached := int(data.get("market_contracts_breached_total", -1))
@@ -905,16 +915,16 @@ func restore_save_state(data: Dictionary) -> bool:
 	var restored_pricing_outcomes: Dictionary = {}
 	var pricing_outcomes_value: Variant = data.get("market_pricing_outcomes", {})
 	if not pricing_outcomes_value is Dictionary:
-		return false
+		return _reject(918)
 	var pricing_success_total := 0
 	var pricing_breach_total := 0
 	for outcome_key in DepartmentSimulation.MARKET_PRICING_OUTCOME_KEYS:
 		var outcome_value: Variant = (pricing_outcomes_value as Dictionary).get(outcome_key, 0)
 		if not sim._is_integral_number(outcome_value):
-			return false
+			return _reject(924)
 		var outcome_count := int(outcome_value)
 		if outcome_count < 0 or outcome_count > 2_000_000_000:
-			return false
+			return _reject(927)
 		restored_pricing_outcomes[outcome_key] = outcome_count
 		if outcome_key.ends_with("_success"):
 			pricing_success_total += outcome_count
@@ -938,7 +948,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		or pricing_success_total > restored_contracts_succeeded
 		or pricing_breach_total > restored_contracts_breached
 	):
-		return false
+		return _reject(951)
 	if not restored_campus_history.is_empty():
 		var campus_access_receipt := restored_campus_history[0] as Dictionary
 		if StringName(campus_access_receipt.get("access_gate_id", &"")) == &"farm_mutual_standing":
@@ -957,7 +967,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				restored_contracts_succeeded < required_successes
 				or restored_contracts_breached < required_breaches
 			):
-				return false
+				return _reject(970)
 	var validated_active_contract := _validated_active_market_contract(
 		data.get("active_market_contract", null),
 		saved_day,
@@ -982,12 +992,12 @@ func restore_save_state(data: Dictionary) -> bool:
 		or not bool(validated_last_contract.get("valid", false))
 		or not bool(validated_contract_decline.get("valid", false))
 	):
-		return false
+		return _reject(995)
 	var restored_active_contract := validated_active_contract.get("record", {}) as Dictionary
 	var restored_last_contract := validated_last_contract.get("record", {}) as Dictionary
 	var restored_contract_decline := validated_contract_decline.get("record", {}) as Dictionary
 	if not restored_active_contract.is_empty() and not restored_contract_decline.is_empty():
-		return false
+		return _reject(1000)
 	var settled_contract_total := restored_contracts_succeeded + restored_contracts_breached
 	var restored_market_standing := maxi(
 		0,
@@ -1018,7 +1028,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			and restored_clean_contract_streak != 0
 		)
 	):
-		return false
+		return _reject(1031)
 	if not restored_last_contract.is_empty():
 		var last_success := bool(restored_last_contract.get("success", false))
 		var standing_before_last := (
@@ -1057,7 +1067,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				!= restored_clean_contract_streak - 1
 			)
 		):
-			return false
+			return _reject(1070)
 		if pricing_success_total + pricing_breach_total == settled_contract_total:
 			var last_pricing_id := StringName(restored_last_contract.get(
 				"pricing_profile_id",
@@ -1068,7 +1078,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				"success" if last_success else "breach",
 			]
 			if int(restored_pricing_outcomes.get(last_pricing_key, 0)) <= 0:
-				return false
+				return _reject(1081)
 			var pricing_before_outcomes := restored_pricing_outcomes.duplicate(true)
 			pricing_before_outcomes[last_pricing_key] = (
 				int(pricing_before_outcomes[last_pricing_key]) - 1
@@ -1091,26 +1101,26 @@ func restore_save_state(data: Dictionary) -> bool:
 				or int(restored_last_contract.get("claimant_satisfaction_after", -1))
 				!= expected_satisfaction_after
 			):
-				return false
+				return _reject(1104)
 	if restored_contract_premium_today > 0 and (
 		restored_last_contract.is_empty()
 		or int(restored_last_contract.get("day", 0)) != saved_day
 		or restored_contract_premium_today != int(restored_last_contract.get("premium_cents", 0))
 	):
-		return false
+		return _reject(1110)
 	if restored_contract_breach_today > 0 and (
 		restored_last_contract.is_empty()
 		or int(restored_last_contract.get("day", 0)) != saved_day
 		or restored_contract_breach_today != int(restored_last_contract.get("breach_cents", 0))
 	):
-		return false
+		return _reject(1116)
 	var expected_signed_total := (
 		restored_contracts_succeeded
 		+ restored_contracts_breached
 		+ (0 if restored_active_contract.is_empty() else 1)
 	)
 	if restored_contracts_signed != expected_signed_total:
-		return false
+		return _reject(1123)
 	if (
 		not restored_active_contract.is_empty()
 		and sim._claim_capacity_for_facilities_and_campus(
@@ -1120,7 +1130,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		)
 		< int(restored_active_contract.get("required_claim_capacity", 0))
 	):
-		return false
+		return _reject(1133)
 	var packing_fields := [
 		"packing_carton_progress",
 		"packing_cartons_today",
@@ -1132,7 +1142,7 @@ func restore_save_state(data: Dictionary) -> bool:
 	]
 	for packing_field in packing_fields:
 		if not sim._is_integral_number(data.get(packing_field, null)):
-			return false
+			return _reject(1145)
 	var restored_packing_progress := int(data.get("packing_carton_progress", -1))
 	var restored_packing_cartons_today := int(data.get("packing_cartons_today", -1))
 	var restored_packing_cartons_total := int(data.get("packing_cartons_total", -1))
@@ -1155,7 +1165,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		or restored_packing_carton_bonus_today % DepartmentSimulation.PACKING_CARTON_BONUS_PER_LEVEL_CENTS != 0
 		or restored_packing_carton_bonus_total % DepartmentSimulation.PACKING_CARTON_BONUS_PER_LEVEL_CENTS != 0
 	):
-		return false
+		return _reject(1168)
 	if (
 		int(restored_owned_facilities.get(DepartmentSimulation.PACKING_ANNEX_ID, 0)) <= 0
 		and (
@@ -1168,27 +1178,27 @@ func restore_save_state(data: Dictionary) -> bool:
 			or restored_packing_carton_bonus_total != 0
 		)
 	):
-		return false
+		return _reject(1181)
 	var saved_staffing_action_value: Variant = data.get("last_staffing_action", {})
 	if not saved_staffing_action_value is Dictionary:
-		return false
+		return _reject(1184)
 	var restored_staffing_action := (
 		(saved_staffing_action_value as Dictionary).duplicate(true)
 	)
 	if not _is_valid_staffing_action_data(restored_staffing_action, saved_day):
-		return false
+		return _reject(1189)
 	restored_staffing_action = _normalized_staffing_action_data(restored_staffing_action)
 	var restored_shift_stats := _restore_worker_shift_stats(data.get("worker_shift_stats", []))
 	if restored_shift_stats.size() != sim.workers.size():
-		return false
+		return _reject(1193)
 	if not sim._is_integral_number(data.get("last_pecking_order_day", null)):
-		return false
+		return _reject(1195)
 	var restored_order_day := int(data.get("last_pecking_order_day", -1))
 	var validated_order := _validated_pecking_order_data(
 		data.get("last_pecking_order", []),
 	)
 	if not bool(validated_order.get("valid", false)):
-		return false
+		return _reject(1201)
 	var restored_order := validated_order.get("rows", []) as Array[Dictionary]
 	if (
 		(restored_order.is_empty() and restored_order_day != 0)
@@ -1196,18 +1206,18 @@ func restore_save_state(data: Dictionary) -> bool:
 			restored_order_day < 1 or restored_order_day > saved_day
 		))
 	):
-		return false
+		return _reject(1209)
 	var restored_credit_counts := _validated_credit_counts(
 		data.get("credit_choice_counts", {}),
 	)
 	if restored_credit_counts.size() != DepartmentSimulation.CREDIT_STYLE_IDS.size():
-		return false
+		return _reject(1214)
 	var validated_allocation := _validated_credit_allocation(
 		data.get("last_credit_allocation", {}),
 		saved_day,
 	)
 	if not bool(validated_allocation.get("valid", false)):
-		return false
+		return _reject(1220)
 	var restored_credit_allocation := (
 		validated_allocation.get("record", {}) as Dictionary
 	)
@@ -1216,11 +1226,11 @@ func restore_save_state(data: Dictionary) -> bool:
 		and restored_order_day > 0
 		and int(restored_credit_allocation.get("day", 0)) > restored_order_day
 	):
-		return false
+		return _reject(1229)
 	if typeof(data.get("golden_dossier_resolved", null)) != TYPE_BOOL:
-		return false
+		return _reject(1231)
 	if not sim._is_integral_number(data.get("golden_dossier_day", null)):
-		return false
+		return _reject(1233)
 	var restored_golden_resolved := bool(data.get("golden_dossier_resolved", false))
 	var restored_golden_day := int(data.get("golden_dossier_day", -1))
 	if (
@@ -1229,7 +1239,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		))
 		or (not restored_golden_resolved and restored_golden_day != 0)
 	):
-		return false
+		return _reject(1242)
 	var restored_restructuring_resolved_value: Variant = data.get(
 		"flock_restructuring_resolved",
 		false,
@@ -1241,7 +1251,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		or not sim._is_integral_number(restored_restructuring_day_value)
 		or not restored_restructuring_record_value is Dictionary
 	):
-		return false
+		return _reject(1254)
 	var restored_restructuring_resolved := bool(restored_restructuring_resolved_value)
 	var restored_restructuring_day := int(restored_restructuring_day_value)
 	var validated_restructuring := _validated_restructuring_record(
@@ -1249,7 +1259,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		saved_day,
 	)
 	if not bool(validated_restructuring.get("valid", false)):
-		return false
+		return _reject(1262)
 	var restored_restructuring_record := (
 		validated_restructuring.get("record", {}) as Dictionary
 	)
@@ -1264,7 +1274,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			or not restored_restructuring_record.is_empty()
 		))
 	):
-		return false
+		return _reject(1277)
 	var validated_petition := _validated_flock_petition_record(
 		data.get("last_flock_petition", {}),
 		saved_day,
@@ -1299,7 +1309,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		or not sim._is_integral_number(data.get("work_to_rule_day", null))
 		or not sim._is_integral_number(data.get("queued_work_to_rule_day", null))
 	):
-		return false
+		return _reject(1312)
 	var restored_petition := validated_petition.get("record", {}) as Dictionary
 	var restored_petition_history := (
 		validated_petition_history.get("records", []) as Array[Dictionary]
@@ -1319,20 +1329,20 @@ func restore_save_state(data: Dictionary) -> bool:
 			and restored_petition != restored_petition_history[restored_petition_history.size() - 1]
 		)
 	):
-		return false
+		return _reject(1332)
 	if restored_work_day == 0:
 		if not restored_work_record.is_empty() and StringName(restored_work_record.get("status", &"")) != &"completed":
-			return false
+			return _reject(1335)
 	else:
 		if (
 			restored_work_record.is_empty()
 			or int(restored_work_record.get("effective_day", 0)) != restored_work_day
 			or restored_work_day < saved_day
 		):
-			return false
+			return _reject(1342)
 	if restored_queued_work_day == 0:
 		if not restored_queued_work_record.is_empty():
-			return false
+			return _reject(1345)
 	else:
 		if (
 			restored_queued_work_record.is_empty()
@@ -1340,7 +1350,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			or restored_queued_work_day <= saved_day
 			or restored_work_day != saved_day
 		):
-			return false
+			return _reject(1353)
 	for assist_integer_field in [
 		"peck_assists_used_today", "peck_assist_streak", "best_peck_assist_streak",
 		"priority_credit_today_cents", "priority_credit_total_cents",
@@ -1352,7 +1362,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		"routing_momentum_golden_target_worker_id",
 	]:
 		if not sim._is_integral_number(data.get(assist_integer_field, null)):
-			return false
+			return _reject(1365)
 	var restored_assist_uses := int(data.get("peck_assists_used_today", -1))
 	var restored_assist_streak := int(data.get("peck_assist_streak", -1))
 	var restored_best_assist_streak := int(data.get("best_peck_assist_streak", -1))
@@ -1374,7 +1384,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		not sim._is_integral_number(restored_interventions_value)
 		or not sim._is_integral_number(restored_refunds_value)
 	):
-		return false
+		return _reject(1387)
 	var restored_interventions := int(restored_interventions_value)
 	var restored_refunds := int(restored_refunds_value)
 	if (
@@ -1397,7 +1407,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		or restored_routing_golden_target_claim_id < -1
 		or restored_routing_golden_target_worker_id < -1
 	):
-		return false
+		return _reject(1410)
 	var restored_last_assist_value: Variant = data.get("last_peck_assist", {})
 	var restored_assisted_ids_value: Variant = data.get("assisted_claim_ids", [])
 	var restored_missed_ids_value: Variant = data.get("missed_assist_claim_ids", [])
@@ -1429,14 +1439,14 @@ func restore_save_state(data: Dictionary) -> bool:
 		or not restored_last_routing_dispatch_value is Dictionary
 		or not restored_routing_free_assist_ids_value is Array
 	):
-		return false
+		return _reject(1442)
 	var restored_last_assist := (restored_last_assist_value as Dictionary).duplicate(true)
 	if not _is_valid_peck_assist_record(restored_last_assist, saved_day):
-		return false
+		return _reject(1445)
 	restored_last_assist = sim._normalized_peck_assist_record(restored_last_assist)
 	var restored_last_delivery := (restored_last_delivery_value as Dictionary).duplicate(true)
 	if not _is_valid_peck_assist_delivery_receipt(restored_last_delivery, saved_day):
-		return false
+		return _reject(1449)
 	restored_last_delivery = sim._normalized_peck_assist_delivery_receipt(restored_last_delivery)
 	var restored_last_routing_dispatch := (
 		(restored_last_routing_dispatch_value as Dictionary).duplicate(true)
@@ -1455,61 +1465,61 @@ func restore_save_state(data: Dictionary) -> bool:
 	var restored_workers: Array[ChickenState] = []
 	for index in sim.workers.size():
 		if not worker_data[index] is Dictionary:
-			return false
+			return _reject(1468)
 		var saved_worker := worker_data[index] as Dictionary
 		if not sim._is_integral_number(saved_worker.get("id", null)) or int(saved_worker.get("id", -1)) != index:
-			return false
+			return _reject(1471)
 		if typeof(saved_worker.get("employed", null)) != TYPE_BOOL:
-			return false
+			return _reject(1473)
 		var saved_employed := bool(saved_worker.get("employed", false))
 		var expected_status := (
 			ChickenState.EMPLOYMENT_STATUS_EMPLOYED
 			if saved_employed else ChickenState.EMPLOYMENT_STATUS_APPLICANT
 		)
 		if StringName(String(saved_worker.get("employment_status", ""))) != expected_status:
-			return false
+			return _reject(1480)
 		for integer_field in [
 			"desk_index", "available_for_hire_day", "hire_count",
 			"employment_start_day", "last_personnel_action_day",
 			"last_personnel_action_serial",
 		]:
 			if not sim._is_integral_number(saved_worker.get(integer_field, null)):
-				return false
+				return _reject(1487)
 		var raw_desk_index := int(saved_worker.get("desk_index", -2))
 		var raw_available_day := int(saved_worker.get("available_for_hire_day", -1))
 		var raw_hire_count := int(saved_worker.get("hire_count", -1))
 		var raw_employment_start := int(saved_worker.get("employment_start_day", -1))
 		if raw_desk_index < -1 or raw_desk_index >= DepartmentSimulation.MAXIMUM_STAFF_CAPACITY:
-			return false
+			return _reject(1493)
 		if raw_available_day < 0 or raw_available_day > 10000:
-			return false
+			return _reject(1495)
 		if raw_hire_count < 0 or raw_hire_count > 9999:
-			return false
+			return _reject(1497)
 		if raw_employment_start < 0 or raw_employment_start > 9999:
-			return false
+			return _reject(1499)
 		var original := sim.workers[index]
 		var saved_profile := StringName(String(saved_worker.get(
 			"career_profile",
 			ChickenState.default_career_profile(original.id)
 		)))
 		if not ChickenState.is_valid_career_profile(saved_profile):
-			return false
+			return _reject(1506)
 		var saved_action := StringName(String(saved_worker.get("last_personnel_action", "")))
 		var saved_action_day := int(saved_worker.get("last_personnel_action_day", 0))
 		var saved_action_serial := int(saved_worker.get("last_personnel_action_serial", -1))
 		for specialty_field in ["secondary_specialty", "cross_training_target"]:
 			if typeof(saved_worker.get(specialty_field, null)) not in [TYPE_STRING, TYPE_STRING_NAME]:
-				return false
+				return _reject(1512)
 		if typeof(saved_worker.get("cross_training_worked_this_shift", null)) != TYPE_BOOL:
-			return false
+			return _reject(1514)
 		if not ChickenState.is_valid_personnel_action(saved_action):
-			return false
+			return _reject(1516)
 		if (
 			(saved_action == &"") != (saved_action_day == 0)
 			or (saved_action == &"") != (saved_action_serial == 0)
 			or saved_action_serial < 0
 		):
-			return false
+			return _reject(1522)
 		var restored := ChickenState.new(
 			original.id,
 			original.display_name,
@@ -1519,16 +1529,16 @@ func restore_save_state(data: Dictionary) -> bool:
 			original.specialty
 		)
 		if not restored.apply_save_data(saved_worker):
-			return false
+			return _reject(1532)
 		if not ChickenState.is_valid_career_profile(restored.career_profile):
-			return false
+			return _reject(1534)
 		if not ChickenState.is_valid_personnel_action(restored.last_personnel_action):
-			return false
+			return _reject(1536)
 		if restored.last_personnel_action_day > saved_day:
-			return false
+			return _reject(1538)
 		if restored.last_personnel_action_day > 0:
 			if seen_personnel_action_serials.has(restored.last_personnel_action_serial):
-				return false
+				return _reject(1541)
 			seen_personnel_action_serials[restored.last_personnel_action_serial] = true
 			if (
 				restored.last_personnel_action_day == saved_day
@@ -1540,28 +1550,28 @@ func restore_save_state(data: Dictionary) -> bool:
 					]
 				)
 			):
-				return false
+				return _reject(1553)
 			var actions_on_day := int(personnel_actions_by_day.get(
 				restored.last_personnel_action_day,
 				0,
 			)) + 1
 			if actions_on_day > restored_personnel_action_limit:
-				return false
+				return _reject(1559)
 			personnel_actions_by_day[restored.last_personnel_action_day] = actions_on_day
 		if restored.specialty not in DepartmentSimulation.CLAIM_LANES:
-			return false
+			return _reject(1562)
 		if (
 			restored.secondary_specialty != &""
 			and restored.secondary_specialty not in DepartmentSimulation.CLAIM_LANES
 		):
-			return false
+			return _reject(1567)
 		if (
 			restored.cross_training_target != &""
 			and restored.cross_training_target not in DepartmentSimulation.CLAIM_LANES
 		):
-			return false
+			return _reject(1572)
 		if restored.assigned_lane != DepartmentSimulation.AUTO_ASSIGNMENT and restored.assigned_lane not in DepartmentSimulation.CLAIM_LANES:
-			return false
+			return _reject(1574)
 		if restored.cross_training_worked_this_shift and (
 			not restored.employed
 			or int(data.get("shift_phase", -1)) not in [
@@ -1569,7 +1579,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				DepartmentSimulation.ShiftPhase.AWAITING_INCIDENT,
 			]
 		):
-			return false
+			return _reject(1582)
 		if restored.employed:
 			if (
 				restored.desk_index < 0
@@ -1579,7 +1589,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				or restored.employment_start_day < 1
 				or restored.employment_start_day > saved_day
 			):
-				return false
+				return _reject(1592)
 			occupied_desks[restored.desk_index] = true
 			restored_active_count += 1
 		else:
@@ -1593,17 +1603,17 @@ func restore_save_state(data: Dictionary) -> bool:
 				or restored.state_ticks_remaining != 0
 				or restored.current_claim != null
 			):
-				return false
+				return _reject(1606)
 		if restored.current_claim != null:
 			if restored.current_claim.lane not in DepartmentSimulation.CLAIM_LANES or seen_claim_ids.has(restored.current_claim.id):
-				return false
+				return _reject(1609)
 			seen_claim_ids[restored.current_claim.id] = true
 		restored_workers.append(restored)
 	if (
 		restored_active_count < DepartmentSimulation.MINIMUM_STAFF_COUNT
 		or restored_active_count > saved_office_capacity
 	):
-		return false
+		return _reject(1616)
 	var restored_golden_target_valid := (
 		restored_routing_golden_charges == 1
 		and restored_routing_golden_target_worker_id >= 0
@@ -1624,20 +1634,20 @@ func restore_save_state(data: Dictionary) -> bool:
 			and restored_routing_golden_target_claim_id != -1
 		)
 	):
-		return false
+		return _reject(1637)
 	for module_id: StringName in DepartmentSimulation.CampusPortfolioStateScript.MODULE_ORDER:
 		var restored_module_value: Variant = restored_campus_portfolio.modules.get(
 			String(module_id),
 			{},
 		)
 		if not restored_module_value is Dictionary:
-			return false
+			return _reject(1644)
 		var assigned_worker_id := int((restored_module_value as Dictionary).get("worker_id", -1))
 		if assigned_worker_id >= 0 and (
 			assigned_worker_id >= restored_workers.size()
 			or not restored_workers[assigned_worker_id].employed
 		):
-			return false
+			return _reject(1650)
 	var farmgate_worker_lots: Array[Dictionary] = restored_farmgate_dispatch.lots.duplicate(true)
 	for settlement_value in restored_farmgate_dispatch.history:
 		var settlement := settlement_value as Dictionary
@@ -1651,7 +1661,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			farmgate_worker_id < 0 or farmgate_worker_id >= restored_workers.size()
 			or String(lot.get("worker_name", "")) != restored_workers[farmgate_worker_id].display_name
 		):
-			return false
+			return _reject(1664)
 	var validated_flock_relations := _validated_flock_relations_state(
 		data,
 		saved_day,
@@ -1659,7 +1669,7 @@ func restore_save_state(data: Dictionary) -> bool:
 		restored_workers,
 	)
 	if not bool(validated_flock_relations.get("valid", false)):
-		return false
+		return _reject(1672)
 	var restored_flock_relations_cases := (
 		validated_flock_relations.get("open_cases", []) as Array[Dictionary]
 	)
@@ -1688,27 +1698,27 @@ func restore_save_state(data: Dictionary) -> bool:
 		not restored_active_contract.is_empty()
 		and int(restored_active_contract.get("required_active_staff", 0)) > restored_active_count
 	):
-		return false
+		return _reject(1701)
 	var pending_value: Variant = data.get("pending_decision", {})
 	if not pending_value is Dictionary or not _is_valid_pending_flock_petition(pending_value, saved_day):
-		return false
+		return _reject(1704)
 	var pending_source := pending_value as Dictionary
 	var pending_incident_id := StringName(String(pending_source.get("id", "")))
 	if (
 		pending_incident_id in DepartmentSimulation.INCIDENT_ORDER
 		and restored_last_standard_incident_id != pending_incident_id
 	):
-		return false
+		return _reject(1711)
 	var active_directive_value: Variant = data.get("active_directive_id", "")
 	if typeof(active_directive_value) not in [TYPE_STRING, TYPE_STRING_NAME]:
-		return false
+		return _reject(1714)
 	var restored_active_directive := StringName(String(active_directive_value))
 	if not _is_valid_shift_decision_tuple(
 		saved_shift_phase,
 		restored_active_directive,
 		pending_source,
 	):
-		return false
+		return _reject(1721)
 	var harvest_status: StringName = StringName(restored_harvest_credit.review_status)
 	var pending_kind := StringName(pending_source.get("kind", &""))
 	if (
@@ -1720,25 +1730,25 @@ func restore_save_state(data: Dictionary) -> bool:
 			saved_shift_phase != DepartmentSimulation.ShiftPhase.REVIEW or not pending_source.is_empty()
 		))
 	):
-		return false
+		return _reject(1733)
 	var harvest_evidence: Dictionary = (
 		restored_harvest_credit.frozen_evidence as Dictionary
 	)
 	if not harvest_evidence.is_empty() and int(harvest_evidence.get("day", 0)) == restored_order_day:
 		if restored_order.is_empty():
-			return false
+			return _reject(1739)
 		var restored_top := restored_order[0]
 		if (
 			int(harvest_evidence.get("top_worker_id", -1)) != int(restored_top.get("worker_id", -1))
 			or String(harvest_evidence.get("top_worker_name", "")) != String(restored_top.get("worker_name", ""))
 		):
-			return false
+			return _reject(1745)
 	if (
 		saved_shift_phase == DepartmentSimulation.ShiftPhase.REVIEW
 		and (not restored_active_contract.is_empty() or not restored_contract_decline.is_empty())
 		and not pending_source.is_empty()
 	):
-		return false
+		return _reject(1751)
 	if StringName(pending_source.get("id", &"")) == DepartmentSimulation.FLOCK_PETITION_INCIDENT_ID:
 		var pending_sponsor_id := int(pending_source.get("sponsor_worker_id", -1))
 		if (
@@ -1749,7 +1759,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			or restored_workers[pending_sponsor_id].display_name != String(pending_source.get("sponsor_worker_name", ""))
 			or not restored_compact.is_empty()
 		):
-			return false
+			return _reject(1762)
 	var historical_records: Array[Dictionary] = restored_petition_history.duplicate(true)
 	var named_records: Array[Dictionary] = []
 	if not restored_compact.is_empty():
@@ -1766,24 +1776,24 @@ func restore_save_state(data: Dictionary) -> bool:
 			sponsor_id < 0 or sponsor_id >= restored_workers.size()
 			or restored_workers[sponsor_id].display_name != String(named_record.get("sponsor_worker_name", ""))
 		):
-			return false
+			return _reject(1779)
 	if not restored_compact.is_empty():
 		var compact_sponsor_id := int(restored_compact.get("sponsor_worker_id", -1))
 		if not restored_workers[compact_sponsor_id].employed:
-			return false
+			return _reject(1783)
 		var compact_type := StringName(restored_compact.get("petition_type", &""))
 		if (
 			StringName(restored_compact.get("status", &"")) == &"active"
 			and compact_type == &"specialty_respect"
 			and restored_workers[compact_sponsor_id].assigned_lane != restored_workers[compact_sponsor_id].specialty
 		):
-			return false
+			return _reject(1790)
 		if (
 			StringName(restored_compact.get("status", &"")) == &"active"
 			and compact_type == &"safe_pace"
 			and bool(data.get("overtime_enabled", false))
 		):
-			return false
+			return _reject(1796)
 		var compact_has_petition := false
 		for petition_record in historical_records:
 			if (
@@ -1795,7 +1805,7 @@ func restore_save_state(data: Dictionary) -> bool:
 				compact_has_petition = true
 				break
 		if not compact_has_petition:
-			return false
+			return _reject(1808)
 
 	var restored_queues: Dictionary = {}
 	var saved_queues := queue_values as Dictionary
@@ -1803,14 +1813,14 @@ func restore_save_state(data: Dictionary) -> bool:
 	for lane in DepartmentSimulation.CLAIM_LANES:
 		var lane_values: Variant = saved_queues.get(String(lane), [])
 		if not lane_values is Array:
-			return false
+			return _reject(1816)
 		var restored_lane: Array[ClaimState] = []
 		for claim_value in (lane_values as Array):
 			if not claim_value is Dictionary:
-				return false
+				return _reject(1820)
 			var claim := ClaimState.from_save_data(claim_value as Dictionary)
 			if claim == null or claim.lane != lane or seen_claim_ids.has(claim.id):
-				return false
+				return _reject(1823)
 			seen_claim_ids[claim.id] = true
 			restored_lane.append(claim)
 			outstanding_count += 1
@@ -1819,10 +1829,10 @@ func restore_save_state(data: Dictionary) -> bool:
 	var restored_rework: Array[ClaimState] = []
 	for claim_value in (rework_values as Array):
 		if not claim_value is Dictionary:
-			return false
+			return _reject(1832)
 		var claim := ClaimState.from_save_data(claim_value as Dictionary)
 		if claim == null or claim.lane not in DepartmentSimulation.CLAIM_LANES or seen_claim_ids.has(claim.id):
-			return false
+			return _reject(1835)
 		seen_claim_ids[claim.id] = true
 		restored_rework.append(claim)
 		outstanding_count += 1
@@ -1842,13 +1852,13 @@ func restore_save_state(data: Dictionary) -> bool:
 					(contract_claim_id in completed_contract_ids and seen_claim_ids.has(contract_claim_id))
 					or (contract_claim_id not in completed_contract_ids and not seen_claim_ids.has(contract_claim_id))
 				):
-					return false
+					return _reject(1855)
 			elif contract_claim_id in rejected_contract_ids:
 				if seen_claim_ids.has(contract_claim_id):
-					return false
+					return _reject(1858)
 			else:
 				if seen_claim_ids.has(contract_claim_id):
-					return false
+					return _reject(1861)
 				restored_pending_contract_claims += 1
 	if (
 		outstanding_count + restored_pending_contract_claims
@@ -1858,7 +1868,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			restored_campus_portfolio.claim_capacity_bonus(restored_portfolio_context),
 		)
 	):
-		return false
+		return _reject(1871)
 
 	var active_claim_ids: Dictionary[int, bool] = {}
 	for restored in restored_workers:
@@ -1867,15 +1877,15 @@ func restore_save_state(data: Dictionary) -> bool:
 	var restored_assisted_ids: Dictionary[int, bool] = {}
 	for claim_id_value in (restored_assisted_ids_value as Array):
 		if not sim._is_integral_number(claim_id_value):
-			return false
+			return _reject(1880)
 		var assisted_claim_id := int(claim_id_value)
 		if assisted_claim_id < 1 or not active_claim_ids.has(assisted_claim_id) or restored_assisted_ids.has(assisted_claim_id):
-			return false
+			return _reject(1883)
 		restored_assisted_ids[assisted_claim_id] = true
 	var restored_missed_ids: Dictionary[int, bool] = {}
 	for claim_id_value in (restored_missed_ids_value as Array):
 		if not sim._is_integral_number(claim_id_value):
-			return false
+			return _reject(1888)
 		var missed_claim_id := int(claim_id_value)
 		if (
 			missed_claim_id < 1
@@ -1883,25 +1893,25 @@ func restore_save_state(data: Dictionary) -> bool:
 			or restored_missed_ids.has(missed_claim_id)
 			or restored_assisted_ids.has(missed_claim_id)
 		):
-			return false
+			return _reject(1896)
 		restored_missed_ids[missed_claim_id] = true
 	var restored_routing_free_assist_ids: Dictionary[int, bool] = {}
 	for claim_id_value in (restored_routing_free_assist_ids_value as Array):
 		if not sim._is_integral_number(claim_id_value):
-			return false
+			return _reject(1901)
 		var free_claim_id := int(claim_id_value)
 		if (
 			free_claim_id < 1
 			or not restored_assisted_ids.has(free_claim_id)
 			or restored_routing_free_assist_ids.has(free_claim_id)
 		):
-			return false
+			return _reject(1908)
 		restored_routing_free_assist_ids[free_claim_id] = true
 	var restored_assist_quality: Dictionary[int, float] = {}
 	for key_value in (restored_assist_quality_value as Dictionary):
 		var quality_key_text := String(key_value)
 		if not quality_key_text.is_valid_int():
-			return false
+			return _reject(1914)
 		var quality_claim_id := quality_key_text.to_int()
 		var modifier_value: Variant = (restored_assist_quality_value as Dictionary)[key_value]
 		if (
@@ -1909,16 +1919,16 @@ func restore_save_state(data: Dictionary) -> bool:
 			or not restored_assisted_ids.has(quality_claim_id)
 			or restored_assist_quality.has(quality_claim_id)
 		):
-			return false
+			return _reject(1922)
 		var modifier := float(modifier_value)
 		if modifier < -0.10 or modifier > 0.10:
-			return false
+			return _reject(1925)
 		restored_assist_quality[quality_claim_id] = modifier
 	var restored_assist_chains: Dictionary[int, int] = {}
 	for key_value in (restored_assist_chains_value as Dictionary):
 		var chain_key_text := String(key_value)
 		if not chain_key_text.is_valid_int():
-			return false
+			return _reject(1931)
 		var chain_claim_id := chain_key_text.to_int()
 		var chain_value: Variant = (restored_assist_chains_value as Dictionary)[key_value]
 		if (
@@ -1926,30 +1936,30 @@ func restore_save_state(data: Dictionary) -> bool:
 			or not restored_assisted_ids.has(chain_claim_id)
 			or restored_assist_chains.has(chain_claim_id)
 		):
-			return false
+			return _reject(1939)
 		var chain := int(chain_value)
 		if chain < 0 or chain > restored_best_assist_streak:
-			return false
+			return _reject(1942)
 		restored_assist_chains[chain_claim_id] = chain
 	var restored_pending_deliveries: Dictionary[int, Dictionary] = {}
 	for delivery_value in (restored_pending_deliveries_value as Array):
 		if not delivery_value is Dictionary:
-			return false
+			return _reject(1947)
 		var delivery := (delivery_value as Dictionary).duplicate(true)
 		if not _is_valid_peck_assist_delivery_token(delivery, saved_day):
-			return false
+			return _reject(1950)
 		delivery = _normalized_peck_assist_delivery_token(delivery)
 		var delivery_claim_id := int(delivery.get("claim_id", -1))
 		if (
 			restored_pending_deliveries.has(delivery_claim_id)
 			or seen_claim_ids.has(delivery_claim_id)
 		):
-			return false
+			return _reject(1957)
 		restored_pending_deliveries[delivery_claim_id] = delivery
 	var restored_settled_delivery_ids: Dictionary[int, bool] = {}
 	for claim_id_value in (restored_settled_delivery_ids_value as Array):
 		if not sim._is_integral_number(claim_id_value):
-			return false
+			return _reject(1962)
 		var settled_claim_id := int(claim_id_value)
 		if (
 			settled_claim_id < 1
@@ -1957,7 +1967,7 @@ func restore_save_state(data: Dictionary) -> bool:
 			or restored_pending_deliveries.has(settled_claim_id)
 			or seen_claim_ids.has(settled_claim_id)
 		):
-			return false
+			return _reject(1970)
 		restored_settled_delivery_ids[settled_claim_id] = true
 	if (
 		restored_assist_quality.size() != restored_assisted_ids.size()
@@ -1975,14 +1985,14 @@ func restore_save_state(data: Dictionary) -> bool:
 			)
 		)
 	):
-		return false
+		return _reject(1988)
 
 	var restored_workshop := CareerWorkshop.from_save_data(data.get("career_workshop"), saved_day, restored_workers.size())
 	if restored_workshop == null:
-		return false
+		return _reject(1992)
 	var restored_relationships := FlockRelationships.from_save_data(data.get("flock_relationships"), saved_day, restored_workers.size())
 	if restored_relationships == null:
-		return false
+		return _reject(1995)
 	sim.flock_relationships = restored_relationships
 	sim.career_workshop = restored_workshop
 	sim.workers = restored_workers
@@ -2163,6 +2173,12 @@ func restore_save_state(data: Dictionary) -> bool:
 	sim._sync_claims_waiting()
 	sim.snapshot_changed.emit(sim.snapshot())
 	return true
+
+
+func _reject(source_line: int) -> bool:
+	if last_restore_rejection.is_empty():
+		last_restore_rejection = "simulation_save_codec.gd:%d" % source_line
+	return false
 
 
 func _migrate_save_state(source: Dictionary) -> Dictionary:
@@ -4498,8 +4514,16 @@ func _validated_active_playbook(
 	var source := value as Dictionary
 	if source.is_empty():
 		return {"valid": true, "record": {}}
-	if not sim._is_integral_number(source.get("day", null)) or int(source.get("day", 0)) != saved_day:
+	# A playbook from an earlier day is legal: runtime treats it as already reset
+	# (_ensure_active_playbook) and replaces it on first use, so it restores
+	# verbatim and round-trips exactly. A future day is still corrupt.
+	if (
+		not sim._is_integral_number(source.get("day", null))
+		or int(source.get("day", 0)) < 1
+		or int(source.get("day", 0)) > saved_day
+	):
 		return {"valid": false, "record": {}}
+	var playbook_day := int(source.get("day", saved_day))
 	var definition_fields := {
 		"strategy_preset_id": DepartmentSimulation.PLAYBOOK_STRATEGY_PRESET_DEFINITIONS,
 		"contract_id": DepartmentSimulation.PLAYBOOK_CONTRACT_DEFINITIONS,
@@ -4513,7 +4537,7 @@ func _validated_active_playbook(
 		"push_luck_id": DepartmentSimulation.PLAYBOOK_PUSH_LUCK_DEFINITIONS,
 		"challenge_modifier_id": DepartmentSimulation.PLAYBOOK_CHALLENGE_MODIFIER_DEFINITIONS,
 	}
-	var normalized := {"day": saved_day}
+	var normalized := {"day": playbook_day}
 	for field_name: String in definition_fields:
 		var field_value: Variant = source.get(field_name, "")
 		if typeof(field_value) not in [TYPE_STRING, TYPE_STRING_NAME]:
