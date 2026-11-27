@@ -896,12 +896,13 @@ func _ready() -> void:
 	add_child(_predator_encounter)
 	_office_storytelling = OfficeStorytellingScript.new() as OfficeStorytelling
 	_office_storytelling.set_lazy_hidden_optional_visuals(OS.has_feature("web"))
+	var shared_snapshot := _simulation.snapshot()
 	_office_storytelling.set_office_physical_presentation(
-		_office_capacity_from_snapshot(_simulation.snapshot()),
+		_office_capacity_from_snapshot(shared_snapshot.duplicate(true)),
 		_capacity_marker_context_revealed,
 	)
 	_office_storytelling.configure(
-		_active_desk_positions(_office_capacity_from_snapshot(_simulation.snapshot())),
+		_active_desk_positions(_office_capacity_from_snapshot(shared_snapshot)),
 		Vector3(9.55, 0.0, 5.35),
 		Vector3(9.4, 0.0, -6.85),
 	)
@@ -5990,11 +5991,12 @@ func _on_decision_requested(decision: Dictionary) -> void:
 	_refresh_floor_input_context()
 	# Visibility itself is part of the coach's management-blocked predicate. Refresh
 	# after mounting the card so a restored reinvestment never renders underneath it.
-	_refresh_first_clutch_ui(_simulation.snapshot())
+	var shared_snapshot := _simulation.snapshot()
+	_refresh_first_clutch_ui(shared_snapshot.duplicate(true))
 	# The Web/assistive contract must match the card as soon as it is visible;
 	# waiting for the first option click leaves nonvisual players one interaction
 	# behind the rendered decision.
-	_publish_web_diagnostic_state(_simulation.snapshot())
+	_publish_web_diagnostic_state(shared_snapshot)
 	_decision_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_decision_panel.scale = Vector2(0.96, 0.96)
 	await get_tree().process_frame
@@ -6260,9 +6262,10 @@ func _on_decision_option_pressed(option_id: StringName) -> void:
 	_decision_confirm_button.grab_focus()
 	if _audio_feedback != null:
 		_audio_feedback.play_ui_tick()
-	_update_guidance(_simulation.snapshot())
+	var shared_snapshot := _simulation.snapshot()
+	_update_guidance(shared_snapshot.duplicate(true))
 	_refresh_speed_button_copy()
-	_publish_web_diagnostic_state(_simulation.snapshot())
+	_publish_web_diagnostic_state(shared_snapshot)
 
 
 func _on_decision_stay_paused_pressed() -> void:
@@ -6561,8 +6564,9 @@ func _on_decision_resolved(result: Dictionary) -> void:
 			_audio_feedback.play_policy_stamp()
 		_clock.set_speed(0)
 		_advance_after_closing_credit()
-	_refresh_first_clutch_ui(_simulation.snapshot())
-	_update_guidance(_simulation.snapshot())
+	var shared_snapshot := _simulation.snapshot()
+	_refresh_first_clutch_ui(shared_snapshot.duplicate(true))
+	_update_guidance(shared_snapshot)
 	# First Clutch decisions remain hard recovery points. Ordinary production,
 	# incident, directive, and closing-credit decisions are durable through the
 	# bounded coordinator window; a lifecycle exit flushes that newest generation
@@ -6737,10 +6741,11 @@ func _open_capital_blueprint(
 		_campus_portfolio_reveal_ui.call("hide_reveal")
 	_clear_campus_portfolio_reveal_target()
 	_capital_blueprint_ui.call("set_restore_focus", restore_focus)
-	_capital_blueprint_ui.call("show_blueprint", _simulation.snapshot())
+	var shared_snapshot := _simulation.snapshot()
+	_capital_blueprint_ui.call("show_blueprint", shared_snapshot.duplicate(true))
 	_set_capital_modal_interaction(true)
 	_ticker_label.text = "CAPITAL BLUEPRINT OPEN. Compare permanent rooms, obligations, and unlock gates."
-	_publish_web_diagnostic_state(_simulation.snapshot())
+	_publish_web_diagnostic_state(shared_snapshot)
 
 
 func _on_capital_blueprint_close_requested() -> void:
@@ -7306,11 +7311,12 @@ func _on_campus_portfolio_reveal_return_requested() -> void:
 	if _campus_portfolio_reveal_ui != null:
 		_campus_portfolio_reveal_ui.call("hide_reveal")
 	_clear_campus_portfolio_reveal_target()
+	var shared_snapshot := _simulation.snapshot()
 	if _campus_portfolio_ui != null:
-		_campus_portfolio_ui.call("show_portfolio", _simulation.snapshot())
+		_campus_portfolio_ui.call("show_portfolio", shared_snapshot.duplicate(true))
 	_set_capital_modal_interaction(true)
 	_ticker_label.text = "CAMPUS PORTFOLIO OPEN. The filed result remains permanent in the live campus and receipt archive."
-	_publish_web_diagnostic_state(_simulation.snapshot())
+	_publish_web_diagnostic_state(shared_snapshot)
 
 
 func _on_campus_parcel_purchase_requested(parcel_id: StringName) -> void:
@@ -7434,10 +7440,11 @@ func _on_commissioning_continue_requested() -> void:
 func _on_commissioning_return_to_blueprint_requested() -> void:
 	if _commissioning_reveal_ui != null:
 		_commissioning_reveal_ui.call("hide_reveal")
+	var shared_snapshot := _simulation.snapshot()
 	if _capital_blueprint_ui != null:
-		_capital_blueprint_ui.call("show_blueprint", _simulation.snapshot())
+		_capital_blueprint_ui.call("show_blueprint", shared_snapshot.duplicate(true))
 	_set_capital_modal_interaction(true)
-	_publish_web_diagnostic_state(_simulation.snapshot())
+	_publish_web_diagnostic_state(shared_snapshot)
 
 
 func _presentation_tween(bound_node: Node = null) -> Tween:
@@ -14919,11 +14926,12 @@ func _on_campaign_interface_context_changed() -> void:
 
 func _open_flockwatch_page(page_id: StringName) -> void:
 	if _flockwatch_navigation != null:
-		_refresh_flockwatch_navigation(_simulation.snapshot())
+		var shared_snapshot := _simulation.snapshot()
+		_refresh_flockwatch_navigation(shared_snapshot.duplicate(true))
 		if not _flockwatch_navigation.is_page_available(page_id):
 			# Deep links from authored review flows make their own filing relevant;
 			# this discovers one page without exposing every future filing.
-			var presentation := _simulation.snapshot().duplicate(true)
+			var presentation := shared_snapshot.duplicate(true)
 			presentation["first_clutch_active"] = false
 			presentation["relevant_flockwatch_pages"] = [page_id]
 			_flockwatch_navigation.apply_snapshot(presentation)

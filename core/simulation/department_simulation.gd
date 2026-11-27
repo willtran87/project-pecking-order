@@ -4350,11 +4350,16 @@ func current_daily_payroll_cents() -> int:
 
 
 func current_daily_operating_cost_cents() -> int:
-	return (
+	if _read_scope_depth > 0 and _read_scope_memo.has(&"operating_cost"):
+		return int(_read_scope_memo[&"operating_cost"])
+	var value := (
 		current_daily_feed_cost_cents()
 		+ current_daily_facility_cost_cents()
 		+ current_daily_payroll_cents()
 	)
+	if _read_scope_depth > 0:
+		_read_scope_memo[&"operating_cost"] = value
+	return value
 
 
 func farm_treasury_snapshot() -> Dictionary:
@@ -4389,24 +4394,32 @@ func farm_treasury_capital_frozen() -> bool:
 
 
 func protected_reserve_cents() -> int:
-	return (
+	if _read_scope_depth > 0 and _read_scope_memo.has(&"protected_reserve"):
+		return int(_read_scope_memo[&"protected_reserve"])
+	var value := (
 		current_daily_operating_cost_cents()
 		+ wage_arrears_cents
 		+ current_market_contract_reserve_cents()
 		+ farm_treasury_liabilities_cents()
 	)
+	if _read_scope_depth > 0:
+		_read_scope_memo[&"protected_reserve"] = value
+	return value
 
 
 func spendable_fund_cents() -> int:
 	## Discretionary actions may only spend money left after today's operating
 	## obligations, signed breach exposure, unpaid wages, and filed treasury debt
 	## are protected. An exhausted revolving line freezes capital requisitions.
-	if farm_treasury_capital_frozen():
-		return 0
-	return maxi(
+	if _read_scope_depth > 0 and _read_scope_memo.has(&"spendable"):
+		return int(_read_scope_memo[&"spendable"])
+	var value := 0 if farm_treasury_capital_frozen() else maxi(
 		0,
 		revenue_cents - protected_reserve_cents()
 	)
+	if _read_scope_depth > 0:
+		_read_scope_memo[&"spendable"] = value
+	return value
 
 
 ## One authoritative read model for the economic information that used to be
@@ -12182,12 +12195,32 @@ func production_reaction_snapshot() -> Dictionary:
 	}
 
 
+## Pure-read memo for expensive money derivations. Active only while one
+## snapshot() pass builds its read model, during which no command can run;
+## outside that scope every getter recomputes from live state as before.
+var _read_scope_depth := 0
+var _read_scope_memo: Dictionary = {}
+
+
 func snapshot(
 	use_runtime_projection_cache: bool = false,
 	trusted_runtime_projection_read_only: bool = false,
 ) -> Dictionary:
-	var probe_started := cost_probe.begin()
+	# Claims are synchronized (a mutation) before the read scope opens.
 	_sync_claims_waiting()
+	_read_scope_depth += 1
+	var result := _build_snapshot(use_runtime_projection_cache, trusted_runtime_projection_read_only)
+	_read_scope_depth -= 1
+	if _read_scope_depth == 0:
+		_read_scope_memo.clear()
+	return result
+
+
+func _build_snapshot(
+	use_runtime_projection_cache: bool,
+	trusted_runtime_projection_read_only: bool,
+) -> Dictionary:
+	var probe_started := cost_probe.begin()
 	var now := _current_operational_minute()
 	var worker_snapshots: Array[Dictionary] = []
 	var live_pecking_order := current_pecking_order()
