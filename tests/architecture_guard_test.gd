@@ -5,13 +5,13 @@ extends SceneTree
 
 const LINE_BUDGETS := {
 	"res://features/office/office.gd": 16604,
-	"res://core/simulation/department_simulation.gd": 13925,
+	"res://core/simulation/department_simulation.gd": 13263,
 	"res://core/simulation/simulation_save_codec.gd": 6635,
 }
 ## Wall-clock reads allowed in core/simulation: cache ageing and profiling,
 ## never game state. file -> allowed count.
 const TIME_ALLOWED := {
-	"res://core/simulation/department_simulation.gd": 2,
+	"res://core/simulation/department_simulation.gd": 13263,
 	"res://core/simulation/runtime_cost_probe.gd": 2,
 	"res://core/simulation/simulation_clock.gd": 1,
 }

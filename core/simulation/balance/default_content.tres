@@ -1,0 +1,1055 @@
+[gd_resource type="Resource" script_class="SimulationContent" format=3]
+
+[ext_resource type="Script" path="res://core/simulation/balance/simulation_content.gd" id="1_8kevn"]
+
+[resource]
+script = ExtResource("1_8kevn")
+incident_definitions = {
+&"badge_scan": {
+"body": "Management calls it flow telemetry. The flock calls it being followed to lunch.",
+"choices": [{
+"cost_cents": 0,
+"effects": {
+"executive_delta": -4.0,
+"grievance_delta": -4.0,
+"solidarity_delta": 4.0,
+"trust_delta": 4.0
+},
+"glance": "TRUST +  /  FAVOR -",
+"id": &"reject_tags",
+"label": "REJECT INDIVIDUAL TRACKING",
+"outcome": "Individual tags were rejected. The farmer has requested aggregate suspicion instead.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The privacy filing strengthens a real evacuation drill.",
+"target_incident_id": &"fox_drill",
+"target_label": "NEXT FOX DRILL"
+},
+"preview": "favor -  /  trust +  /  grievance -  /  unity +",
+"short_label": "REJECT TAGS",
+"tagline": "Protect privacy; spend executive favor.",
+"tone": &"care"
+}, {
+"cost_cents": 0,
+"effects": {
+"compliance_delta": 3.0,
+"grievance_delta": 5.0,
+"stress_delta": 4.0,
+"trust_delta": -3.0,
+"work_multiplier": 1.04
+},
+"glance": "SPEED +  /  FLOCK -",
+"id": &"accept_tags",
+"label": "ACCEPT THE FLOW TAGS",
+"outcome": "The tags went live. Management can now locate every slowdown except management.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The tracking rollout speeds a desktop certification.",
+"target_incident_id": &"fox_drill",
+"target_label": "NEXT FOX DRILL"
+},
+"preview": "speed +  /  obedience +  /  stress +  /  grievance +",
+"short_label": "ACCEPT TAGS",
+"tagline": "Gain throughput; trade away privacy.",
+"tone": &"danger"
+}],
+"title": "THE FARMER WANTS LOCATION TAGS ON EVERY HEN",
+"witness_prompt": "was tracked through three authorized breaks"
+},
+&"calendar_overflow": {
+"body": "Every manager has added a status sync to explain why the flock has too many status syncs.",
+"choices": [{
+"cost_cents": 0,
+"glance": "SPEED +  /  FAVOR -",
+"id": &"cancel_status_sync",
+"label": "CANCEL THE STATUS SYNC",
+"outcome": "The meeting was canceled. Management has requested a meeting to process the cancellation.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The cancellation bargain raises CREDIT THE ROOSTERS from +10 to +12 farmer favor.",
+"target_incident_id": &"credit_town_hall",
+"target_label": "NEXT CREDIT TOWN HALL"
+},
+"preview": "+6% speed this shift  ·  -2% crack risk  ·  +2 obedience  ·  -2 farmer favor  ·  flock trust +2",
+"short_label": "CANCEL SYNC",
+"tagline": "Recover production time; spend executive favor.",
+"tone": &"quality"
+}, {
+"cost_cents": 0,
+"glance": "FAVOR +  /  SPEED -",
+"id": &"attend_status_sync",
+"label": "ATTEND EVERY STATUS SYNC",
+"outcome": "Every status sync was attended. The roosters have reported record participation in reporting.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The meeting minutes discount CREDIT THE LAYERS from $10 to $6.",
+"target_incident_id": &"credit_town_hall",
+"target_label": "NEXT CREDIT TOWN HALL"
+},
+"preview": "-7% speed this shift  ·  +8 farmer favor  ·  +2 obedience  ·  flock stress +4",
+"short_label": "ATTEND SYNCS",
+"tagline": "Gain executive favor; lose production time and flock patience.",
+"tone": &"danger"
+}],
+"title": "THE ROOSTERS HAVE SCHEDULED A MEETING ABOUT MEETINGS"
+},
+&"cold_storage_audit": {
+"body": "The inspector wants the real temperature log. The farmer wants a photogenic number.",
+"choices": [{
+"cost_cents": 0,
+"effects": {
+"compliance_delta": 5.0,
+"crack_modifier": -0.02,
+"executive_delta": -2.0,
+"grievance_delta": -2.0,
+"trust_delta": 2.0,
+"work_multiplier": 0.96
+},
+"glance": "ORDER +  /  SPEED -",
+"id": &"open_cold_room",
+"label": "OPEN THE REAL COLD ROOM",
+"outcome": "The real cold room was opened. The inspector found several unphotogenic facts.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The audit record discounts emergency cooling by $4.",
+"target_incident_id": &"nest_heatwave",
+"target_label": "NEXT NEST HEATWAVE"
+},
+"preview": "speed -  /  obedience +  /  shells +  /  favor -",
+"short_label": "OPEN THE ROOM",
+"tagline": "Show the real floor and accept the slowdown.",
+"tone": &"quality"
+}, {
+"cost_cents": 0,
+"effects": {
+"compliance_delta": -6.0,
+"crack_modifier": 0.04,
+"executive_delta": 6.0,
+"grievance_delta": 4.0,
+"trust_delta": -3.0,
+"work_multiplier": 1.03
+},
+"glance": "FAVOR +  /  ORDER -",
+"id": &"stage_thermostat",
+"label": "STAGE THE THERMOSTAT PHOTO",
+"outcome": "The thermostat photographed beautifully. The cold room did not attend.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The staged reading makes seasonal variance faster.",
+"target_incident_id": &"nest_heatwave",
+"target_label": "NEXT NEST HEATWAVE"
+},
+"preview": "speed +  /  favor +  /  obedience -  /  shells -",
+"short_label": "STAGE PHOTO",
+"tagline": "Protect the story; deepen compliance debt.",
+"tone": &"danger"
+}],
+"title": "THE COLD ROOM AUDIT ARRIVED WARM",
+"witness_prompt": "signed the temperature ledger everyone is disputing"
+},
+&"credit_town_hall": {
+"body": "The flock produced the basket, the roosters produced a deck, and only one contribution fits the template.",
+"choices": [{
+"cost_cents": 1000,
+"glance": "FLOCK +  /  FAVOR -",
+"id": &"credit_layers",
+"label": "CREDIT THE LAYERS",
+"outcome": "The layers were named. The farmer has asked whether collective nouns count as individual recognition.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The layer results raise ATTEND EVERY STATUS SYNC from +8 to +10 farmer favor.",
+"target_incident_id": &"calendar_overflow",
+"target_label": "NEXT MEETING OVERFLOW"
+},
+"preview": "Cost $10  ·  -2 farmer favor  ·  +4 obedience  ·  morale +8  ·  stress -6  ·  tomorrow's quota -1  ·  -1% crack risk",
+"short_label": "CREDIT LAYERS",
+"tagline": "Spend Feed Fund and favor to strengthen the flock.",
+"tone": &"care"
+}, {
+"cost_cents": 0,
+"glance": "FAVOR +  /  FLOCK -",
+"id": &"credit_roosters",
+"label": "CREDIT THE ROOSTERS",
+"outcome": "The roosters received the byline. The flock has been thanked for implementing management's eggs.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The manager byline raises CANCEL THE STATUS SYNC from +2 to +4 flock trust.",
+"target_incident_id": &"calendar_overflow",
+"target_label": "NEXT MEETING OVERFLOW"
+},
+"preview": "No cost  ·  +10 farmer favor  ·  +5% speed  ·  flock morale -5  ·  grievance +6",
+"short_label": "CREDIT ROOSTERS",
+"tagline": "Take favor and speed now; deepen relationship debt.",
+"tone": &"danger"
+}],
+"title": "THE FARMER WANTS ONE NAME ON THE TOWN HALL SLIDE"
+},
+&"egg_showcase": {
+"body": "The invitation includes room for one egg, one manager, and no production staff.",
+"choices": [{
+"cost_cents": 800,
+"effects": {
+"executive_delta": 4.0,
+"grievance_delta": -2.0,
+"morale_delta": 6.0,
+"solidarity_delta": 3.0,
+"stress_delta": -2.0,
+"trust_delta": 3.0
+},
+"glance": "FLOCK +  /  FUND -",
+"id": &"send_flock",
+"label": "SEND THE HEN WITH HER EGG",
+"outcome": "The hen and her egg attended together. The program required a wider credit line.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "Public authorship makes claimant repair more credible.",
+"target_incident_id": &"return_to_sender",
+"target_label": "NEXT RETURNED BASKET"
+},
+"preview": "Cost $8  /  morale +  /  favor +  /  trust +",
+"short_label": "SEND THE HEN",
+"tagline": "Pay travel; make authorship visible.",
+"tone": &"care"
+}, {
+"cost_cents": 0,
+"effects": {
+"executive_delta": 8.0,
+"grievance_delta": 5.0,
+"morale_delta": -5.0,
+"trust_delta": -4.0,
+"work_multiplier": 1.03
+},
+"glance": "FAVOR +  /  FLOCK -",
+"id": &"send_deck",
+"label": "SEND THE MANAGEMENT DECK",
+"outcome": "The deck won Best Egg Narrative. The egg was listed under technical support.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The showcase deck supports a success reclassification.",
+"target_incident_id": &"return_to_sender",
+"target_label": "NEXT RETURNED BASKET"
+},
+"preview": "speed +  /  favor ++  /  morale -  /  trust -",
+"short_label": "SEND THE DECK",
+"tagline": "Keep production staffed; keep credit upstairs.",
+"tone": &"danger"
+}],
+"title": "THE COUNTY SHOWCASE WANTS THE FLOCK'S BEST EGG",
+"witness_prompt": "laid the egg selected for the showcase"
+},
+&"farmer_story": {
+"body": "The presentation basket is due before the results. Reality may now be selected as an optional attachment.",
+"choices": [{
+"cost_cents": 0,
+"glance": "CASH +  /  NEXT QUOTA +",
+"id": &"polish_story",
+"label": "POLISH THE PRESENTATION BASKET",
+"outcome": "The presentation has been polished. Tomorrow's target already reflects today's optimism.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The presentation surplus takes $4 off the current AUTHORIZE EMERGENCY PATCH quote.",
+"target_incident_id": &"ledger_molt",
+"target_label": "NEXT LEDGER MOLT"
+},
+"preview": "+$16 fund  ·  +8 farmer favor  ·  tomorrow's quota +1",
+"short_label": "POLISH STORY",
+"tagline": "Take cash and favor now; raise tomorrow's quota.",
+"tone": &"danger"
+}, {
+"cost_cents": 0,
+"glance": "FLOCK +  /  FAVOR -",
+"id": &"show_ledger",
+"label": "SHOW THE ACTUAL LEDGER",
+"outcome": "The actual ledger was attached. The farmer has called this an avoidable transparency event.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The disclosed fault raises USE THE UNOFFICIAL SPREADSHEET from +5% to +7% speed.",
+"target_incident_id": &"ledger_molt",
+"target_label": "NEXT LEDGER MOLT"
+},
+"preview": "-6 farmer favor  ·  +5 obedience  ·  +6 flock unity  ·  tomorrow's quota -1",
+"short_label": "SHOW LEDGER",
+"tagline": "Trade executive favor for obedience and a lower quota.",
+"tone": &"quality"
+}],
+"title": "THE FARMER NEEDS A SUCCESS STORY"
+},
+&"feed_shortfall": {
+"body": "The preferred supplier has replaced half the grain with inspirational gravel and a revised logo.",
+"choices": [{
+"cost_cents": 1600,
+"glance": "FLOCK +  /  STRAIN -",
+"id": &"buy_grain",
+"label": "BUY LOCAL GRAIN",
+"outcome": "Local grain arrived. Procurement has opened a review into its suspicious edibility.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The visible meal raises DENY THE ATTITUDE VARIANCE from +3 to +5 farmer favor.",
+"target_incident_id": &"wellness_request",
+"target_label": "NEXT WELLNESS REQUEST"
+},
+"preview": "Cost $16  ·  +6 morale  ·  -4 stress  ·  -15% strain",
+"short_label": "BUY LOCAL GRAIN",
+"tagline": "Spend Feed Fund to reduce flock strain and shell pressure.",
+"tone": &"care"
+}, {
+"cost_cents": 0,
+"glance": "FEED COST -  /  FLOCK -",
+"id": &"optimize_portions",
+"label": "OPTIMIZE THE PORTIONS",
+"outcome": "Portions were optimized. The missing feed has been reclassified as efficiency.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The ration savings lower COVER A ROTATING BREAK from $6 to $4.",
+"target_incident_id": &"wellness_request",
+"target_label": "NEXT WELLNESS REQUEST"
+},
+"preview": "Daily feed -$8  ·  -7 morale  ·  +5 stress  ·  +3% crack risk",
+"short_label": "CUT PORTIONS",
+"tagline": "Cut feed today; accept morale, speed, and shell risk.",
+"tone": &"danger"
+}],
+"title": "THE FEED CONTRACT HAS SHRUNK"
+},
+&"final_hearing": {
+"body": "The farmer, the flock, and the ledger are finally in the same room. Only one promise can become office policy.",
+"choices": [{
+"cost_cents": 0,
+"effects": {
+"executive_delta": 8.0,
+"grievance_delta": 6.0,
+"morale_delta": -4.0,
+"solidarity_delta": -3.0,
+"trust_delta": -6.0,
+"work_multiplier": 1.06
+},
+"glance": "FAVOR ++  /  FLOCK --",
+"id": &"back_farmer",
+"label": "BACK THE FARMER'S QUOTA",
+"outcome": "The farmer signed first. The new quota was posted before the applause ended.",
+"preview": "favor +8  /  speed +6%  /  trust -6  /  grievance +6",
+"short_label": "FARMER'S QUOTA",
+"tagline": "Win executive backing; make output the permanent rule.",
+"tone": &"danger"
+}, {
+"cost_cents": 800,
+"effects": {
+"compliance_delta": 4.0,
+"executive_delta": -4.0,
+"grievance_delta": -5.0,
+"morale_delta": 6.0,
+"solidarity_delta": 6.0,
+"stress_delta": -4.0,
+"trust_delta": 5.0
+},
+"glance": "FLOCK ++  /  FAVOR -",
+"id": &"sign_flock_charter",
+"label": "SIGN THE FLOCK CHARTER",
+"outcome": "The flock charter was signed. The farmer asked whether permanent ink was strictly necessary.",
+"preview": "Cost $8  /  morale +6  /  trust +5  /  obedience +4  /  favor -4",
+"short_label": "FLOCK CHARTER",
+"tagline": "Make worker voice permanent; spend the closing reserve.",
+"tone": &"care"
+}, {
+"cost_cents": 0,
+"effects": {
+"compliance_delta": 8.0,
+"crack_modifier": -0.02,
+"executive_delta": -2.0,
+"grievance_delta": -2.0,
+"solidarity_delta": 4.0,
+"trust_delta": 3.0
+},
+"glance": "ORDER ++  /  FAVOR -",
+"id": &"publish_ledger",
+"label": "PUBLISH THE COMPLETE LEDGER",
+"outcome": "The complete ledger was posted. Everyone found a number they wished had remained private.",
+"preview": "obedience +8  /  shell risk -2%  /  unity +4  /  favor -2",
+"short_label": "OPEN LEDGER",
+"tagline": "Make every tradeoff inspectable; accept scrutiny from both sides.",
+"tone": &"quality"
+}],
+"title": "THE PERMANENT RECORD NEEDS YOUR SIGNATURE",
+"witness_prompt": "carried the first file and now stands beside the final basket"
+},
+&"fox_drill": {
+"body": "The alarm works. The exits work on paper. The flock would like to test the remaining parts.",
+"choices": [{
+"cost_cents": 0,
+"effects": {
+"compliance_delta": 4.0,
+"grievance_delta": -2.0,
+"solidarity_delta": 3.0,
+"stress_delta": -4.0,
+"trust_delta": 2.0,
+"work_multiplier": 0.93
+},
+"glance": "SAFETY +  /  SPEED -",
+"id": &"run_evacuate",
+"label": "RUN THE REAL EVACUATION",
+"outcome": "The flock reached the yard. The west exit reached a maintenance ticket.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The drill supplies evidence against individual tracking.",
+"target_incident_id": &"badge_scan",
+"target_label": "NEXT BADGE SCAN"
+},
+"preview": "speed -  /  stress -  /  obedience +  /  unity +",
+"short_label": "EVACUATE",
+"tagline": "Lose production time; prove the route works.",
+"tone": &"quality"
+}, {
+"cost_cents": 0,
+"effects": {
+"executive_delta": 3.0,
+"grievance_delta": 3.0,
+"stress_delta": 4.0,
+"trust_delta": -2.0,
+"work_multiplier": 1.03
+},
+"glance": "SPEED +  /  TRUST -",
+"id": &"desktop_drill",
+"label": "CERTIFY A DESKTOP DRILL",
+"outcome": "The desktop drill passed. The fox has not been informed of the paperwork.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The paper drill makes tracking easier to certify.",
+"target_incident_id": &"badge_scan",
+"target_label": "NEXT BADGE SCAN"
+},
+"preview": "speed +  /  favor +  /  stress +  /  trust -",
+"short_label": "PAPER DRILL",
+"tagline": "Keep output moving; certify the paperwork.",
+"tone": &"danger"
+}],
+"title": "THE FOX ALARM NEEDS A PASSING SCORE",
+"witness_prompt": "found the blocked west exit first"
+},
+&"ledger_molt": {
+"body": "The legacy ledger server is emitting feathers, duplicate peckwork, and legally meaningful smoke.",
+"choices": [{
+"cost_cents": 1800,
+"glance": "SAFETY +  /  ORDER +",
+"id": &"patch",
+"label": "AUTHORIZE EMERGENCY PATCH",
+"outcome": "The ledger was patched. Compliance has declared the smoke intentional.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The clean audit raises POLISH THE PRESENTATION BASKET from +$16 to +$20 Feed Fund.",
+"target_incident_id": &"farmer_story",
+"target_label": "NEXT FARMER STORY"
+},
+"preview": "Cost $18  ·  +4 obedience  ·  -4% crack risk this shift",
+"short_label": "EMERGENCY PATCH",
+"tagline": "Spend Feed Fund to protect shells and obedience.",
+"tone": &"quality"
+}, {
+"cost_cents": 0,
+"glance": "SPEED +  /  SAFETY -",
+"id": &"spreadsheet",
+"label": "USE THE UNOFFICIAL SPREADSHEET",
+"outcome": "An unofficial spreadsheet is now mission-critical and completely unaudited.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The shadow sheet reduces SHOW THE ACTUAL LEDGER's farmer-favor loss from -6 to -4.",
+"target_incident_id": &"farmer_story",
+"target_label": "NEXT FARMER STORY"
+},
+"preview": "No cost  ·  +5% speed  ·  +6% crack risk  ·  -6 obedience",
+"short_label": "SHADOW SHEET",
+"tagline": "Keep the Fund; trade safety and obedience for speed.",
+"tone": &"danger"
+}],
+"title": "THE EGG LEDGER IS MOLTING"
+},
+&"nest_heatwave": {
+"body": "The cooling budget expired before the weather did. Shell losses are already climbing.",
+"choices": [{
+"cost_cents": 1200,
+"effects": {
+"crack_modifier": -0.03,
+"fatigue_delta": -5.0,
+"grievance_delta": -2.0,
+"morale_delta": 3.0,
+"stress_delta": -3.0,
+"trust_delta": 2.0
+},
+"glance": "FLOCK +  /  FUND -",
+"id": &"authorize_cooling",
+"label": "AUTHORIZE EMERGENCY COOLING",
+"outcome": "Cooling reached the nest floor. Finance has classified breathable air as a pilot.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The cooling receipt makes a transparent audit safer.",
+"target_incident_id": &"cold_storage_audit",
+"target_label": "NEXT COLD ROOM AUDIT"
+},
+"preview": "Cost $12  /  strain -  /  shells +  /  trust +",
+"short_label": "COOL THE FLOOR",
+"tagline": "Spend now to protect hens and shells.",
+"tone": &"care"
+}, {
+"cost_cents": 0,
+"effects": {
+"crack_modifier": 0.02,
+"executive_delta": 4.0,
+"fatigue_delta": 5.0,
+"grievance_delta": 3.0,
+"trust_delta": -2.0,
+"work_multiplier": 1.05
+},
+"glance": "SPEED +  /  SHELLS -",
+"id": &"seasonal_variance",
+"label": "FILE IT AS SEASONAL VARIANCE",
+"outcome": "The heat became a seasonal variance. The season has declined responsibility.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The variance memo can support a staged thermostat reading.",
+"target_incident_id": &"cold_storage_audit",
+"target_label": "NEXT COLD ROOM AUDIT"
+},
+"preview": "No cost  /  speed +  /  strain +  /  favor +",
+"short_label": "FILE VARIANCE",
+"tagline": "Keep output moving; leave the heat with the flock.",
+"tone": &"danger"
+}],
+"title": "THE NEST FLOOR IS OVERHEATING",
+"witness_prompt": "has been moving overheated files by wing"
+},
+&"return_to_sender": {
+"body": "The claimant wants repayment. The farmer wants the return counted as engagement.",
+"choices": [{
+"cost_cents": 1000,
+"effects": {
+"compliance_delta": 4.0,
+"executive_delta": -2.0,
+"grievance_delta": -3.0,
+"solidarity_delta": 2.0,
+"trust_delta": 4.0
+},
+"glance": "ORDER +  /  FUND -",
+"id": &"reimburse_claimant",
+"label": "REIMBURSE THE CLAIMANT",
+"outcome": "The claimant was repaid. Accounting has discovered the customer was real.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The repair record makes visible flock authorship credible.",
+"target_incident_id": &"egg_showcase",
+"target_label": "NEXT EGG SHOWCASE"
+},
+"preview": "Cost $10  /  obedience +  /  trust +  /  favor -",
+"short_label": "REPAY CLAIM",
+"tagline": "Pay the loss; repair the relationship.",
+"tone": &"quality"
+}, {
+"cost_cents": 0,
+"effects": {
+"credited_delta_cents": 800,
+"executive_delta": 6.0,
+"grievance_delta": 5.0,
+"morale_delta": -4.0,
+"revenue_delta_cents": 800,
+"trust_delta": -4.0
+},
+"glance": "CASH +  /  TRUST -",
+"id": &"classify_success",
+"label": "CLASSIFY IT AS ENGAGEMENT",
+"outcome": "The return became engagement. The claimant remains statistically enthusiastic.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The success memo makes the management deck more valuable.",
+"target_incident_id": &"egg_showcase",
+"target_label": "NEXT EGG SHOWCASE"
+},
+"preview": "+$8 fund  /  favor +  /  morale -  /  grievance +",
+"short_label": "COUNT ENGAGEMENT",
+"tagline": "Book the return as success; deepen the debt.",
+"tone": &"danger"
+}],
+"title": "A CRACKED BASKET HAS BEEN RETURNED",
+"witness_prompt": "packed the returned basket under quota pressure"
+},
+&"wellness_request": {
+"body": "A hen has noticed that the mandatory wellness zone has never reduced anyone's workload.",
+"choices": [{
+"cost_cents": 600,
+"glance": "FLOCK +  /  STRAIN -",
+"id": &"grant_breaks",
+"label": "COVER A ROTATING BREAK",
+"outcome": "A rotating break was approved and immediately described as a productivity pilot.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The rested-flock study raises OPTIMIZE THE PORTIONS from $8 to $10 lower daily feed cost.",
+"target_incident_id": &"feed_shortfall",
+"target_label": "NEXT FEED SHORTFALL"
+},
+"preview": "Cost $6  ·  -6 stress  ·  -5 fatigue  ·  +4 morale",
+"short_label": "ROTATING BREAK",
+"tagline": "Spend Feed Fund to restore the flock before more peckwork.",
+"tone": &"care"
+}, {
+"cost_cents": 0,
+"glance": "FAVOR +  /  STRAIN +",
+"id": &"deny_breaks",
+"label": "DENY THE ATTITUDE VARIANCE",
+"outcome": "The request was denied. The flock has been reminded that the wellness poster is the benefit.",
+"precedent": {
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The grievance settlement lowers BUY LOCAL GRAIN from $16 to $12.",
+"target_incident_id": &"feed_shortfall",
+"target_label": "NEXT FEED SHORTFALL"
+},
+"preview": "+3 farmer favor  ·  -6 morale  ·  +6 stress  ·  +2.5% crack risk",
+"short_label": "DENY BREAK",
+"tagline": "Protect favor now; push strain into morale and shells.",
+"tone": &"danger"
+}],
+"title": "THE FLOCK REQUESTS A REAL BREAK"
+}
+}
+incident_follow_through_definitions = {
+&"badge_scan": {
+&"desktop_drill": {
+"affected_option_id": &"reject_tags",
+"id": &"desktop_to_tracking",
+"label": "PRIOR SAFETY FILE / DESKTOP DRILL",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The paper drill supplies evidence for rejecting individual tracking."
+},
+&"run_evacuate": {
+"affected_option_id": &"accept_tags",
+"id": &"evacuation_to_privacy",
+"label": "PRIOR SAFETY FILE / EVACUATION RUN",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The real drill makes accepting tracking tags faster upstairs."
+}
+},
+&"calendar_overflow": {
+&"credit_layers": {
+"affected_option_id": &"attend_status_sync",
+"id": &"layer_results_to_syncs",
+"label": "PRIOR CREDIT FILE / LAYERS NAMED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The layer results make attending every sync worth +2 more farmer favor."
+},
+&"credit_roosters": {
+"affected_option_id": &"cancel_status_sync",
+"id": &"manager_byline_to_cancel",
+"label": "PRIOR CREDIT FILE / ROOSTERS NAMED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The manager byline makes canceling this sync worth +2 more flock trust."
+}
+},
+&"cold_storage_audit": {
+&"authorize_cooling": {
+"affected_option_id": &"stage_thermostat",
+"id": &"cooling_to_open_audit",
+"label": "PRIOR CLIMATE FILE / COOLING AUTHORIZED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The cooling receipt makes staging the thermostat easier upstairs."
+},
+&"seasonal_variance": {
+"affected_option_id": &"open_cold_room",
+"id": &"variance_to_staged_audit",
+"label": "PRIOR CLIMATE FILE / HEAT RECLASSIFIED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The variance memo makes opening the real cold room restore more trust."
+}
+},
+&"credit_town_hall": {
+&"attend_status_sync": {
+"affected_option_id": &"credit_layers",
+"id": &"minutes_to_layers",
+"label": "PRIOR MEETING FILE / EVERY SYNC ATTENDED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The meeting minutes lower the cost of crediting the layers from $10 to $6."
+},
+&"cancel_status_sync": {
+"affected_option_id": &"credit_roosters",
+"id": &"cancel_bargain_to_roosters",
+"label": "PRIOR MEETING FILE / SYNC CANCELED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The cancellation bargain makes crediting the roosters worth +2 more farmer favor."
+}
+},
+&"egg_showcase": {
+&"classify_success": {
+"affected_option_id": &"send_flock",
+"id": &"success_to_deck",
+"label": "PRIOR CLAIM FILE / RETURN RECLASSIFIED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The success memo makes sending the flock restore more trust."
+},
+&"reimburse_claimant": {
+"affected_option_id": &"send_deck",
+"id": &"claimant_to_flock",
+"label": "PRIOR CLAIM FILE / CLAIMANT REPAID",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The repayment record makes the management deck unusually profitable."
+}
+},
+&"farmer_story": {
+&"patch": {
+"affected_option_id": &"polish_story",
+"id": &"clean_audit_to_story",
+"label": "PRIOR LEDGER FILE / PATCH AUTHORIZED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The clean audit makes POLISH THE PRESENTATION BASKET worth +$4 more Feed Fund."
+},
+&"spreadsheet": {
+"affected_option_id": &"show_ledger",
+"id": &"shadow_evidence_to_ledger",
+"label": "PRIOR LEDGER FILE / SHADOW SHEET ACTIVE",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The shadow sheet reduces SHOW THE ACTUAL LEDGER's farmer-favor loss from -6 to -4."
+}
+},
+&"feed_shortfall": {
+&"deny_breaks": {
+"affected_option_id": &"buy_grain",
+"id": &"grievance_to_grain",
+"label": "PRIOR WELLNESS FILE / REQUEST DENIED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The grievance settlement lowers the local-grain cost from $16 to $12."
+},
+&"grant_breaks": {
+"affected_option_id": &"optimize_portions",
+"id": &"rested_flock_to_portions",
+"label": "PRIOR WELLNESS FILE / BREAKS COVERED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The rested-flock study increases optimized-portion savings from $8 to $10 daily feed cost."
+}
+},
+&"fox_drill": {
+&"accept_tags": {
+"affected_option_id": &"run_evacuate",
+"id": &"tracking_to_desktop",
+"label": "PRIOR ACCESS FILE / TAGS ACCEPTED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The tracking rollout makes a real evacuation easier to trust."
+},
+&"reject_tags": {
+"affected_option_id": &"desktop_drill",
+"id": &"privacy_to_evacuate",
+"label": "PRIOR ACCESS FILE / TAGS REJECTED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The privacy filing makes a desktop drill faster to certify."
+}
+},
+&"ledger_molt": {
+&"polish_story": {
+"affected_option_id": &"patch",
+"id": &"story_surplus_to_patch",
+"label": "PRIOR STORY FILE / BASKET POLISHED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The presentation surplus takes $4 off the current emergency-patch quote."
+},
+&"show_ledger": {
+"affected_option_id": &"spreadsheet",
+"id": &"transparency_to_shadow_sheet",
+"label": "PRIOR STORY FILE / ACTUAL LEDGER SHOWN",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The disclosed fault makes the unofficial spreadsheet worth +2 more speed."
+}
+},
+&"nest_heatwave": {
+&"open_cold_room": {
+"affected_option_id": &"seasonal_variance",
+"id": &"cold_room_to_cooling",
+"label": "PRIOR QUALITY FILE / COLD ROOM OPENED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The audit record makes filing seasonal variance faster."
+},
+&"stage_thermostat": {
+"affected_option_id": &"authorize_cooling",
+"id": &"staged_audit_to_variance",
+"label": "PRIOR QUALITY FILE / THERMOSTAT STAGED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The staged reading discounts emergency cooling by $4."
+}
+},
+&"return_to_sender": {
+&"send_deck": {
+"affected_option_id": &"reimburse_claimant",
+"id": &"deck_to_success",
+"label": "PRIOR SHOWCASE FILE / DECK PRESENTED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The showcase deck makes reimbursing the claimant restore more trust."
+},
+&"send_flock": {
+"affected_option_id": &"classify_success",
+"id": &"flock_to_claimant",
+"label": "PRIOR SHOWCASE FILE / FLOCK PRESENT",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "Public authorship makes reclassifying a return faster upstairs."
+}
+},
+&"wellness_request": {
+&"buy_grain": {
+"affected_option_id": &"deny_breaks",
+"id": &"fed_flock_to_denial",
+"label": "PRIOR FEED FILE / LOCAL GRAIN BOUGHT",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The visible meal gives management cover worth +2 more farmer favor when denying breaks."
+},
+&"optimize_portions": {
+"affected_option_id": &"grant_breaks",
+"id": &"savings_to_breaks",
+"label": "PRIOR FEED FILE / PORTIONS OPTIMIZED",
+"strategy_label": "PIVOT OPPORTUNITY",
+"summary": "The ration savings lower the rotating-break cost from $6 to $4."
+}
+}
+}
+market_contract_definitions = {
+&"exceptions_retention_covenant": {
+"arrival_batches": [{
+"lanes": [&"appeals", &"appeals", &"predator_loss", &"nest_damage"],
+"minute_of_day": 540,
+"rush": false
+}, {
+"lanes": [&"appeals", &"appeals"],
+"minute_of_day": 780,
+"rush": true
+}],
+"breach_cents": 1200,
+"client": "GILT NEST UNDERWRITERS",
+"name": "EXCEPTIONS RETENTION COVENANT",
+"premium_cents": 2400,
+"required_active_staff": 6,
+"required_claim_capacity": 30,
+"required_deliveries": 5,
+"service_window_minutes": 240,
+"short_name": "EXCEPTIONS COVENANT",
+"tagline": "Appeals-heavy premium work whose fine print also has fine print.",
+"tone": &"danger"
+},
+&"homestead_stability_binder": {
+"arrival_batches": [{
+"lanes": [&"nest_damage", &"nest_damage", &"nest_damage", &"predator_loss"],
+"minute_of_day": 540,
+"rush": false
+}, {
+"lanes": [&"nest_damage"],
+"minute_of_day": 660,
+"rush": true
+}],
+"breach_cents": 500,
+"client": "LOW FENCE FARM MUTUAL",
+"name": "HOMESTEAD STABILITY BINDER",
+"premium_cents": 1000,
+"required_active_staff": 4,
+"required_claim_capacity": 18,
+"required_deliveries": 4,
+"service_window_minutes": 120,
+"short_name": "HOMESTEAD BINDER",
+"tagline": "Routine nesting losses, bundled until they stop feeling routine.",
+"tone": &"quality"
+},
+&"predator_watch_pool": {
+"arrival_batches": [{
+"lanes": [&"predator_loss", &"predator_loss", &"nest_damage", &"predator_loss"],
+"minute_of_day": 540,
+"rush": false
+}, {
+"lanes": [&"predator_loss", &"predator_loss"],
+"minute_of_day": 720,
+"rush": true
+}],
+"breach_cents": 800,
+"client": "RED COMB AGRICULTURAL",
+"name": "PREDATOR WATCH POOL",
+"premium_cents": 1600,
+"required_active_staff": 5,
+"required_claim_capacity": 24,
+"required_deliveries": 5,
+"service_window_minutes": 180,
+"short_name": "PREDATOR POOL",
+"tagline": "High-strain fox and hawk files with a punctuality clause.",
+"tone": &"pressure"
+}
+}
+market_contract_clause_definitions = {
+&"expedited_hatch_rider": {
+"breach_basis_points": 5000,
+"category": &"schedule",
+"label": "EXPEDITED HATCH RIDER",
+"premium_basis_points": 2500,
+"requires_negotiation_room": true,
+"summary": "Tighten every service window by one hour and mark one additional late-arriving standard folder as rush work."
+},
+&"rested_flock_warranty": {
+"breach_basis_points": 4000,
+"category": &"welfare",
+"label": "RESTED FLOCK WARRANTY",
+"premium_basis_points": 4000,
+"requires_negotiation_room": true,
+"summary": "Earn a richer binder only if the flock also closes with welfare at 72 or above."
+},
+&"specialist_roost_endorsement": {
+"breach_basis_points": 2500,
+"category": &"routing",
+"label": "SPECIALIST ROOST ENDORSEMENT",
+"premium_basis_points": 3500,
+"requires_negotiation_room": true,
+"summary": "Convert every folder to this binder's authored dominant file tray."
+},
+&"standard_terms": {
+"breach_basis_points": 0,
+"category": &"standard",
+"label": "STANDARD TERMS",
+"premium_basis_points": 0,
+"requires_negotiation_room": false,
+"summary": "Keep Farm Mutual's seasonal binder exactly as quoted."
+}
+}
+flock_petition_definitions = {
+&"credit_in_writing": {
+"compact_name": "NAMED LAYER COMPACT",
+"condition": "Use Share Credit on the sponsor before the next shift closes.",
+"priority": 1,
+"promise": "File written shared credit for the sponsor during the next shift.",
+"sign_cost_cents": 700,
+"title": "A HEN ASKS WHOSE NAME REACHES THE FARMER"
+},
+&"safe_pace": {
+"compact_name": "SAFE PECKING COMPACT",
+"condition": "No overtime and no quota-pressure personnel action during the shift.",
+"priority": 2,
+"promise": "Run the next shift without overtime or an individual quota-pressure filing.",
+"sign_cost_cents": 900,
+"title": "THE FLOCK FILES FOR A SURVIVABLE PACE"
+},
+&"specialty_respect": {
+"compact_name": "SPECIALTY NEST COMPACT",
+"condition": "Sponsor remains assigned to her specialty lane for the full shift.",
+"priority": 3,
+"promise": "Assign the sponsor to her trained file tray for the entire next shift.",
+"sign_cost_cents": 800,
+"title": "A HEN REQUESTS HER OWN KIND OF PECKWORK"
+}
+}
+claim_resolution_definitions = {
+&"deny": {
+"beneficiary": "BUREAU",
+"benefit": "Peckwork +12% and no filing cost.",
+"burden": "Shell risk +4%; a clean denial returns as an appeal tomorrow.",
+"cost_cents": 0,
+"crack_basis_points": 400,
+"label": "FAST DENIAL",
+"short_label": "DENY",
+"work_basis_points": 11200
+},
+&"exception": {
+"beneficiary": "CLAIMANT",
+"benefit": "Broader review and shell risk -5%.",
+"burden": "Feed Fund pays $0.60 now; peckwork -6%.",
+"cost_cents": 60,
+"crack_basis_points": -500,
+"label": "COVERAGE EXCEPTION",
+"short_label": "EXCEPTION",
+"work_basis_points": 9400
+},
+&"settle": {
+"beneficiary": "CLAIMANT",
+"benefit": "Fast approved support; shell risk -3%.",
+"burden": "Feed Fund pays $1.20 now.",
+"cost_cents": 120,
+"crack_basis_points": -300,
+"label": "HUMANE SETTLEMENT",
+"short_label": "SETTLE",
+"work_basis_points": 10000
+},
+&"standard": {
+"beneficiary": "BUREAU",
+"benefit": "No special filing cost or handling modifier.",
+"burden": "Claimant waits on ordinary Farm Mutual terms.",
+"cost_cents": 0,
+"crack_basis_points": 0,
+"label": "STANDARD HANDLING",
+"short_label": "STANDARD",
+"work_basis_points": 10000
+}
+}
+personnel_action_definitions = {
+&"career_coaching": {
+"cost_cents": 400,
+"description": "Trade some of today's output for safer work and a large career-XP gain.",
+"name": "FUND PERCH-SIDE COACHING",
+"preview": "-$4.00  /  +18 XP  /  -6% speed  /  -3% crack risk this shift",
+"short_name": "CAREER COACH",
+"tone": &"quality"
+},
+&"quota_pressure": {
+"cost_cents": 0,
+"description": "Push her faster, but lose 10 warmth with her nearest perchmate. Repeated pressure can create rivals.",
+"name": "AUTHORIZE A STRETCH CLUTCH",
+"preview": "FREE  /  +14% speed  /  +2.5% crack risk  /  trust -12",
+"short_name": "APPLY PRESSURE",
+"tone": &"danger"
+},
+&"share_credit": {
+"cost_cents": 700,
+"description": "Credit her work on the farmer's basket. Builds +6 lasting warmth with her nearest perchmate.",
+"name": "SHARE BASKET CREDIT",
+"preview": "-$7.00  /  trust +14  /  grievance -10  /  farmer favor -2",
+"short_name": "SHARE CREDIT",
+"tone": &"care"
+}
+}
+manager_candidate_definitions = {
+&"bramwell_quota": {
+"accessory": &"AccessoryNeck_LongTie",
+"archetype": "QUOTA",
+"color": "5b3432",
+"default_posture": &"chase_quota",
+"doctrine": "Every clutch can become a stretch clutch.",
+"name": "Bramwell Beakley",
+"signing_cost_cents": 4000
+},
+&"byte_automation": {
+"accessory": &"AccessoryHead_Headset",
+"archetype": "AUTOMATION",
+"color": "30465d",
+"default_posture": &"audit",
+"doctrine": "The spreadsheet is the coop.",
+"name": "Byte Bantam",
+"signing_cost_cents": 7000
+},
+&"clover_culture": {
+"accessory": &"AccessoryBody_SweaterVest",
+"archetype": "CULTURE",
+"color": "62513b",
+"default_posture": &"meetings",
+"doctrine": "Mandatory warmth is still warmth.",
+"name": "Clover Crowsby",
+"signing_cost_cents": 6000
+},
+&"cornelius_credit": {
+"accessory": &"BowTie",
+"archetype": "CREDIT",
+"color": "343941",
+"default_posture": &"visibility",
+"doctrine": "The flock produces; management presents.",
+"name": "Cornelius Claimwell",
+"signing_cost_cents": 0
+},
+&"pivot_reorg": {
+"accessory": &"AccessoryNeck_Lanyard",
+"archetype": "REORG",
+"color": "493c5d",
+"default_posture": &"coach",
+"doctrine": "A new chart is evidence of motion.",
+"name": "Pivot Strutters",
+"signing_cost_cents": 4800
+},
+&"prudence_compliance": {
+"accessory": &"AccessoryHead_SquareGlasses",
+"archetype": "COMPLIANCE",
+"color": "344c49",
+"default_posture": &"audit",
+"doctrine": "If it is not filed, it did not happen.",
+"name": "Prudence Peckworth",
+"signing_cost_cents": 5200
+}
+}

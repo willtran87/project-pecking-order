@@ -10,25 +10,14 @@ func _init() -> void:
 
 func _run() -> void:
 	var failures: Array[String] = []
-	var balance := DepartmentSimulation.BALANCE
-	var text := FileAccess.get_file_as_string("res://core/simulation/balance/default_balance.tres")
 	var exported := 0
-	for property: Dictionary in balance.get_property_list():
-		if not (int(property.get("usage", 0)) & PROPERTY_USAGE_SCRIPT_VARIABLE):
-			continue
-		var property_name := String(property.get("name", ""))
-		exported += 1
-		# Script defaults are zero, so a value missing from the .tres would
-		# silently become zero in game.
-		_check(("\n%s = " % property_name) in text, "%s must be written in default_balance.tres" % property_name, failures)
-		var constant_name := property_name.to_upper()
-		var live: Variant = _static_value(constant_name)
-		_check(live == balance.get(property_name), "DepartmentSimulation.%s should come from the data file" % constant_name, failures)
-		if balance.get(property_name) is Dictionary:
-			var table := _static_value(constant_name) as Dictionary
-			_check(table != null and table.is_read_only(), "%s should be read-only at runtime" % constant_name, failures)
-			_check(table != null and not table.is_empty(), "%s should not be empty" % constant_name, failures)
-	_check(exported >= 40, "the balance resource should expose the shipped tuning (found %d)" % exported, failures)
+	var sources := {
+		"res://core/simulation/balance/default_balance.tres": DepartmentSimulation.BALANCE,
+		"res://core/simulation/balance/default_content.tres": DepartmentSimulation.CONTENT,
+	}
+	for path: String in sources:
+		exported += _check_data_file(path, sources[path] as Resource, failures)
+	_check(exported >= 50, "the data files should expose the shipped tuning and content (found %d)" % exported, failures)
 	var facilities := DepartmentSimulation.FACILITY_DEFINITIONS
 	var nested_frozen := true
 	for value: Variant in facilities.values():
@@ -43,6 +32,27 @@ func _run() -> void:
 		return
 	print("SIMULATION_BALANCE_DATA_TEST_PASSED values=%d" % exported)
 	quit(0)
+
+
+func _check_data_file(path: String, balance: Resource, failures: Array[String]) -> int:
+	var text := FileAccess.get_file_as_string(path)
+	var exported := 0
+	for property: Dictionary in balance.get_property_list():
+		if not (int(property.get("usage", 0)) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var property_name := String(property.get("name", ""))
+		exported += 1
+		# Script defaults are zero, so a value missing from the .tres would
+		# silently become zero in game.
+		_check(("\n%s = " % property_name) in text, "%s must be written in %s" % [property_name, path.get_file()], failures)
+		var constant_name := property_name.to_upper()
+		var live: Variant = _static_value(constant_name)
+		_check(live == balance.get(property_name), "DepartmentSimulation.%s should come from the data file" % constant_name, failures)
+		if balance.get(property_name) is Dictionary:
+			var table := _static_value(constant_name) as Dictionary
+			_check(table != null and table.is_read_only(), "%s should be read-only at runtime" % constant_name, failures)
+			_check(table != null and not table.is_empty(), "%s should not be empty" % constant_name, failures)
+	return exported
 
 
 func _static_value(constant_name: String) -> Variant:
