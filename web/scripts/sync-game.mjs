@@ -34,12 +34,10 @@ for (const name of EXPORT_FILES) {
 	const to = path.join(target, name);
 	if (!fs.existsSync(from)) {
 		// A fresh export has no startup-shader manifest until
-		// tools/prepare_web_startup.mjs writes one; drop any stale copy so the
-		// wrapper never pairs an old manifest with a new runtime.
-		if (OPTIONAL_FILES.has(name)) {
-			fs.rmSync(to, { force: true });
-			continue;
-		}
+		// tools/prepare_web_startup.mjs writes one. Keep any existing copy: its
+		// runtime key will not match the new export, so the wrapper falls back to
+		// normal compilation, and the unprepared capture sees no 404.
+		if (OPTIONAL_FILES.has(name)) continue;
 		console.error(`sync-game: missing export file ${from}`);
 		process.exit(1);
 	}
