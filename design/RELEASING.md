@@ -33,7 +33,7 @@ failure. Use `-NoPublish` to build and verify without releasing.
 7. **Verify** - rebuild the wrapper; `node --test web/tests/startup-shaders.test.mjs web/tests/frame-state.test.mjs`;
    from `web/`, `node tests/startup-shaders-browser-audit.mjs` (real pixels and
    fallbacks); `tools/verify_beta_release.ps1 -SkipGodot`.
-8. **Publish** - `tools/publish_web_build.ps1` creates the release; Pages
+8. **Publish** - push first; `tools/publish_web_build.ps1` creates the release; Pages
    deploys it. Check the live `index.startup-shaders.json.gz` matches.
 
 ## Fresh clone or CI
