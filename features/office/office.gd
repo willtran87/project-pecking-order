@@ -667,6 +667,7 @@ var _commendations_seeded := false
 var _known_commendation_ids: Dictionary[StringName, bool] = {}
 var _overtime_button: Button
 var _ticker_label: Label
+var _suppress_announcement_toast := false
 var _ticker_panel: PanelContainer
 var _ticker_last_text := ""
 var _ticker_last_accessible_text := ""
@@ -4323,6 +4324,10 @@ func _status_priority(copy: String) -> StringName:
 	]:
 		if marker in normalized:
 			return &"action"
+	# Dismissing the coach is a confirmation, not an achievement: it must not
+	# hold the lane against the player's next action receipt.
+	if "COACH FILED AWAY" in normalized:
+		return &"routine"
 	for marker: String in [
 		"SHIFT COMPLETE", "MILESTONE", "COMMENDATION", " APPROVED",
 		"BREAK EVEN",
@@ -4402,8 +4407,21 @@ func _should_preserve_priority_toast(incoming_copy: String, now_msec: int) -> bo
 			# Give one earned receipt time to read. New warnings still interrupt;
 			# overlapping rewards remain in the record and on their actual desks.
 			or (current_rank == 2 and incoming_rank == 2
-				and now_msec - _ticker_shown_at_msec < 1800)
+				and now_msec - _ticker_shown_at_msec < 1800
+				and not _status_same_receipt_kind(_ticker_visible_copy, incoming_copy))
 		)
+	)
+
+
+## A newer receipt of the same kind ("FIT RESTORED  ·  ...") is an update of
+## the one on screen, so it replaces it instead of waiting behind it.
+func _status_same_receipt_kind(current_copy: String, incoming_copy: String) -> bool:
+	var current_head := current_copy.get_slice("·", 0).strip_edges()
+	var incoming_head := incoming_copy.get_slice("·", 0).strip_edges()
+	return (
+		not current_head.is_empty()
+		and current_head.length() < current_copy.strip_edges().length()
+		and current_head == incoming_head
 	)
 
 
@@ -8054,13 +8072,14 @@ func _on_worker_assignment_requested(worker_id: int, lane: StringName) -> void:
 	_ticker_label.text = "%s ROUTED TO %s. Current files finish before the new tray applies." % [worker_name.to_upper(), lane_label]
 	if _audio_feedback != null:
 		_audio_feedback.play_ui_tick()
-	_record_adaptive_route_outcome(worker_before, lane, assignment_changed)
+	var fit_restored := _record_adaptive_route_outcome(worker_before, lane, assignment_changed)
 	_first_clutch_record_routing(worker_id, lane)
 	if assignment_changed and lane == StringName(worker_before.get("specialty", &"")):
 		var hen := _worker_views.get(worker_id) as ChickenView
 		if hen != null:
 			_hen_bark(hen, "MY SPECIALTY!", &"success")
-		_publish_status_copy("SPECIALTY MATCH · FASTER WORK ON MATCHING FILES", false)
+		if not fit_restored:
+			_publish_status_copy("SPECIALTY MATCH · FASTER WORK ON MATCHING FILES", false)
 	_update_guidance(_simulation.snapshot())
 	_save_campaign_checkpoint("routing_assignment")
 
@@ -8207,7 +8226,7 @@ func _record_adaptive_route_outcome(
 	worker_before: Dictionary,
 	lane: StringName,
 	assignment_changed: bool,
-) -> void:
+) -> bool:
 	# Manual out-of-specialty routing is a valid strategy, so one choice never
 	# triggers coaching. Only two consecutive changed assignments establish a
 	# useful pattern, and the resulting HUD cue remains optional and temporary.
@@ -8216,7 +8235,7 @@ func _record_adaptive_route_outcome(
 		or worker_before.is_empty()
 		or String(_player_preferences.get("guidance_mode", "full")) == "off"
 	):
-		return
+		return false
 	var specialty := StringName(String(worker_before.get("specialty", "")))
 	var secondary := StringName(String(worker_before.get("secondary_specialty", "")))
 	var credentialed := (
@@ -8235,7 +8254,7 @@ func _record_adaptive_route_outcome(
 		_clear_adaptive_route_recovery()
 		if corrected_coached_hen:
 			_publish_adaptive_route_success(worker_before, lane)
-		return
+		return corrected_coached_hen
 	var now_msec := Time.get_ticks_msec()
 	if (
 		_adaptive_route_last_miss_at_msec > 0
@@ -8248,7 +8267,7 @@ func _record_adaptive_route_outcome(
 	_adaptive_route_last_miss_at_msec = now_msec
 	if _adaptive_route_miss_streak < ADAPTIVE_ROUTE_MISS_THRESHOLD:
 		_adaptive_route_recovery.clear()
-		return
+		return false
 	var worker_id := int(worker_before.get("id", -1))
 	var worker_name := String(worker_before.get(
 		"name",
@@ -8266,6 +8285,7 @@ func _record_adaptive_route_outcome(
 		"miss_streak": _adaptive_route_miss_streak,
 		"expires_at_msec": now_msec + ADAPTIVE_ROUTE_RECOVERY_HOLD_MSEC,
 	}
+	return false
 
 
 func _publish_adaptive_route_success(worker: Dictionary, lane: StringName) -> void:
@@ -16714,7 +16734,11 @@ func _on_egg_reached_presentation(
 		_spawn_farmgate_stock_chip(value_cents, quality)
 	if _office_atmosphere != null and _office_storytelling != null:
 		_office_atmosphere.pulse_egg_laid(_office_storytelling.presentation_focus_point_global(), quality)
+	# The combined receipt below supersedes the simulation's own plain notice
+	# about this delivery; keep that notice in history but do not toast it.
+	_suppress_announcement_toast = true
 	var attention_receipt := _simulation.settle_peck_assist_delivery(delivered_claim_id, quality)
+	_suppress_announcement_toast = false
 	var hen_name := "HEN"
 	for worker in _simulation.workers:
 		if worker.id == worker_id:
@@ -18501,6 +18525,9 @@ func _process_egg_fleck_pool(delta: float) -> void:
 
 
 func _on_announcement_posted(message: String) -> void:
+	if _suppress_announcement_toast:
+		_record_status_copy(message, false)
+		return
 	_publish_status_copy(message)
 	var lowered := message.to_lower()
 	var urgent := (

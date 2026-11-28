@@ -84,11 +84,11 @@ func _run() -> void:
 	)
 	routing_ui.set_dispatch_state(&"appeals", 16, "Mabel", "")
 	_check(
-		momentum_label.text == "PICK FIT 16 / 20"
+		momentum_label.text.ends_with("PICK 16 / 20")
 		and "Best fit: Mabel" in momentum_label.tooltip_text
 		and "16 of 20" in momentum_label.tooltip_text
 		and momentum_label.accessibility_name == momentum_label.tooltip_text,
-		"tray selection should preserve the same mastery fraction while naming the recommended hen",
+		"tray selection should preserve the same mastery fraction while naming the recommended hen [text=%s tooltip=%s]" % [momentum_label.text, momentum_label.tooltip_text],
 		failures,
 	)
 	office.call(

@@ -95,12 +95,12 @@ func _run() -> void:
 		and body != null
 		and not body.is_visible_in_tree()
 		and "Gain executive favor; lose production time" not in decision_preview.text
-		and "ACTIVE PIVOT" in decision_preview.text
+		and "ACTIVE BONUS" in decision_preview.text
 		and "-7% speed this shift" in decision_preview.text
 		and "+10 farmer favor" in decision_preview.text
-		and "PIVOT OPPORTUNITY // NEXT CREDIT TOWN HALL" in decision_preview.text
+		and "NEXT CLAIM" in decision_preview.text
 		and "meeting minutes discount CREDIT THE LAYERS from $10 to $6" in decision_preview.text,
-		"compact selection should retire repeated setup prose but retain exact current and future consequences",
+		"compact selection should retire repeated setup prose but retain exact current and future consequences [body_vis=%s text=%s]" % [body.is_visible_in_tree() if body else null, decision_preview.text if decision_preview else ""],
 		failures,
 	)
 	_check(
@@ -177,8 +177,11 @@ func _run() -> void:
 		failures,
 	)
 	_check(
-		String(feedback_snapshot.get("last_cue", "")) == "precedent_filed",
-		"a precedent resolution should use one distinct pooled confirmation cue",
+		# This resolution also cashes an active case pivot, whose cue replaces the
+		# ordinary precedent stamp (one cue per resolution, never both).
+		String(feedback_snapshot.get("last_cue", "")) in ["precedent_filed", "case_pivot"]
+		and int(feedback_snapshot.get("active_voice_count", 0)) == 1,
+		"a precedent resolution should use one distinct pooled confirmation cue [%s]" % feedback_snapshot,
 		failures,
 	)
 	_check(

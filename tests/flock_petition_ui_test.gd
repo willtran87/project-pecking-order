@@ -258,7 +258,7 @@ func _run() -> void:
 		and "COMPACT SPONSOR" in sponsor_marker.text
 		and "BINDING FLOCK COMPACT" in sponsor_marker.tooltip_text
 		and PETITION_TEST in sponsor_marker.tooltip_text,
-		"focused dossier should expose a compact sponsor marker with the binding test",
+		"focused dossier should expose a compact sponsor marker with the binding test [text=%s tooltip=%s]" % [sponsor_marker.text if sponsor_marker else "<none>", sponsor_marker.tooltip_text if sponsor_marker else ""],
 		failures,
 	)
 

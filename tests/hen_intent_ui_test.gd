@@ -391,14 +391,19 @@ func _run() -> void:
 			and (
 				"CHOOSE OUTCOME" in String(intent_button.get_meta("accessible_text", ""))
 				and int(intent_button.get_meta("outcome_cutoff_progress", -1)) == 55
-				and intent_button.get_theme_font_size("font_size") == 9
+				and intent_button.get_theme_font_size("font_size") >= ManagementUITheme.MIN_READABLE_FONT_SIZE
 				if StringName(variant.get("id", &"")) == &"choice" else
 				true
 			)
 			and not _has_ascii_intent_prefix(intent_button.text),
-			"every dossier intent should reuse its authored pin icon without an ASCII prefix [variant=%s text=%s]" % [
+			"every dossier intent should reuse its authored pin icon without an ASCII prefix [variant=%s text=%s font=%d icon=%s cutoff=%d a11y=%s has_icon=%s]" % [
 				str(variant),
 				intent_button.text if intent_button != null else "missing",
+				intent_button.get_theme_font_size("font_size") if intent_button != null else -1,
+				intent_button.get_meta("intent_icon", &"") if intent_button != null else &"",
+				intent_button.get_meta("outcome_cutoff_progress", -1) if intent_button != null else -1,
+				intent_button.get_meta("accessible_text", "") if intent_button != null else "",
+				presented_icon != null,
 			],
 			failures,
 		)

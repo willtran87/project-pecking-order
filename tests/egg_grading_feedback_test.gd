@@ -354,7 +354,7 @@ func _run() -> void:
 			and "FUND" in (office.get("_ticker_label") as Label).text
 			and "+1 PECK" in (office.get("_ticker_label") as Label).text
 			and "3/3 READY" in (office.get("_ticker_label") as Label).text,
-			"assisted farmer arrival should combine money and renewed attention in one receipt",
+			"assisted farmer arrival should combine money and renewed attention in one receipt [%s]" % (office.get("_ticker_label") as Label).text,
 			failures,
 		)
 		await create_timer(1.8).timeout

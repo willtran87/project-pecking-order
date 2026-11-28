@@ -3775,10 +3775,10 @@ func _refresh() -> void:
 				if _dispatch_momentum_chain >= 2 else
 				"%s · PICK" % file_label
 			)
+			var file_reason := String(_dispatch_file_preview.get("reason", "")).strip_edges()
 			var pick_tooltip := (
-				"%s file: %s Choose a hen. Best fit: %s. Star adds flow; check holds flow; triangle resets flow.%s" % [
-					file_label.capitalize(),
-					String(_dispatch_file_preview.get("reason", "")),
+				"%sChoose a hen. Best fit: %s. Star adds flow; check holds flow; triangle resets flow.%s" % [
+					("%s file: %s " % [file_label.capitalize(), file_reason]) if not file_reason.is_empty() else "",
 					_dispatch_recommended_name,
 					(" %s is ready." % _dispatch_reward_label) if not _dispatch_reward_label.is_empty() else "",
 				]
@@ -3962,20 +3962,23 @@ func _refresh() -> void:
 		roundi(float(worker.get("fatigue", 0.0))),
 		" / resting at a recovery perch" if worker_state_label == "WELLNESS" else "",
 	]
-	_worker_trait_label.add_theme_color_override("font_color", _lane_color(specialty))
-	if training_specialty != &"":
-		_worker_trait_label.add_theme_color_override("font_color", Color("efcf83"))
-	elif bool(worker.get("is_compact_sponsor", false)):
+	# Sponsor markers are facts about the hen and always shown; only the label
+	# colour has a priority order (training, then compact, then petition).
+	var trait_color := _lane_color(specialty)
+	if bool(worker.get("is_compact_sponsor", false)):
 		_worker_trait_label.text += "  /  COMPACT SPONSOR"
 		_worker_trait_label.tooltip_text += "\nBINDING FLOCK COMPACT: %s" % String(worker.get(
 			"compact_condition",
 			"The closing ledger determines whether management kept its promise.",
 		))
-		_worker_trait_label.add_theme_color_override("font_color", Color("efcf83"))
+		trait_color = Color("efcf83")
 	elif bool(worker.get("is_petition_sponsor", false)):
 		_worker_trait_label.text += "  /  PETITION SPONSOR"
 		_worker_trait_label.tooltip_text += "\nThis hen signed the current flock petition."
-		_worker_trait_label.add_theme_color_override("font_color", Color("df9278"))
+		trait_color = Color("df9278")
+	if training_specialty != &"":
+		trait_color = Color("efcf83")
+	_worker_trait_label.add_theme_color_override("font_color", trait_color)
 	_worker_trait_label.accessibility_name = "%s. %s" % [
 		_worker_trait_label.text,
 		_worker_trait_label.tooltip_text,
@@ -5481,6 +5484,18 @@ func _apply_dossier_disclosure() -> void:
 			"Primary routing specialty: %s. Open Details for career, care, and accreditation notes."
 			% _lane_name(specialty)
 		)
+		# A binding obligation stays visible at a glance.
+		if bool(worker.get("is_compact_sponsor", false)):
+			_worker_trait_label.text += "  /  COMPACT SPONSOR"
+			_worker_trait_label.tooltip_text += "\nBINDING FLOCK COMPACT: %s" % String(worker.get(
+				"compact_condition",
+				"The closing ledger determines whether management kept its promise.",
+			))
+		elif bool(worker.get("is_petition_sponsor", false)):
+			_worker_trait_label.text += "  /  PETITION SPONSOR"
+			_worker_trait_label.tooltip_text += "\nThis hen signed the current flock petition."
+		_worker_trait_label.accessibility_name = "%s. %s" % [_worker_trait_label.text, _worker_trait_label.tooltip_text]
+		_worker_trait_label.set_meta("accessible_text", _worker_trait_label.accessibility_name)
 	_ensure_contextual_focus_remains_visible(stage, previous_focus_owner)
 
 
