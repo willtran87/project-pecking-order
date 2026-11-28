@@ -184,12 +184,7 @@ func export_save_state() -> Dictionary:
 	var saved_facilities: Dictionary = {}
 	for facility_id in DepartmentSimulation.FACILITY_ORDER:
 		saved_facilities[String(facility_id)] = sim.facility_level(facility_id)
-	var saved_credit_counts: Dictionary = {}
-	for style_id in DepartmentSimulation.CREDIT_STYLE_IDS:
-		saved_credit_counts[String(style_id)] = maxi(
-			0,
-			int(sim.credit_choice_counts.get(style_id, 0)),
-		)
+	var saved_credit := sim._credit_ledger.to_save_data()
 	var saved_assisted_claim_ids: Array[int] = []
 	for claim_id in sim._assisted_claim_ids:
 		saved_assisted_claim_ids.append(int(claim_id))
@@ -302,8 +297,9 @@ func export_save_state() -> Dictionary:
 		"worker_shift_stats": sim._worker_shift_stats.duplicate(true),
 		"last_pecking_order": sim.last_pecking_order.duplicate(true),
 		"last_pecking_order_day": sim.last_pecking_order_day,
-		"last_credit_allocation": sim.last_credit_allocation.duplicate(true),
-		"credit_choice_counts": saved_credit_counts,
+		# CreditLedgerState save slice.
+		"last_credit_allocation": saved_credit["last_credit_allocation"],
+		"credit_choice_counts": saved_credit["credit_choice_counts"],
 		"golden_dossier_resolved": sim.golden_dossier_resolved,
 		"golden_dossier_day": sim.golden_dossier_day,
 		"flock_restructuring_resolved": sim.flock_restructuring_resolved,
@@ -1301,20 +1297,10 @@ func restore_save_state(data: Dictionary) -> bool:
 		))
 	):
 		return _reject(1302)
-	var restored_credit_counts := _validated_credit_counts(
-		data.get("credit_choice_counts", {}),
-	)
-	if restored_credit_counts.size() != DepartmentSimulation.CREDIT_STYLE_IDS.size():
+	var restored_credit_ledger := CreditLedgerState.validated(data, saved_day, sim.workers.size())
+	if restored_credit_ledger == null:
 		return _reject(1307)
-	var validated_allocation := _validated_credit_allocation(
-		data.get("last_credit_allocation", {}),
-		saved_day,
-	)
-	if not bool(validated_allocation.get("valid", false)):
-		return _reject(1313)
-	var restored_credit_allocation := (
-		validated_allocation.get("record", {}) as Dictionary
-	)
+	var restored_credit_allocation := restored_credit_ledger.last_dictionary()
 	if (
 		not restored_credit_allocation.is_empty()
 		and restored_order_day > 0
@@ -2117,8 +2103,7 @@ func restore_save_state(data: Dictionary) -> bool:
 	sim._worker_shift_stats = restored_shift_stats
 	sim.last_pecking_order = restored_order
 	sim.last_pecking_order_day = restored_order_day
-	sim.last_credit_allocation = restored_credit_allocation
-	sim.credit_choice_counts = restored_credit_counts
+	sim._credit_ledger = restored_credit_ledger
 	sim.golden_dossier_resolved = restored_golden_resolved
 	sim.golden_dossier_day = restored_golden_day
 	sim.flock_restructuring_resolved = restored_restructuring_resolved
@@ -6006,22 +5991,6 @@ func _validated_pecking_order_data(value: Variant) -> Dictionary:
 			"score": credit_cents,
 		})
 	return {"valid": true, "rows": restored}
-
-
-func _validated_credit_counts(value: Variant) -> Dictionary:
-	var sim: DepartmentSimulation = _sim_ref.get_ref()
-	if not value is Dictionary:
-		return {}
-	var restored: Dictionary = {}
-	for style_id in DepartmentSimulation.CREDIT_STYLE_IDS:
-		var raw: Variant = (value as Dictionary).get(String(style_id), null)
-		if not sim._is_integral_number(raw):
-			return {}
-		var count := int(raw)
-		if count < 0 or count > 9999:
-			return {}
-		restored[style_id] = count
-	return restored
 
 
 func _validated_credit_allocation(value: Variant, saved_day: int) -> Dictionary:

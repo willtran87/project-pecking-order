@@ -2026,12 +2026,21 @@ var wage_arrears_cents: int = 0
 var last_staffing_action: Dictionary = {}
 var last_pecking_order: Array[Dictionary] = []
 var last_pecking_order_day: int = 0
-var last_credit_allocation: Dictionary = {}
-var credit_choice_counts: Dictionary = {
-	&"individual_merit": 0,
-	&"shared_scoop": 0,
-	&"management_innovation": 0,
-}
+## Closing-credit history (CreditLedgerState owns the typed record and its
+## save slice). These historical fields forward to it: the counts are the live
+## typed dictionary; the allocation is copied in and out as a Dictionary.
+var _credit_ledger: CreditLedgerState = CreditLedgerState.new()
+var last_credit_allocation: Dictionary:
+	get:
+		return _credit_ledger.last_dictionary()
+	set(value):
+		_credit_ledger.file(CreditLedgerState.Allocation.from_dictionary(value))
+var credit_choice_counts: Dictionary:
+	get:
+		return _credit_ledger.counts
+	set(value):
+		for style_id: Variant in value:
+			_credit_ledger.counts[StringName(style_id)] = int(value[style_id])
 var golden_dossier_resolved: bool = false
 var golden_dossier_day: int = 0
 var flock_restructuring_resolved: bool = false
