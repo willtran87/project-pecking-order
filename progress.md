@@ -4,6 +4,17 @@ Newest first. Entries before 2026-11-19 are in
 [design/archive/PROGRESS_HISTORY.md](design/archive/PROGRESS_HISTORY.md); user-facing
 changes are summarised in [CHANGELOG.md](CHANGELOG.md).
 
+## 2026-11-28 - Improvement list, round 2 (branch improvements-2)
+
+Owner decisions: keep git history (no rewrite), several refactor slices rather than a full split, merge and deploy when green.
+
+- **Repo & release.** Web export no longer committed; `tools/release_web.ps1` (export, opening + gameplay shader capture, audits, gate, publish), `tools/fetch_web_build.ps1` for CI and clones, Pages smoke-tests each deploy (`web/tests/live-smoke.mjs`). LF everywhere, `.editorconfig`, Dependabot, `tools/clean_output.ps1` (dry run; 0.7 GB reclaimable locally, not deleted).
+- **Guards.** `architecture_guard_test` (line budgets that only ratchet down; determinism; no direct simulation writes from features), `script_parse_sweep_test`, `ui_contrast_test` (WCAG AA), `audio_cue_loudness_test`, `save_fuzz_test`, `snapshot_budget_test`. The fuzzer found restore crashes mid-mutation on wrong-typed booleans, RNG states, maps and manager ids; `SaveShapeGuards` rejects them first.
+- **Players.** Active rule icon always visible; Skip tutorial; Pause for asides (fewer interruptions), mono audio, soften highs (preferences v12); music ducks during decisions; varied frequent cues; ending lists the files that could have closed and a both-ledgers coda; coach dismissal leaves a goal reminder; low-powered browsers start at Low quality; playtest mode (`?playtest=1`) survey.
+- **Refactors.** `office.gd` 18.3k -> ~16.6k (campaign orders, capacity, clock controls, dialogue presenters); `CreditLedgerState` (typed, own save slice); content tables in `default_content.tres`; 10 dead private functions removed; 56 has_method/call workarounds became typed calls.
+- **Docs.** Player guide, CONTRIBUTING, accessibility statement, playtest plan, HUD inventory, releasing checklist; progress log slimmed.
+- **Not done:** human playtests, audio by ear, screen-reader and device sessions (tooling ready); retiring the legacy five-step coach; per-shift intro cards and in-game How to play; mid-shift decisions; string-length and terminology lint; save export/import; incremental snapshots; download splitting and a service worker; visual regression and pose renders (need a GPU runner); branch protection (owner setting); remaining office/simulation splits.
+
 ## 2026-11-27 - Open-items pass (known failures, refactors, release)
 
 - **Known failures: 18 -> 0.** Full native suite 304/304; `tests/known_failures.txt` is empty. Real bugs fixed on the way: the delivery receipt was blocked by the simulation's plainer notice; coach dismissal held the toast lane; same-kind receipts queued instead of replacing; sponsor markers hid for hens in training and in the glance dossier; the quota refresh overwrote the payoff counter; the probation report overflowed 390px at 150% and ran past 900px at 1280; feed-party pecking leaned away from the trough (model faces +Z, verified by render); static batches double-submitted shadows; essential guidance did not collapse the route-first coach. Stale tests were updated where copy changed intentionally, and failure messages now print observed values.
