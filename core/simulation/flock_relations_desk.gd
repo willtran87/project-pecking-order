@@ -505,33 +505,9 @@ func _schedule_work_to_rule(
 	effective_day: int,
 ) -> bool:
 	var sim: DepartmentSimulation = _sim_ref.get_ref()
-	if effective_day < sim.day or effective_day > 9999:
-		return false
-	var record := {
-		"version": 1,
-		"trigger": String(trigger),
-		"petition_day": petition_day,
-		"effective_day": effective_day,
-		"status": "active" if effective_day == sim.day else "scheduled",
-		"sponsor_worker_id": sponsor_id,
-		"sponsor_worker_name": sponsor_name,
-		"work_multiplier": DepartmentSimulation.WORK_TO_RULE_WORK_MULTIPLIER,
-		"crack_modifier": DepartmentSimulation.WORK_TO_RULE_CRACK_MODIFIER,
-		"outcome": "The flock is following every written procedure, including the slow ones.",
-	}
-	if sim.work_to_rule_day == 0:
-		sim.work_to_rule_day = effective_day
-		sim.last_work_to_rule_record = record
-		return true
-	if sim.work_to_rule_day == effective_day:
-		return true
-	if sim.work_to_rule_day == sim.day and effective_day > sim.day and sim.queued_work_to_rule_day == 0:
-		sim.queued_work_to_rule_day = effective_day
-		sim.queued_work_to_rule_record = record
-		return true
-	if sim.queued_work_to_rule_day == effective_day:
-		return true
-	return false
+	return sim._work_to_rule.schedule(
+		trigger, sponsor_id, sponsor_name, petition_day, effective_day, sim.day,
+	)
 
 
 func _breach_compact_for_sponsor_release(worker_id: int) -> bool:

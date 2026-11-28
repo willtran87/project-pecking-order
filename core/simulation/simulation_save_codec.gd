@@ -321,10 +321,11 @@ func export_save_state() -> Dictionary:
 		"next_flock_relations_case_id": sim.next_flock_relations_case_id,
 		"active_flock_compact": sim.active_flock_compact.duplicate(true),
 		"last_flock_compact_receipt": sim.last_flock_compact_receipt.duplicate(true),
-		"work_to_rule_day": sim.work_to_rule_day,
-		"last_work_to_rule_record": sim.last_work_to_rule_record.duplicate(true),
-		"queued_work_to_rule_day": sim.queued_work_to_rule_day,
-		"queued_work_to_rule_record": sim.queued_work_to_rule_record.duplicate(true),
+		# WorkToRuleState save slice (same keys as WorkToRuleState.to_save_data()).
+		"work_to_rule_day": sim._work_to_rule.active_day,
+		"last_work_to_rule_record": sim._work_to_rule.record_dictionary(),
+		"queued_work_to_rule_day": sim._work_to_rule.queued_day,
+		"queued_work_to_rule_record": sim._work_to_rule.queued_record_dictionary(),
 		"peck_assists_used_today": sim.peck_assists_used_today,
 		"peck_assist_interventions_today": sim.peck_assist_interventions_today,
 		"peck_assist_refunds_today": sim.peck_assist_refunds_today,
@@ -1384,23 +1385,13 @@ func restore_save_state(data: Dictionary) -> bool:
 		data.get("last_flock_compact_receipt", {}),
 		saved_day,
 	)
-	var validated_work_record := _validated_work_to_rule_record(
-		data.get("last_work_to_rule_record", {}),
-		saved_day,
-	)
-	var validated_queued_work_record := _validated_work_to_rule_record(
-		data.get("queued_work_to_rule_record", {}),
-		saved_day,
-	)
+	var restored_work_to_rule := WorkToRuleState.validated(data, saved_day, sim.workers.size())
 	if (
 		not bool(validated_petition.get("valid", false))
 		or not bool(validated_petition_history.get("valid", false))
 		or not bool(validated_compact.get("valid", false))
 		or not bool(validated_compact_receipt.get("valid", false))
-		or not bool(validated_work_record.get("valid", false))
-		or not bool(validated_queued_work_record.get("valid", false))
-		or not sim._is_integral_number(data.get("work_to_rule_day", null))
-		or not sim._is_integral_number(data.get("queued_work_to_rule_day", null))
+		or restored_work_to_rule == null
 	):
 		return _reject(1405)
 	var restored_petition := validated_petition.get("record", {}) as Dictionary
@@ -1409,41 +1400,16 @@ func restore_save_state(data: Dictionary) -> bool:
 	)
 	var restored_compact := validated_compact.get("record", {}) as Dictionary
 	var restored_compact_receipt := validated_compact_receipt.get("record", {}) as Dictionary
-	var restored_work_record := validated_work_record.get("record", {}) as Dictionary
-	var restored_queued_work_record := validated_queued_work_record.get("record", {}) as Dictionary
-	var restored_work_day := int(data.get("work_to_rule_day", -1))
-	var restored_queued_work_day := int(data.get("queued_work_to_rule_day", -1))
+	var restored_work_record := restored_work_to_rule.record_dictionary()
+	var restored_queued_work_record := restored_work_to_rule.queued_record_dictionary()
 	if (
-		restored_work_day < 0 or restored_work_day > 9999
-		or restored_queued_work_day < 0 or restored_queued_work_day > 9999
-		or (restored_petition.is_empty() != restored_petition_history.is_empty())
+		(restored_petition.is_empty() != restored_petition_history.is_empty())
 		or (
 			not restored_petition_history.is_empty()
 			and restored_petition != restored_petition_history[restored_petition_history.size() - 1]
 		)
 	):
 		return _reject(1425)
-	if restored_work_day == 0:
-		if not restored_work_record.is_empty() and StringName(restored_work_record.get("status", &"")) != &"completed":
-			return _reject(1428)
-	else:
-		if (
-			restored_work_record.is_empty()
-			or int(restored_work_record.get("effective_day", 0)) != restored_work_day
-			or restored_work_day < saved_day
-		):
-			return _reject(1435)
-	if restored_queued_work_day == 0:
-		if not restored_queued_work_record.is_empty():
-			return _reject(1438)
-	else:
-		if (
-			restored_queued_work_record.is_empty()
-			or int(restored_queued_work_record.get("effective_day", 0)) != restored_queued_work_day
-			or restored_queued_work_day <= saved_day
-			or restored_work_day != saved_day
-		):
-			return _reject(1446)
 	for assist_integer_field in [
 		"peck_assists_used_today", "peck_assist_streak", "best_peck_assist_streak",
 		"priority_credit_today_cents", "priority_credit_total_cents",
@@ -2170,10 +2136,7 @@ func restore_save_state(data: Dictionary) -> bool:
 	sim.next_flock_relations_case_id = restored_next_flock_relations_case_id
 	sim.active_flock_compact = restored_compact
 	sim.last_flock_compact_receipt = restored_compact_receipt
-	sim.work_to_rule_day = restored_work_day
-	sim.last_work_to_rule_record = restored_work_record
-	sim.queued_work_to_rule_day = restored_queued_work_day
-	sim.queued_work_to_rule_record = restored_queued_work_record
+	sim._work_to_rule = restored_work_to_rule
 	sim.peck_assists_used_today = restored_assist_uses
 	sim.peck_assist_interventions_today = restored_interventions
 	sim.peck_assist_refunds_today = restored_refunds
@@ -6424,62 +6387,6 @@ func _validated_flock_compact_receipt(value: Variant, saved_day: int) -> Diction
 	]:
 		record[field] = String(record.get(field, ""))
 	record["work_to_rule_scheduled"] = bool(record.get("work_to_rule_scheduled", false))
-	return {"valid": true, "record": record}
-
-
-func _validated_work_to_rule_record(value: Variant, saved_day: int) -> Dictionary:
-	var sim: DepartmentSimulation = _sim_ref.get_ref()
-	if not value is Dictionary:
-		return {"valid": false, "record": {}}
-	var source := value as Dictionary
-	if source.is_empty():
-		return {"valid": true, "record": {}}
-	for field in ["version", "petition_day", "effective_day", "sponsor_worker_id"]:
-		if not sim._is_integral_number(source.get(field, null)):
-			return {"valid": false, "record": {}}
-	for field in ["trigger", "status", "sponsor_worker_name", "outcome"]:
-		if typeof(source.get(field, null)) not in [TYPE_STRING, TYPE_STRING_NAME]:
-			return {"valid": false, "record": {}}
-	for field in ["work_multiplier", "crack_modifier"]:
-		if typeof(source.get(field, null)) not in [TYPE_FLOAT, TYPE_INT]:
-			return {"valid": false, "record": {}}
-	var status := StringName(String(source.get("status", "")))
-	var trigger := StringName(String(source.get("trigger", "")))
-	var petition_day := int(source.get("petition_day", 0))
-	var effective_day := int(source.get("effective_day", 0))
-	var sponsor_id := int(source.get("sponsor_worker_id", -1))
-	if (
-		int(source.get("version", 0)) != 1
-		or trigger not in [&"petition_denied", &"compact_breached"]
-		or status not in [&"scheduled", &"active", &"completed"]
-		or petition_day not in DepartmentSimulation.FLOCK_PETITION_DAYS
-		or effective_day <= petition_day or effective_day > mini(9999, petition_day + 2)
-		or sponsor_id < 0 or sponsor_id >= sim.workers.size()
-		or String(source.get("sponsor_worker_name", "")).is_empty()
-		or String(source.get("outcome", "")).is_empty()
-		or not is_equal_approx(float(source.get("work_multiplier", 0.0)), DepartmentSimulation.WORK_TO_RULE_WORK_MULTIPLIER)
-		or not is_equal_approx(float(source.get("crack_modifier", 0.0)), DepartmentSimulation.WORK_TO_RULE_CRACK_MODIFIER)
-	):
-		return {"valid": false, "record": {}}
-	if (
-		(status == &"scheduled" and effective_day <= saved_day)
-		or (status == &"active" and effective_day != saved_day)
-	):
-		return {"valid": false, "record": {}}
-	if status == &"completed":
-		if not sim._is_integral_number(source.get("completed_day", null)):
-			return {"valid": false, "record": {}}
-		if int(source.get("completed_day", 0)) != effective_day or effective_day > saved_day:
-			return {"valid": false, "record": {}}
-	var record := source.duplicate(true)
-	for field in ["version", "petition_day", "effective_day", "sponsor_worker_id"]:
-		record[field] = int(record.get(field, 0))
-	if record.has("completed_day"):
-		record["completed_day"] = int(record.get("completed_day", 0))
-	for field in ["trigger", "status", "sponsor_worker_name", "outcome"]:
-		record[field] = String(record.get(field, ""))
-	record["work_multiplier"] = DepartmentSimulation.WORK_TO_RULE_WORK_MULTIPLIER
-	record["crack_modifier"] = DepartmentSimulation.WORK_TO_RULE_CRACK_MODIFIER
 	return {"valid": true, "record": record}
 
 

@@ -2529,10 +2529,30 @@ var flock_relations_resolution_history: Array[Dictionary] = []
 var next_flock_relations_case_id: int = 1
 var active_flock_compact: Dictionary = {}
 var last_flock_compact_receipt: Dictionary = {}
-var work_to_rule_day: int = 0
-var last_work_to_rule_record: Dictionary = {}
-var queued_work_to_rule_day: int = 0
-var queued_work_to_rule_record: Dictionary = {}
+## Work-to-rule labor action (WorkToRuleState owns the rules and its save
+## slice). These four historical fields forward to it for the flock desk,
+## previews and tests.
+var _work_to_rule: WorkToRuleState = WorkToRuleState.new()
+var work_to_rule_day: int:
+	get:
+		return _work_to_rule.active_day
+	set(value):
+		_work_to_rule.active_day = value
+var last_work_to_rule_record: Dictionary:
+	get:
+		return _work_to_rule.record_dictionary()
+	set(value):
+		_work_to_rule.record = WorkToRuleState.Record.from_dictionary(value)
+var queued_work_to_rule_day: int:
+	get:
+		return _work_to_rule.queued_day
+	set(value):
+		_work_to_rule.queued_day = value
+var queued_work_to_rule_record: Dictionary:
+	get:
+		return _work_to_rule.queued_record_dictionary()
+	set(value):
+		_work_to_rule.queued_record = WorkToRuleState.Record.from_dictionary(value)
 var peck_assists_used_today: int = 0
 var peck_assist_interventions_today: int = 0
 var peck_assist_refunds_today: int = 0
@@ -9971,29 +9991,19 @@ func _resolve_incident(option_id: StringName) -> bool:
 
 
 func _is_work_to_rule_active() -> bool:
-	return work_to_rule_day == day
+	return _work_to_rule.is_active(day)
 
 
 func _work_to_rule_work_multiplier() -> float:
-	return WORK_TO_RULE_WORK_MULTIPLIER if _is_work_to_rule_active() else 1.0
+	return _work_to_rule.work_multiplier(day)
 
 
 func _work_to_rule_crack_modifier() -> float:
-	return WORK_TO_RULE_CRACK_MODIFIER if _is_work_to_rule_active() else 0.0
+	return _work_to_rule.crack_modifier(day)
 
 
 func work_to_rule_snapshot() -> Dictionary:
-	return {
-		"active": _is_work_to_rule_active(),
-		"scheduled": work_to_rule_day > day,
-		"day": work_to_rule_day,
-		"queued_day": queued_work_to_rule_day,
-		"threshold": WORK_TO_RULE_SOLIDARITY_THRESHOLD,
-		"work_multiplier": _work_to_rule_work_multiplier(),
-		"crack_modifier": _work_to_rule_crack_modifier(),
-		"record": last_work_to_rule_record.duplicate(true),
-		"queued_record": queued_work_to_rule_record.duplicate(true),
-	}
+	return _work_to_rule.snapshot(day)
 
 
 func _activate_next_shift_flock_state() -> void:
@@ -10008,26 +10018,11 @@ func _activate_next_shift_flock_state() -> void:
 			if sponsor_id >= 0 and sponsor_id < workers.size() and workers[sponsor_id].employed:
 				workers[sponsor_id].assigned_lane = workers[sponsor_id].specialty
 				workers[sponsor_id].manually_routed = false
-	if work_to_rule_day == day and not last_work_to_rule_record.is_empty():
-		last_work_to_rule_record["status"] = "active"
-	if work_to_rule_day == 0 and queued_work_to_rule_day == day:
-		work_to_rule_day = queued_work_to_rule_day
-		last_work_to_rule_record = queued_work_to_rule_record.duplicate(true)
-		last_work_to_rule_record["status"] = "active"
-		queued_work_to_rule_day = 0
-		queued_work_to_rule_record.clear()
+	_work_to_rule.activate_for_day(day)
 
 
 func _finish_work_to_rule_day(completed_day: int) -> Dictionary:
-	if work_to_rule_day != completed_day:
-		return {}
-	var completed := work_to_rule_snapshot()
-	completed["completed"] = true
-	if not last_work_to_rule_record.is_empty():
-		last_work_to_rule_record["status"] = "completed"
-		last_work_to_rule_record["completed_day"] = completed_day
-	work_to_rule_day = 0
-	return completed
+	return _work_to_rule.finish_day(completed_day, day)
 
 
 func _apply_incident_effects(
