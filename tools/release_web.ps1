@@ -66,7 +66,7 @@ function Start-Wrapper {
     $script:server = Start-Process -FilePath $Node -ArgumentList 'scripts/start-production.mjs' -WorkingDirectory (Join-Path $root 'web') `
         -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $out 'wrapper.log') -RedirectStandardError (Join-Path $out 'wrapper.err.log')
     for ($i = 0; $i -lt 60; $i++) {
-        try { if ((Invoke-WebRequest -UseBasicParsing http://localhost:3001/ -TimeoutSec 2).StatusCode -eq 200) { return } } catch { Start-Sleep -Milliseconds 500 }
+        try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3001/ -TimeoutSec 10).StatusCode -eq 200) { return } } catch { Start-Sleep -Milliseconds 500 }
     }
     throw "Wrapper did not start on :3001"
 }
