@@ -26,26 +26,22 @@ Open this directory in Godot 4.7 and run the project, or use:
 & "$env:LOCALAPPDATA\Programs\Godot\4.7\Godot_v4.7-stable_win64.exe" --path .
 ```
 
-Keyboard shortcuts:
+Controls, comfort settings and a glossary are in the
+[player guide](design/PLAYER_GUIDE.md). The short version: **Space** pauses,
+**1/2/3** set speed, **E** Priority Pecks, **V** opens Flockwatch, **H** (hold)
+explains what you are looking at, **F10** opens Comfort & Controls.
 
-- `Space`: pause or resume
-- `1`, `2`, `3`: select a decision card, annual Board Mandate, or Farm Mutual folder while its surface is open; otherwise normal, fast, and ultra speed
-- `4`: advance safely at 10x until the next decision, shift review, or open Priority Peck window; press again to stop and restore the prior pace
-- `Enter`: authorize the selected policy, incident response, annual Board Mandate, or disclosed Farm Mutual binder
-- `N`: open or close the Farm Mutual rider drawer while contract planning is active
-- `R`: restore Standard Terms for the selected Farm Mutual binder
-- `D`: file the standard book instead of taking outside Farm Mutual work
-- `C`: continue from the Farm Mutual Board after a binder or decline receipt is filed
-- `E`: perform a Priority Peck for the focused eligible hen, or the recommended eligible hen from overview
-- `P`: fund a feed party
-- `O`: toggle overtime
-- `V`: open or close the Flockwatch Ledger
-- `Click`, `Tab`, `Esc`: inspect/select, move keyboard focus, or return through the current held reveal/planner to the office overview
-- `F10`: open or close Comfort & Controls
+## Accessibility
 
-The Comfort & Controls ledger persists separately from the campaign save. It provides independent Master, sound-effect, interface, corporate-music, and office-ambience levels; mute controls; system, reduced, or full motion; 100%, 125%, or 150% interface scale; high contrast; a color-blind-safe gameplay palette with redundant lane and egg-quality symbols; three visual-quality presets; standard, lenient, or extended Priority Peck timing; and a default-on focus-loss safety that pauses a live shift while another window or browser tab owns focus, then restores the exact prior clock speed only when no management surface owns the pause. Core floor actions plus camera pan and zoom can be rebound for keyboard or gamepad buttons, while pointer drag/wheel, touch drag/pinch, controller sticks, `F10`, and `Esc` remain safe built-in routes. On Web, validated preferences also use a fixed, size-bounded browser mirror so an immediate reload cannot outrun the virtual filesystem's asynchronous IndexedDB flush.
+Supported: keyboard and gamepad routes for floor actions, decisions and menus, rebindable keys, 100-150% interface
+scale, high contrast, a colour-blind-safe palette with redundant symbols,
+reduced motion, per-channel audio, lenient Priority Peck timing, plain-word or
+exact-number decision cards, and screen-reader announcements on the Web build.
+Text and theme colours are tested against WCAG AA contrast.
 
-Default gamepad bindings mirror the floor controls: Start pauses, D-pad Left/Down/Right selects 1x/3x/10x speed, D-pad Up advances safely to the next moment, A performs Priority Peck, Y funds a Feed Party, X toggles overtime, Back opens Flockwatch, Right Bumper cycles hens, B returns to the office overview, and Guide opens Comfort & Controls. The simulation pauses while the settings ledger is open and preserves the previously focused control when it closes.
+Known gaps: the game has not yet been tested with a screen reader (NVDA,
+VoiceOver) or on physical phones and tablets; announcements can be long; the
+3D office itself is visual-only. Reports are welcome as issues.
 
 ## Development
 
@@ -56,10 +52,12 @@ Default gamepad bindings mirror the floor controls: Start pauses, D-pad Left/Dow
 | Run one test | `./tools/run_tests.ps1 -Name campaign_save_store_test` |
 | Web wrapper dev server | `cd web; npm install; npm run dev` |
 | Full beta release gate | `./tools/verify_beta_release.ps1` |
+| Release the Web build | `./tools/release_web.ps1` ([checklist](design/RELEASING.md)) |
 
 - [Feature specification](design/FEATURES.md): exact rules and numbers for every system
 - [Architecture & contributor guide](design/ARCHITECTURE.md): where simulation authority lives, how to add a save field or facility
 - [Testing & validation](design/TESTING.md): individual test commands and browser audits
 - [Economy terms](design/EXPANSION_ECONOMY.md) · [Beta readiness](design/BETA_READINESS.md) · [Playtest card](design/FIRST_SHIFT_PLAYTEST_CARD.md)
+- [Contributing](CONTRIBUTING.md) · [Player guide](design/PLAYER_GUIDE.md) · [Releasing](design/RELEASING.md)
 - [Changelog](CHANGELOG.md) · [Progress log](progress.md) · [Tool index](tools/README.md)
 - Design history: [design/archive/](design/archive/)
