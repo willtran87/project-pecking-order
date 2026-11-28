@@ -40,10 +40,31 @@ core/settings/   player preferences (separate file from the campaign save)
 
 | File | Role | Notes |
 |---|---|---|
-| `features/office/office.gd` | Composition root and most floor UI | ~20k lines. New features go in their own controller node under `features/office/`, wired from `office.gd`, not into `office.gd` itself. |
-| `core/simulation/department_simulation.gd` | Simulation authority | ~14k lines. New subsystems get their own `*_state.gd` class (see `farm_treasury_state.gd`, `campus_portfolio_state.gd`) that the simulation owns. |
-| `core/simulation/simulation_save_codec.gd` | Save export/restore/migrate | Friend class: reads simulation internals. Prefer giving new state classes their own `to_save_data()` / `restore_from_save_data()` methods and calling them from the codec. |
+| `features/office/office.gd` | Composition root and most floor UI | ~18k lines. New features go in their own presenter/controller under `features/office/`, wired from `office.gd`, not into `office.gd` itself. Extracted so far: `office_settlement_feedback.gd` (Fund counter and settlement chips), `office_status_toast_presenter.gd`, plus the older `office_*_presenter.gd` files. |
+| `core/simulation/department_simulation.gd` | Simulation authority | ~14k lines. New subsystems get their own `*_state.gd` class that the simulation owns. `work_to_rule_state.gd` is the reference: typed fields, a typed `Record`, its own snapshot, and `to_save_data()` / `validated()` for its save slice. |
+| `core/simulation/balance/` | Balance data | `default_balance.tres` (a `SimulationBalance` resource) holds the core balance numbers and economy tables. The simulation exposes them as read-only `UPPER_CASE` static vars. |
+| `core/simulation/simulation_save_codec.gd` | Save export/restore/migrate | Friend class: reads simulation internals. Give new state classes their own save slice (see `WorkToRuleState`) and call it from the codec. |
 | `features/office/office_preview_runner.gd` | Deterministic preview/fixture scenes | Writes simulation fields directly for staged screenshots; test-only. |
+
+### Extracting a piece of `office.gd`
+
+Presenters are `RefCounted` classes that take the `Office` in `_init` and
+read/write its fields (`office.X`), so tests and diagnostics keep observing the
+same values. Office keeps a thin wrapper for each entry point other code calls.
+Move a contiguous block of functions at a time, re-run the editor bootstrap
+(`godot --headless --path . --editor --quit`) to register the new class, and
+run the tests that reference the moved functions.
+
+## Recipe: tune the balance
+
+1. Edit `core/simulation/balance/default_balance.tres` (Godot inspector, or as
+   text). Values that are not yet in the file are still constants in
+   `department_simulation.gd`; to move one, add an `@export` field to
+   `simulation_balance.gd` and swap the constant for
+   `static var NAME: <type> = BALANCE.name` (tables: `_read_only(BALANCE.name)`).
+2. Run `./tools/rerecord_balance_ledgers.ps1` and review the ledger diff; it is
+   the record of what the change did to a full campaign.
+3. Run `./tools/run_tests.ps1 -Tag balance`.
 
 ## Recipe: add a saved field
 

@@ -1118,6 +1118,11 @@
    "fast",
    "unit"
   ],
+  "simulation_balance_data_test.gd": [
+   "fast",
+   "unit",
+   "balance"
+  ],
   "simulation_clock_catch_up_test.gd": [
    "fast",
    "unit"
