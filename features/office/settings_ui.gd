@@ -141,6 +141,7 @@ var _tooltip_delay_selector: OptionButton
 var _guidance_mode_selector: OptionButton
 var _contrast_toggle: CheckButton
 var _exact_terms_toggle: CheckButton
+var _pause_for_asides_toggle: CheckButton
 var _haptics_toggle: CheckButton
 var _focus_pause_toggle: CheckButton
 var _first_clutch_replay_button: Button
@@ -951,6 +952,14 @@ func _build_accessibility_section(parent: VBoxContainer) -> void:
 	_exact_terms_toggle.focus_mode = Control.FOCUS_ALL
 	_exact_terms_toggle.toggled.connect(_on_exact_terms_toggled)
 	section.add_child(_exact_terms_toggle)
+	_pause_for_asides_toggle = CheckButton.new()
+	_pause_for_asides_toggle.name = "PauseForAsidesToggle"
+	_pause_for_asides_toggle.text = "PAUSE FOR ASIDES"
+	_pause_for_asides_toggle.tooltip_text = "On: character asides pause the shift until you dismiss them. Off (fewer interruptions): they appear as short side notes and the shift keeps running."
+	_pause_for_asides_toggle.accessibility_name = "Pause for character asides. " + _pause_for_asides_toggle.tooltip_text
+	_pause_for_asides_toggle.focus_mode = Control.FOCUS_ALL
+	_pause_for_asides_toggle.toggled.connect(_on_pause_for_asides_toggled)
+	section.add_child(_pause_for_asides_toggle)
 	_haptics_toggle = CheckButton.new()
 	_haptics_toggle.name = "HapticsToggle"
 	_haptics_toggle.text = "SUPPORTED-DEVICE HAPTICS"
@@ -1258,6 +1267,7 @@ func _sync_controls_from_preferences() -> void:
 	_guidance_mode_selector.select(["full", "essential", "off"].find(String(_preferences.get("guidance_mode", "full"))))
 	_contrast_toggle.button_pressed = bool(_preferences.get("high_contrast", false))
 	_exact_terms_toggle.set_pressed_no_signal(bool(_preferences.get("exact_terms", false)))
+	_pause_for_asides_toggle.set_pressed_no_signal(bool(_preferences.get("pause_for_asides", true)))
 	_haptics_toggle.button_pressed = bool(_preferences.get("haptics_enabled", true))
 	_focus_pause_toggle.button_pressed = bool(_preferences.get("pause_when_unfocused", true))
 
@@ -1344,6 +1354,10 @@ func _on_guidance_mode_selected(index: int) -> void:
 
 func _on_contrast_toggled(enabled: bool) -> void:
 	_set_preference("high_contrast", enabled)
+
+
+func _on_pause_for_asides_toggled(enabled: bool) -> void:
+	_set_preference("pause_for_asides", enabled)
 
 
 func _on_exact_terms_toggled(enabled: bool) -> void:

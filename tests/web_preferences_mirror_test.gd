@@ -22,6 +22,7 @@ func _init() -> void:
 	var legacy_v2 := preferences.duplicate(true)
 	legacy_v2.erase("guidance_mode")
 	legacy_v2.erase("exact_terms")
+	legacy_v2.erase("pause_for_asides")
 	legacy_v2.erase("settings_category")
 	legacy_v2.erase("notice_level")
 	legacy_v2.erase("notice_duration")
@@ -47,6 +48,7 @@ func _init() -> void:
 	var legacy_v3 := preferences.duplicate(true)
 	legacy_v3.erase("guidance_mode")
 	legacy_v3.erase("exact_terms")
+	legacy_v3.erase("pause_for_asides")
 	legacy_v3.erase("settings_category")
 	legacy_v3.erase("notice_level")
 	legacy_v3.erase("notice_duration")
@@ -72,6 +74,7 @@ func _init() -> void:
 	var legacy_v4 := preferences.duplicate(true)
 	legacy_v4.erase("guidance_mode")
 	legacy_v4.erase("exact_terms")
+	legacy_v4.erase("pause_for_asides")
 	legacy_v4.erase("settings_category")
 	legacy_v4.erase("notice_duration")
 	legacy_v4.erase("effect_level")
@@ -98,6 +101,7 @@ func _init() -> void:
 	var legacy_v5 := preferences.duplicate(true)
 	legacy_v5.erase("guidance_mode")
 	legacy_v5.erase("exact_terms")
+	legacy_v5.erase("pause_for_asides")
 	legacy_v5.erase("settings_category")
 	legacy_v5.erase("animation_speed")
 	legacy_v5.erase("tooltip_delay")
@@ -120,6 +124,7 @@ func _init() -> void:
 	var legacy_v6 := preferences.duplicate(true)
 	legacy_v6.erase("guidance_mode")
 	legacy_v6.erase("exact_terms")
+	legacy_v6.erase("pause_for_asides")
 	legacy_v6.erase("settings_category")
 	legacy_v6.erase("particle_level")
 	legacy_v6.erase("camera_motion")
@@ -141,6 +146,7 @@ func _init() -> void:
 	var legacy_v7 := preferences.duplicate(true)
 	legacy_v7.erase("guidance_mode")
 	legacy_v7.erase("exact_terms")
+	legacy_v7.erase("pause_for_asides")
 	legacy_v7.erase("settings_category")
 	legacy_v7.erase("particle_level")
 	legacy_v7.erase("camera_motion")
@@ -160,6 +166,7 @@ func _init() -> void:
 	var legacy_v8 := preferences.duplicate(true)
 	legacy_v8.erase("guidance_mode")
 	legacy_v8.erase("exact_terms")
+	legacy_v8.erase("pause_for_asides")
 	legacy_v8.erase("settings_category")
 	var migrated_v8 := mirror.decode(JSON.stringify({
 		"format": WebPreferencesMirrorScript.MIRROR_FORMAT,
@@ -173,6 +180,7 @@ func _init() -> void:
 	var legacy_v9 := preferences.duplicate(true)
 	legacy_v9.erase("guidance_mode")
 	legacy_v9.erase("exact_terms")
+	legacy_v9.erase("pause_for_asides")
 	var migrated_v9 := mirror.decode(JSON.stringify({
 		"format": WebPreferencesMirrorScript.MIRROR_FORMAT,
 		"schema_version": 9,

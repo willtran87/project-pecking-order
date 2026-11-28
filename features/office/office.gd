@@ -1853,6 +1853,8 @@ func _apply_management_ui_preferences() -> void:
 	_ui_root.theme = ManagementUIThemeScript.create_theme(high_contrast, scale)
 	_apply_explicit_font_scale(_ui_root, scale)
 	_apply_live_policy_scale(scale)
+	if _character_dialogue_ui != null:
+		_character_dialogue_ui.ambient_only = not bool(_player_preferences.get("pause_for_asides", true))
 	_apply_flockwatch_toggle_scale(scale)
 	_refresh_flockwatch_toggle_layout()
 	_apply_settings_button_scale(scale)
@@ -5595,6 +5597,7 @@ func _build_ui() -> void:
 	_ticker_panel.add_child(_ticker_label)
 	_character_dialogue_ui = CharacterDialogueUIScript.new()
 	_character_dialogue_ui.name = "CharacterDialogueLayer"
+	_character_dialogue_ui.ambient_only = not bool(_player_preferences.get("pause_for_asides", true))
 	_character_dialogue_ui.z_index = 40
 	_character_dialogue_ui.dialogue_presented.connect(
 		_on_character_dialogue_presented

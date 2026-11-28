@@ -89,9 +89,17 @@ func _ready() -> void:
 	set_process(true)
 
 
+## "Fewer interruptions": present every aside as an ambient line that never
+## blocks input or pauses the shift.
+var ambient_only := false
+
+
 func enqueue_dialogue(entry: Dictionary) -> bool:
 	if not _valid_entry(entry):
 		return false
+	if ambient_only and String(entry.get("presentation_mode", "visual_novel")) != "ambient":
+		entry = entry.duplicate(true)
+		entry["presentation_mode"] = &"ambient"
 	var entry_id := StringName(String(entry.get("id", "")))
 	if _seen_ids.has(entry_id):
 		return false

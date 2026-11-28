@@ -486,6 +486,11 @@
    "fast",
    "unit"
   ],
+  "fewer_interruptions_test.gd": [
+   "fast",
+   "ui",
+   "accessibility"
+  ],
   "final_hearing_and_replay_structure_test.gd": [
    "fast",
    "unit"
