@@ -756,6 +756,24 @@ func _quality_limiter_key(cue: StringName, quality: StringName) -> StringName:
 			return cue
 
 
+## The cues heard dozens of times a shift. Each repeat takes the next small
+## pitch offset so the loop does not become a single grating click.
+const VARIED_CUES: Array[StringName] = [
+	&"basket_thunk", &"sorter_clack", &"peck_contact", &"dispatch_landing",
+	&"best_fit_work_started", &"file_work_started", &"ui", &"lay_release",
+]
+const VARIATION_PITCH_OFFSETS: Array[float] = [0.0, 0.024, -0.018, 0.011, -0.027, 0.017]
+var _variation_index_by_cue: Dictionary = {}
+
+
+func _varied_pitch(cue: StringName, pitch: float) -> float:
+	if cue not in VARIED_CUES:
+		return pitch
+	var index := int(_variation_index_by_cue.get(cue, 0))
+	_variation_index_by_cue[cue] = (index + 1) % VARIATION_PITCH_OFFSETS.size()
+	return pitch * (1.0 + VARIATION_PITCH_OFFSETS[index])
+
+
 func _play(
 	cue: StringName,
 	stream: AudioStream,
@@ -791,7 +809,7 @@ func _play(
 				other.volume_db = minf(other.volume_db, float(other.get_meta("unmixed_volume_db", other.volume_db)) - 8.0)
 	player.stream = stream
 	player.bus = bus
-	player.pitch_scale = pitch
+	player.pitch_scale = _varied_pitch(cue, pitch)
 	player.set_meta("unmixed_volume_db", volume_db)
 	player.volume_db = volume_db - (8.0 if priority < PRIORITY_CONFIRMATION and now < _result_mix_until_msec else 0.0)
 	player.play()

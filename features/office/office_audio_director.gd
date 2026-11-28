@@ -49,6 +49,10 @@ var _scenario_blend := 0.0
 var _running_target := false
 var _review_target := false
 var _overtime_target := false
+## While a decision card is open the music steps back so the choice has room.
+const DECISION_DUCK_DB := -5.0
+var _decision_target := false
+var _decision_blend := 0.0
 var _focus_paused := false
 var _scenario_id: StringName = &"baseline_book"
 
@@ -105,6 +109,8 @@ func _process(delta: float) -> void:
 	_pressure_blend = lerpf(_pressure_blend, _pressure_target, response)
 	_momentum_blend = lerpf(_momentum_blend, _momentum_target, response)
 	_scenario_blend = lerpf(_scenario_blend, _scenario_target, response)
+	_decision_blend = lerpf(_decision_blend, 1.0 if _decision_target else 0.0, response)
+	var duck_db := DECISION_DUCK_DB * _decision_blend
 
 	var base_target := BASE_IDLE_DB
 	if _review_target:
@@ -125,9 +131,9 @@ func _process(delta: float) -> void:
 	elif _overtime_target:
 		ambient_target += 1.2
 
-	_base_player.volume_db = lerpf(_base_player.volume_db, base_target, response)
-	_pressure_player.volume_db = lerpf(_pressure_player.volume_db, pressure_db, response)
-	_momentum_player.volume_db = lerpf(_momentum_player.volume_db, momentum_db, response)
+	_base_player.volume_db = lerpf(_base_player.volume_db, base_target + duck_db, response)
+	_pressure_player.volume_db = lerpf(_pressure_player.volume_db, pressure_db + duck_db, response)
+	_momentum_player.volume_db = lerpf(_momentum_player.volume_db, momentum_db + duck_db, response)
 	_review_player.volume_db = lerpf(_review_player.volume_db, review_db, response)
 	_scenario_player.volume_db = lerpf(_scenario_player.volume_db, scenario_db, response)
 	_ambient_player.volume_db = lerpf(_ambient_player.volume_db, ambient_target, response)
@@ -138,6 +144,8 @@ func _process(delta: float) -> void:
 func update_from_snapshot(snapshot: Dictionary) -> void:
 	var phase := int(snapshot.get("shift_phase", 0))
 	var running := phase == 1
+	# AWAITING_INCIDENT: an incident card is waiting on the player.
+	_decision_target = phase == 2
 	var review := phase == 3
 	var minute := float(snapshot.get("minute_of_day", 480.0))
 	var day_progress := clampf(inverse_lerp(480.0, 1020.0, minute), 0.0, 1.0)
@@ -227,6 +235,7 @@ func mix_snapshot() -> Dictionary:
 		"running": _running_target,
 		"review": _review_target,
 		"overtime": _overtime_target,
+		"decision_duck": _decision_target,
 		"focus_paused": _focus_paused,
 		"player_count": _players.size(),
 		"loop_seconds": ARRANGEMENT_SECONDS,

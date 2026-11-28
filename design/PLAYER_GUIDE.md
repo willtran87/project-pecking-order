@@ -46,7 +46,8 @@ D (file the standard book) and C (continue).
 
 Comfort & Controls is saved separately from your campaign:
 
-- Separate volume and mute for master, effects, interface, music and ambience.
+- Separate volume and mute for master, effects, interface, music and ambience;
+  mono audio and "soften highs" for hearing comfort.
 - Motion: system, reduced or full. Interface scale 100%, 125% or 150%.
 - High contrast, and a colour-blind-safe palette with symbols on lanes and egg
   quality, so colour is never the only signal.
