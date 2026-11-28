@@ -80,7 +80,7 @@ jobs:
           foreach ($f in @($r.known_failures_now_passing)) { if ($f) { "- now passing (remove from known_failures.txt): $f" >> $env:GITHUB_STEP_SUMMARY } }
       - name: Upload native test evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: native-shard-${{ matrix.shard }}
           path: output/ci/native-shard-${{ matrix.shard }}
@@ -124,7 +124,7 @@ jobs:
           }
       - name: Upload Web release evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: web-release-parity
           path: output/release/beta-release-gate.json
