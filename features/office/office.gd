@@ -5753,19 +5753,6 @@ func _on_decision_requested(decision: Dictionary) -> void:
 	_update_guidance(_simulation.snapshot())
 
 
-func _probation_orders_brief() -> String:
-	if _campaign_state == null:
-		return ""
-	var lines: Array[String] = []
-	for objective in _campaign_state.current_objectives():
-		lines.append("• %s  ·  %s  ·  +%d SCORE" % [
-			String(objective.get("title", "PROBATION ORDER")).to_upper(),
-			String(objective.get("description", "Filed against the closing ledger.")),
-			int(objective.get("score_award", 0)),
-		])
-	return "\n".join(lines)
-
-
 func _directive_order_fit(directive_id: StringName) -> Dictionary:
 	return _directive_order_fit_for_objectives(
 		directive_id,

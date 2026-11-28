@@ -2911,14 +2911,6 @@ func _apply_flock_relations_carry_penalties(completed_day: int) -> Array[Diction
 	return _flock_desk._apply_flock_relations_carry_penalties(completed_day)
 
 
-func _farmgate_base_storage_capacity_eggs() -> int:
-	return _facility_level_schedule_value(
-		FARMGATE_DISPATCH_STORAGE_CAPACITY_EGGS,
-		facility_level(FARMGATE_DISPATCH_DEPOT_ID),
-		0,
-	)
-
-
 func _farmgate_storage_capacity_eggs() -> int:
 	return _farmgate_storage_capacity_for_level_and_campus(
 		facility_level(FARMGATE_DISPATCH_DEPOT_ID),
@@ -8853,10 +8845,6 @@ func _resolve_incident(option_id: StringName) -> bool:
 	decision_resolved.emit(result)
 	snapshot_changed.emit(snapshot())
 	return true
-
-
-func _is_work_to_rule_active() -> bool:
-	return _work_to_rule.is_active(day)
 
 
 func _work_to_rule_work_multiplier() -> float:
