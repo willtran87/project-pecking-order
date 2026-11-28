@@ -1,2 +1,5 @@
 *.blend filter=lfs diff=lfs merge=lfs -text
 art_sources/**/*.png filter=lfs diff=lfs merge=lfs -text
+# Godot rewrites .import files with LF; keep git in agreement so editor
+# runs do not leave phantom line-ending diffs.
+*.import text eol=lf
