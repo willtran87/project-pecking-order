@@ -354,7 +354,15 @@ func _apply_readable_loop_hud(snapshot: Dictionary, playbook: Dictionary) -> voi
 	var inspecting := office._explain_strip != null and office._explain_strip.visible
 	office._consequence_icon_host.visible = inspecting and not office._compact_physical_hud
 	office._rival_pulse_label.visible = inspecting and not office._compact_physical_hud
-	office._directive_badge_host.visible = inspecting and not office._compact_physical_hud
+	# The active rule stays visible all shift as its icon (name in the tooltip);
+	# inspecting adds the written name next to it.
+	office._directive_badge_host.visible = (inspecting or running) and not office._compact_physical_hud
+	if office._directive_badge != null:
+		office._directive_badge.visible = inspecting
+		if inspecting:
+			office._apply_live_policy_scale(float(office._player_preferences.get("ui_scale", 1.0)))
+		else:
+			office._directive_badge_host.custom_minimum_size.x = 0.0
 	office._core_loop_host.visible = not opening and inspecting and not office._compact_physical_hud
 	office._shift_egg_goal_label.visible = not opening and inspecting
 	office._reward_loop_host.visible = not opening and inspecting and not office._compact_physical_hud
