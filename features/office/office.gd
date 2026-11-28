@@ -2083,10 +2083,7 @@ func _sync_authoritative_shift_objective_display() -> void:
 	_quota_progress.accessibility_name = accessible
 	_quota_progress_label.tooltip_text = accessible
 	_quota_progress_label.accessibility_name = accessible
-	if _shift_egg_goal_label != null:
-		_shift_egg_goal_label.text = "%d LEFT" % maxi(0, target - count) if count < target else "READY"
-		_shift_egg_goal_label.tooltip_text = accessible
-		_shift_egg_goal_label.accessibility_name = accessible
+	# _shift_egg_goal_label is the payoff counter, owned by the pulse presenter.
 	if _shift_goal_status_icon != null:
 		_shift_goal_status_icon.tooltip_text = accessible
 		_shift_goal_status_icon.set_meta("accessible_text", accessible)
@@ -15725,9 +15722,8 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 	_quota_progress.accessibility_name = quota_accessible
 	_quota_progress_label.tooltip_text = quota_accessible
 	_quota_progress_label.accessibility_name = quota_accessible
-	if _shift_egg_goal_label != null:
-		_shift_egg_goal_label.tooltip_text = quota_accessible
-		_shift_egg_goal_label.accessibility_name = quota_accessible
+	# _shift_egg_goal_label is the secondary payoff counter; the pulse presenter
+	# owns its copy. Writing the quota here left it describing the wrong goal.
 	if _shift_goal_status_icon != null:
 		_shift_goal_status_icon.tooltip_text = quota_accessible
 		_shift_goal_status_icon.set_meta("accessible_text", quota_accessible)
