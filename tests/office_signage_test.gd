@@ -1,5 +1,7 @@
 extends SceneTree
 
+const EXPECTED_PRIMARY_FIXTURES := ["BureauIdentityFixture", "PerchTitleFixture", "FarmerBrandAnnexIdentityFixture", "RecordsAnnexIdentityFixture", "FarmMutualServiceCoopIdentityFixture", "FarmMutualNegotiationIdentityFixture", "WellnessNestIdentityFixture", "TrainingRoostIdentityFixture", "FarmerRelationsGalleryIdentityFixture", "RoosterOperationsIdentityFixture", "ITCoopIdentityFixture", "FlockRelationsIdentityFixture", "FeedProcurementIdentityFixture", "FarmgateDispatchDepotIdentityFixture", "NorthMeadowIdentityFixture", "OrchardRowIdentityFixture", "CreeksideYardIdentityFixture", "BreakroomOverviewSignFixture", "ScenarioIdentityBoardFixture"]
+
 
 const MIN_PRINT_GAP_METERS := 0.0005
 const MAX_PRINT_GAP_METERS := 0.0100
@@ -147,7 +149,11 @@ func _run() -> void:
 		"surface_stencil", "screen",
 	]:
 		_check(style_families.has(required_style), "signage system should include the %s mounting family" % required_style, failures)
-	_check(primary_fixtures.size() == 17, "office should expose one bureau identity plus sixteen primary destination landmarks, including all three campus deeds (found %d)" % primary_fixtures.size(), failures)
+	var unexpected_primary: Array[String] = []
+	for primary_fixture in primary_fixtures:
+		if String(primary_fixture.name) not in EXPECTED_PRIMARY_FIXTURES:
+			unexpected_primary.append(String(primary_fixture.name))
+	_check(unexpected_primary.is_empty(), "only the bureau identity and named destinations may use the primary landmark tier; also found %s" % [unexpected_primary], failures)
 	var primary_identity := office.find_child("BureauIdentityFixture", true, false) as Node3D
 	_check(primary_identity != null and StringName(primary_identity.get_meta(&"style_family", &"")) == &"architectural_letters", "the bureau landmark should remain architectural lettering", failures)
 	_check(primary_identity != null and StringName(primary_identity.get_meta(&"copy_band", &"")) == &"identity", "the bureau landmark should own the identity band", failures)

@@ -9,6 +9,7 @@ Run everything from the repository root in PowerShell unless noted.
 | `run_tests.ps1` | **Main entry point.** Runs native Godot tests in parallel shards, compares results against `tests/known_failures.txt`, and fails on new failures or on known failures that now pass. `-Tag fast\|slow\|ui\|visual\|...`, `-Name <test>`, `-Shards <n>`. |
 | `run_godot_test_shard.ps1` | Runs one shard (`-Shard i -Modulo n`) or an explicit `-TestNames` list. Used by `run_tests.ps1` and CI. Writes `shard-summary.json`. |
 | `run_godot_full_suite.ps1` | Legacy sequential full-suite runner. Prefer `run_tests.ps1`. |
+| `rerecord_balance_ledgers.ps1` | Re-records `tests/fixtures/balance/challenge_ledgers.json` after an intentional tuning change, then re-runs the balance test. Review the JSON diff before committing. |
 | `verify_beta_release.ps1` | Full beta release gate: native gate tests, web lint and rendered tests, production server, evidence contracts, release parity. `-SkipGodot` for the CI web job. |
 | `write_release_readiness_report.ps1` | Writes the release readiness JSON consumed by the gate. |
 

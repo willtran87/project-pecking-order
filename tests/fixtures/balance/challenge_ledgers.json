@@ -1,0 +1,32 @@
+{
+  "_comment": "Golden challenge-contract ledgers for campaign_balance_playthrough_test. Re-record after intentional tuning changes with ./tools/rerecord_balance_ledgers.ps1 and review the diff.",
+  "ledgers": {
+    "CHALLENGE_SUPPORTED_FLOCK": {
+      "probation_score": 58,
+      "average_welfare": 67,
+      "average_compliance": 71,
+      "average_farmer_favor": 45,
+      "crack_rate_basis_points": 2595,
+      "total_eggs": 158,
+      "closing_fund_cents": 57052
+    },
+    "CHALLENGE_EXECUTIVE_AUDIT": {
+      "probation_score": 69,
+      "average_welfare": 52,
+      "average_compliance": 78,
+      "average_farmer_favor": 54,
+      "crack_rate_basis_points": 2400,
+      "total_eggs": 150,
+      "closing_fund_cents": 58645
+    },
+    "CHALLENGE_STANDARD_FILING": {
+      "probation_score": 78,
+      "average_welfare": 52,
+      "average_compliance": 80,
+      "average_farmer_favor": 54,
+      "crack_rate_basis_points": 2025,
+      "total_eggs": 158,
+      "closing_fund_cents": 66272
+    }
+  }
+}

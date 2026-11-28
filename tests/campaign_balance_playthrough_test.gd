@@ -2,6 +2,11 @@ extends SceneTree
 
 
 const CAMPAIGN_SEED := 1701
+const GOLDEN_LEDGERS_PATH := "res://tests/fixtures/balance/challenge_ledgers.json"
+## PECKING_RERECORD=1 (tools/rerecord_balance_ledgers.ps1) writes the measured
+## ledgers back to GOLDEN_LEDGERS_PATH instead of comparing against it.
+var _rerecord := OS.get_environment("PECKING_RERECORD") == "1"
+var _rerecorded_ledgers: Dictionary = {}
 const REPLAY_DOCKET_SEEDS := [4703, 7919, 12011, 15013, 18041, 24029]
 const PRODUCTION_HEN_COUNT := 4
 const SHIFT_TICK_LIMIT := 360
@@ -199,6 +204,8 @@ func _init() -> void:
 			"strategy_signature": String(result.get("strategy_signature", "")),
 		}))
 
+	if _rerecord:
+		_write_golden_ledgers()
 	if not failures.is_empty():
 		for failure in failures:
 			push_error("CAMPAIGN_BALANCE_PLAYTHROUGH_TEST_FAILED: %s" % failure)
@@ -453,15 +460,7 @@ func _check_challenge_contract_playthroughs(
 	_check_contract_result(
 		supported,
 		CampaignState.CHALLENGE_SUPPORTED_FLOCK,
-		{
-			"probation_score": 58,
-			"average_welfare": 67,
-			"average_compliance": 71,
-			"average_farmer_favor": 45,
-			"crack_rate_basis_points": 2595,
-			"total_eggs": 158,
-			"closing_fund_cents": 57052,
-		},
+		_expected_ledger("CHALLENGE_SUPPORTED_FLOCK"),
 		failures,
 	)
 
@@ -483,15 +482,7 @@ func _check_challenge_contract_playthroughs(
 	_check_contract_result(
 		executive,
 		CampaignState.CHALLENGE_EXECUTIVE_AUDIT,
-		{
-			"probation_score": 69,
-			"average_welfare": 52,
-			"average_compliance": 78,
-			"average_farmer_favor": 54,
-			"crack_rate_basis_points": 2400,
-			"total_eggs": 150,
-			"closing_fund_cents": 58645,
-		},
+		_expected_ledger("CHALLENGE_EXECUTIVE_AUDIT"),
 		failures,
 	)
 
@@ -501,15 +492,7 @@ func _check_challenge_contract_playthroughs(
 	_check_contract_result(
 		standard_harvest,
 		CampaignState.CHALLENGE_STANDARD_FILING,
-		{
-			"probation_score": 78,
-			"average_welfare": 52,
-			"average_compliance": 80,
-			"average_farmer_favor": 54,
-			"crack_rate_basis_points": 2025,
-			"total_eggs": 158,
-			"closing_fund_cents": 66272,
-		},
+		_expected_ledger("CHALLENGE_STANDARD_FILING"),
 		failures,
 	)
 	_check(
@@ -547,6 +530,14 @@ func _check_contract_result(
 	)
 	_check(bool(final.get("passed", false)), "%s proof doctrine must pass probation" % contract_id, failures)
 	_check(_all_criteria_pass(final), "%s proof doctrine must pass every disclosed safeguard" % contract_id, failures)
+	if _rerecord:
+		var measured := {}
+		for metric in ["probation_score", "average_welfare", "average_compliance", "average_farmer_favor", "crack_rate_basis_points"]:
+			measured[metric] = int(final.get(metric, -1))
+		for metric in ["total_eggs", "closing_fund_cents"]:
+			measured[metric] = int(result.get(metric, -1))
+		_rerecorded_ledgers[String(expected.get("_key", contract_id))] = measured
+		return
 	for metric in [
 		"probation_score",
 		"average_welfare",
@@ -565,6 +556,28 @@ func _check_contract_result(
 			"%s must preserve the fixed %s ledger" % [contract_id, metric],
 			failures,
 		)
+
+
+func _expected_ledger(key: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN_LEDGERS_PATH))
+	var ledgers := (parsed as Dictionary).get("ledgers", {}) as Dictionary if parsed is Dictionary else {}
+	var expected := (ledgers.get(key, {}) as Dictionary).duplicate()
+	expected["_key"] = key
+	return expected
+
+
+func _write_golden_ledgers() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN_LEDGERS_PATH))
+	var document := parsed as Dictionary if parsed is Dictionary else {}
+	var ledgers := document.get("ledgers", {}) as Dictionary
+	for key: String in _rerecorded_ledgers:
+		ledgers[key] = _rerecorded_ledgers[key]
+	document["ledgers"] = ledgers
+	var file := FileAccess.open(GOLDEN_LEDGERS_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(document, "  ", false) + "
+")
+	file.close()
+	print("CAMPAIGN_BALANCE_RERECORDED %s" % JSON.stringify(_rerecorded_ledgers.keys()))
 
 
 func _run_profile(
