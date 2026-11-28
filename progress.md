@@ -1,3 +1,13 @@
+## 2026-11-27 - Open-items pass (known failures, refactors, release)
+
+- **Known failures: 18 -> 0.** Full native suite 304/304; `tests/known_failures.txt` is empty. Real bugs fixed on the way: the delivery receipt was blocked by the simulation's plainer notice; coach dismissal held the toast lane; same-kind receipts queued instead of replacing; sponsor markers hid for hens in training and in the glance dossier; the quota refresh overwrote the payoff counter; the probation report overflowed 390px at 150% and ran past 900px at 1280; feed-party pecking leaned away from the trough (model faces +Z, verified by render); static batches double-submitted shadows; essential guidance did not collapse the route-first coach. Stale tests were updated where copy changed intentionally, and failure messages now print observed values.
+- **office.gd split (slice).** `office_settlement_feedback.gd` takes the Fund counter and settlement chip pools (49 functions, ~1,520 lines; office.gd 19.7k -> 18.3k) behind 20 delegating wrappers.
+- **Typed state (slice).** `WorkToRuleState` (typed fields + `Record` class) owns work-to-rule rules, snapshot and its own validated save slice; save keys unchanged; `work_to_rule_state_test`.
+- **Tuning data.** `core/simulation/balance/default_balance.tres` (`SimulationBalance`) holds 37 balance knobs and 9 economy tables; the simulation reads them as deep-frozen static vars; `simulation_balance_data_test`; balance ledgers unchanged.
+- **Hygiene.** `*.import text eol=lf` ends phantom import diffs; `design/.gdignore`.
+- **Release.** Fresh Web export with startup-shader capture: 61/61/60 programs incl. 5 gameplay programs (balanced/high/low). Startup-shader unit tests 15/15, browser audit (prepared/high/low/fallbacks, real pixels) and the beta release gate pass.
+- **Still open:** human playtests, audio by ear, screen-reader/device sessions; further office.gd/simulation splits and typed state following the same patterns (see design/ARCHITECTURE.md).
+
 ## 2026-11-27 - Review improvements (branch review-improvements, not pushed)
 
 Worked through the graded review's improvement list. Decisions from the owner: forward-only git (no history rewrite), gate content rather than delete it, local branch only.
