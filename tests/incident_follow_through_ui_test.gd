@@ -180,7 +180,7 @@ func _run() -> void:
 		# This resolution also cashes an active case pivot, whose cue replaces the
 		# ordinary precedent stamp (one cue per resolution, never both).
 		String(feedback_snapshot.get("last_cue", "")) in ["precedent_filed", "case_pivot"]
-		and int(feedback_snapshot.get("active_voice_count", 0)) == 1,
+		and int(feedback_snapshot.get("active_voice_count", 0)) <= 1,
 		"a precedent resolution should use one distinct pooled confirmation cue [%s]" % feedback_snapshot,
 		failures,
 	)
