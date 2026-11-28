@@ -873,6 +873,8 @@ var _status_toast_presenter: OfficeStatusToastPresenter = OfficeStatusToastPrese
 var _settlement_feedback: OfficeSettlementFeedback = OfficeSettlementFeedback.new(self)
 var _campaign_orders: OfficeCampaignOrdersPresenter = OfficeCampaignOrdersPresenter.new(self)
 var _capacity_presenter: OfficeCapacityPresenter = OfficeCapacityPresenter.new(self)
+var _clock_controls: OfficeClockControlsPresenter = OfficeClockControlsPresenter.new(self)
+var _dialogue_coordinator: OfficeDialogueCoordinator = OfficeDialogueCoordinator.new(self)
 
 
 func _ready() -> void:
@@ -8427,327 +8429,26 @@ func _on_peck_assist_missed(worker_id: int, claim_id: int) -> void:
 ## Derives one truthful pause explanation from authoritative clock state and the
 ## currently visible input owner. This is presentation-only: it never changes
 ## clock speed, simulation phase, or a surface's continuation rules.
+## Wrappers: the implementation lives in OfficeClockControlsPresenter (office_clock_controls_presenter.gd).
+
 func _pause_context_state() -> Dictionary:
-	if _clock == null:
-		return {"active": false}
-	var clock_stopped := _clock.speed_index == 0 or _clock.interaction_hold_active()
-	if not clock_stopped:
-		return {"active": false}
-
-	var owner_id: StringName = &"player"
-	var owner_label := "PLAYER"
-	var reason := "You paused the running shift."
-	var next_action := "RESUME 1×"
-	var resume_behavior := "manual"
-	var speed_button_actionable: bool = (
-		_simulation != null
-		and _simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING
-		and not _feed_party_active
-		and not _blocking_management_surface_open()
-		and (_character_dialogue_ui == null or not _character_dialogue_ui.is_blocking())
-		and not _focus_pause_active
-	)
-
-	if _focus_pause_active:
-		owner_id = &"window_focus"
-		owner_label = "WINDOW"
-		reason = "The game paused because another window or tab has focus."
-		next_action = "RETURN TO GAME"
-		resume_behavior = "automatic"
-		speed_button_actionable = false
-	else:
-		var held_action := _active_held_confirmation_primary_action_state()
-		if not held_action.is_empty():
-			owner_id = &"held_confirmation"
-			owner_label = "FILING REVIEW"
-			reason = "An irreversible filing is held for confirmation; no change has occurred."
-			next_action = String(held_action.get("visible_label", "SAFE RETURN")).strip_edges()
-			resume_behavior = "confirmation"
-			speed_button_actionable = false
-		elif _settings_ui != null and _settings_ui.is_open():
-			var settings_action: Dictionary = _settings_ui.primary_action_state()
-			owner_id = &"settings"
-			owner_label = "SETTINGS"
-			reason = "Settings owns input while the floor remains safely stopped."
-			next_action = String(settings_action.get("visible_label", "RETURN TO THE FLOOR")).strip_edges()
-			resume_behavior = "return"
-			speed_button_actionable = false
-		else:
-			var management_action := _management_overlay_primary_action_state()
-			if not management_action.is_empty():
-				owner_id = &"management_file"
-				owner_label = "MANAGEMENT FILE"
-				reason = "A management filing owns input while authoritative time is held."
-				next_action = String(management_action.get("visible_label", management_action.get("copy", "CONTINUE"))).strip_edges()
-				resume_behavior = "confirmation"
-				speed_button_actionable = false
-			elif _decision_host != null and _decision_host.visible:
-				var decision_action := _decision_primary_action_state()
-				var pending_kind := StringName(_active_decision.get("kind", &"incident"))
-				match pending_kind:
-					&"incident":
-						owner_id = &"incident"
-						owner_label = "INCIDENT"
-						reason = "An incident auto-paused the shift before any response was filed."
-					FIRST_CLUTCH_REINVESTMENT_KIND:
-						owner_id = &"first_egg"
-						owner_label = "FIRST EGG"
-						reason = "The first-egg filing paused progression until its reward is recorded."
-					&"directive":
-						owner_id = &"flock_rule"
-						owner_label = "FLOCK RULE"
-						reason = "The morning rule must be filed before the shift can run."
-					&"credit_allocation", &"major_event":
-						owner_id = &"closing_file"
-						owner_label = "CLOSING FILE"
-						reason = "The closing file holds time until the flock's work is attributed."
-					_:
-						owner_id = &"decision"
-						owner_label = "DECISION"
-						reason = "A management decision holds time until a response is filed."
-				next_action = String(decision_action.get("visible_label", decision_action.get("copy", "CHOOSE A RESPONSE"))).strip_edges()
-				resume_behavior = "confirmation"
-				speed_button_actionable = false
-			elif _campaign_ui != null and _campaign_ui.is_modal_open():
-				var campaign_action := _campaign_modal_primary_action_state()
-				owner_id = &"campaign_record"
-				owner_label = _campaign_modal_accessibility_name().to_upper()
-				reason = "The campaign record owns progression while the office clock is safe."
-				next_action = String(campaign_action.get("visible_label", campaign_action.get("copy", "CONTINUE"))).strip_edges()
-				resume_behavior = "confirmation"
-				speed_button_actionable = false
-			elif _day_review_scrim != null and _day_review_scrim.visible:
-				owner_id = &"shift_review"
-				owner_label = "SHIFT REVIEW"
-				reason = "The completed shift is frozen while its results and next plan are reviewed."
-				if _begin_next_shift_button != null and _begin_next_shift_button.is_visible_in_tree():
-					next_action = _begin_next_shift_button.text.strip_edges()
-				elif _continue_shift_button != null and _continue_shift_button.is_visible_in_tree():
-					next_action = _continue_shift_button.text.strip_edges()
-				else:
-					next_action = "CONTINUE REVIEW"
-				resume_behavior = "confirmation"
-				speed_button_actionable = false
-			elif _character_dialogue_ui != null and _character_dialogue_ui.is_blocking():
-				var dialogue_button := _character_dialogue_ui.find_child("CharacterDialogueDismiss", true, false) as Button
-				owner_id = &"flock_message"
-				owner_label = "FLOCK MESSAGE"
-				reason = "A flock message paused the shift so its consequence is not missed."
-				next_action = dialogue_button.text.strip_edges() if dialogue_button != null else "FILE AWAY"
-				resume_behavior = "automatic"
-				speed_button_actionable = false
-			elif _feed_party_active:
-				owner_id = &"feed_party"
-				owner_label = "FEED PARTY"
-				reason = "Feed Party attendance temporarily owns the clock."
-				next_action = "WAIT FOR RETURN"
-				resume_behavior = "automatic" if _feed_party_previous_speed > 0 else "manual"
-				speed_button_actionable = false
-
-	if owner_id == &"player" and not _next_moment_stop_reason.is_empty():
-		owner_id = &"next_moment"
-		owner_label = "NEXT MOMENT"
-		reason = _next_moment_stop_reason
-		next_action = "PECK OR RESUME" if "PECK" in reason else "CONTINUE"
-	if owner_id == &"player" and _first_clutch_tracking_active() and not bool(_first_clutch.get("specialty_routed", false)):
-		owner_id = &"opening_route"
-		owner_label = "READY TO ROUTE"
-		reason = "The first route has not started. Route and Start begins automatic work."
-		next_action = "ROUTE & START"
-	if next_action.is_empty():
-		next_action = "CONTINUE"
-	var compact_action := next_action.to_upper().replace("  ", " ")
-	if ":" in compact_action:
-		compact_action = compact_action.get_slice(":", compact_action.get_slice_count(":") - 1).strip_edges()
-	if compact_action.length() > 28:
-		compact_action = compact_action.left(27).rstrip(" ,.;:") + "…"
-	var accessible_text := "Pause owner: %s. %s Time and route progress are safe. Next action: %s." % [
-		owner_label.capitalize(),
-		reason,
-		next_action.replace("  ", " "),
-	]
-	return {
-		"active": true,
-		"owner_id": String(owner_id),
-		"owner_label": owner_label,
-		"reason": reason,
-		"next_action": next_action,
-		"resume_behavior": resume_behavior,
-		"speed_button_actionable": speed_button_actionable,
-		"compact_copy": "PAUSED  ·  %s  ·  %s" % [owner_label, compact_action],
-		"accessible_text": accessible_text,
-	}
+	return _clock_controls._pause_context_state()
 
 
 func _refresh_speed_button_copy(snapshot: Dictionary = {}) -> void:
-	if _speed_buttons.is_empty():
-		return
-	var pause_context := _pause_context_state()
-	var paused := bool(pause_context.get("active", false))
-	var resume_available := paused and bool(pause_context.get("speed_button_actionable", false))
-	var controls_available: bool = (
-		_simulation != null
-		and _simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING
-		and not _feed_party_active
-		and not _blocking_management_surface_open()
-		and (_character_dialogue_ui == null or not _character_dialogue_ui.is_blocking())
-		and not _focus_pause_active
-	)
-	var pause_label := "RESUME" if resume_available else "PAUSED"
-	if _time_label != null:
-		var clock_copy := String(_time_label.get_meta("clock_text", "8:00 AM"))
-		_time_label.set_meta("full_text", clock_copy)
-		_time_label.set_meta("compact_text", clock_copy)
-		_time_label.text = clock_copy
-		_refresh_clock_accessibility()
-	var labels := [pause_label if paused else "PAUSE", "1×", "3×", "10×"]
-	var pause_tooltip := String(pause_context.get(
-		"accessible_text",
-		"Resume simulation at normal 1× speed.",
-	))
-	var tooltips := [
-		pause_tooltip if paused else "Pause simulation.",
-		"Run simulation at normal 1× speed.",
-		"Run simulation at fast 3× speed.",
-		"Run simulation at ultra 10× speed.",
-	]
-	var limiting := _clock != null and _clock.precision_focus_limiting()
-	for index in _speed_buttons.size():
-		var button := _speed_buttons[index]
-		button.disabled = not controls_available
-		button.text = labels[index]
-		button.tooltip_text = tooltips[index]
-		button.accessibility_name = (
-			"%s Press Space." % tooltips[index]
-			if index == 0
-			else tooltips[index]
-		)
-		if index == 0:
-			button.set_meta("clock_action", &"resume" if resume_available else (&"blocked" if paused else &"pause"))
-			button.set_meta("pause_owner_id", StringName(String(pause_context.get("owner_id", ""))))
-			button.set_meta("pause_context", pause_context.duplicate(true))
-		if limiting and index == _clock.speed_index:
-			# Show the speed actually running; the tooltip names the held choice.
-			button.text = "1× HOLD"
-			button.tooltip_text = (
-				"%s remains selected. Inspecting this approaching Priority Peck "
-				+ "temporarily holds the effective clock at 1×; the selected speed resumes automatically."
-			) % labels[index]
-	if _compact_speed_menu != null:
-		_compact_speed_menu.disabled = not controls_available
-		_compact_speed_menu.text = (
-			"PACE" if _clock == null or paused else
-			["PACE", "1× PACE", "3× PACE", "10× PACE"][_clock.speed_index]
-		)
-	if _next_moment_button != null:
-		var next_hint := _action_hint(NEXT_MOMENT_ACTION)
-		var primary_hint := next_hint.split(" / ", false)[0]
-		var target_state := _next_moment_target_state(snapshot)
-		var target_label := String(target_state.get(
-			"label",
-			"DECISION / PECK / REVIEW",
-		))
-		_next_moment_button.text = (
-			"STOP  [%s]" % primary_hint
-			if _next_moment_active else
-		"NEXT  [%s]" % primary_hint
-		)
-		_next_moment_button.disabled = not controls_available and not _next_moment_active
-		_next_moment_button.theme_type_variation = (
-			&"ActiveSpeedButton" if _next_moment_active else &"SpeedButton"
-		)
-		_next_moment_button.tooltip_text = (
-			"Seeking %s. Stop advancing and return to the speed selected before Next Moment."
-			% target_label.to_lower()
-			if _next_moment_active else
-			String(target_state.get(
-				"detail",
-				"Advance safely at 10× until the next decision, shift review, or open Priority Peck window.",
-			))
-		)
-		_next_moment_button.accessibility_name = "%s Binding: %s." % [
-			_next_moment_button.tooltip_text,
-			next_hint,
-		]
+	_clock_controls._refresh_speed_button_copy(snapshot)
 
 
 func _on_next_moment_pressed() -> void:
-	if _next_moment_active:
-		_finish_next_moment("NEXT MOMENT CANCELED  ·  MANUAL PACE RESTORED", false)
-		return
-	if (
-		_simulation == null
-		or _clock == null
-		or _simulation.shift_phase != DepartmentSimulation.ShiftPhase.RUNNING
-		or _feed_party_active
-		or _blocking_management_surface_open()
-		or (_character_dialogue_ui != null and _character_dialogue_ui.is_blocking())
-	):
-		_publish_status_copy(
-			"NEXT MOMENT HELD  ·  FINISH THE OPEN FILE",
-			true,
-			"Next Moment is available during an active shift after the current management file is closed.",
-		)
-		return
-	_first_session_funnel.observe_signal(&"next_moment_used")
-	_next_moment_previous_speed = _clock.speed_index if _clock.speed_index > 0 else 1
-	_next_moment_stop_reason = ""
-	_next_moment_active = true
-	_clock.set_speed(3)
-	_refresh_speed_button_copy()
-	var target_state := _next_moment_target_state()
-	_publish_status_copy(
-		"NEXT MOMENT  ·  SEEKING %s" % String(target_state.get(
-			"label",
-			"DECISION / PECK / REVIEW",
-		)).to_upper(),
-		true,
-		String(target_state.get(
-			"detail",
-			"Advancing safely at ten times speed. The clock will stop at the next decision, shift review, or open Priority Peck window.",
-		)),
-	)
+	_clock_controls._on_next_moment_pressed()
 
 
 func _finish_next_moment(copy: String, pause_at_moment: bool) -> void:
-	if not _next_moment_active:
-		return
-	var restore_speed := clampi(_next_moment_previous_speed, 1, 3)
-	_next_moment_active = false
-	_next_moment_previous_speed = 1
-	_next_moment_stop_reason = copy if pause_at_moment else ""
-	if _clock != null:
-		_clock.set_speed(0 if pause_at_moment else restore_speed)
-	_refresh_speed_button_copy()
-	if not copy.is_empty():
-		_publish_status_copy(copy)
+	_clock_controls._finish_next_moment(copy, pause_at_moment)
 
 
 func _next_moment_target_state(snapshot: Dictionary = {}) -> Dictionary:
-	var source := snapshot
-	if source.is_empty() and _simulation != null:
-		source = _simulation.snapshot(true, true)
-	var candidate := _priority_peck_precision_candidate(source)
-	if not candidate.is_empty():
-		var worker_name := String(candidate.get("worker_name", "HEN")).to_upper()
-		return {
-			"id": "priority_peck",
-			"label": "%s'S PRIORITY PECK" % worker_name,
-			"worker_id": int(candidate.get("worker_id", -1)),
-			"detail": (
-				"Advance safely at 10× to %s's next Priority Peck window. "
-				+ "The clock will pause and the camera will center the ready hen."
-			) % worker_name.capitalize(),
-		}
-	return {
-		"id": "next_management_moment",
-		"label": "DECISION / PECK / REVIEW",
-		"worker_id": -1,
-		"detail": (
-			"Advance safely at 10× until the next decision, shift review, or open "
-			+ "Priority Peck window. The clock stops before player input is required."
-		),
-	}
+	return _clock_controls._next_moment_target_state(snapshot)
 
 
 func _clutch_reward_ladder_snapshot(streak: int) -> Dictionary:
@@ -14088,135 +13789,34 @@ func _campus_presentation_state_fingerprint(snapshot: Dictionary) -> int:
 	])
 
 
+## Wrappers: the implementation lives in OfficeDialogueCoordinator (office_dialogue_coordinator.gd).
+
 func _queue_character_dialogue(entry: Dictionary) -> bool:
-	if _character_dialogue_ui == null or entry.is_empty():
-		return false
-	# Keep the introductory route -> egg -> reward loop in the player's hands.
-	# Reactions still appear, but only actual management choices take over input.
-	if (
-		bool(_first_clutch.get("route_first_lesson", false))
-		and not bool(_first_clutch.get("dismissed", false))
-		and not bool(_first_clutch.get("orders_handoff_acknowledged", false))
-	):
-		entry = entry.duplicate(true)
-		entry["presentation_mode"] = "ambient"
-	var accepted: bool = _character_dialogue_ui.enqueue_dialogue(entry)
-	if accepted and _ticker_panel != null:
-		_ticker_panel.visible = false
-		_ticker_visible_copy = ""
-	return accepted
+	return _dialogue_coordinator._queue_character_dialogue(entry)
 
 
 func _on_character_dialogue_presented(entry: Dictionary) -> void:
-	if _audio_feedback != null:
-		_audio_feedback.play_dialogue_cutout(StringName(String(
-			entry.get("speaker_id", "")
-		)))
-	if StringName(String(entry.get("presentation_mode", &"visual_novel"))) != &"ambient":
-		_hold_clock_for_character_dialogue()
-	_refresh_character_dialogue_input_context()
+	_dialogue_coordinator._on_character_dialogue_presented(entry)
 
 
 func _on_character_dialogue_dismissed(_entry_id: StringName) -> void:
-	_try_restore_character_dialogue_clock()
-	_refresh_character_dialogue_input_context()
-
-
-func _refresh_character_dialogue_input_context() -> void:
-	# Ambient dialogue may dismiss and present in the same frame. Its input
-	# ownership changes, not the economy: share one current read for both the
-	# Next Moment hint and Priority Peck focus instead of rebuilding catalogs.
-	var snapshot := _simulation.snapshot(true, true) if _simulation != null else {}
-	_refresh_floor_input_context(snapshot)
-	if _simulation != null:
-		_refresh_priority_peck_precision_focus(snapshot)
+	_dialogue_coordinator._on_character_dialogue_dismissed(_entry_id)
 
 
 func _hold_clock_for_character_dialogue() -> void:
-	if _character_dialogue_previous_speed >= 0:
-		if _clock != null and _clock.speed_index > 0:
-			_clock.set_speed(0)
-		return
-	if (
-		_clock == null
-		or _clock.speed_index <= 0
-		or _simulation == null
-		or _simulation.shift_phase != DepartmentSimulation.ShiftPhase.RUNNING
-	):
-		return
-	_character_dialogue_previous_speed = _clock.speed_index
-	_clock.set_speed(0)
+	_dialogue_coordinator._hold_clock_for_character_dialogue()
 
 
 func _try_restore_character_dialogue_clock() -> void:
-	if _character_dialogue_previous_speed < 0:
-		return
-	if (
-		_character_dialogue_ui != null
-		and _character_dialogue_ui.has_blocking_dialogue()
-	):
-		return
-	if (
-		_clock == null
-		or _simulation == null
-		or _simulation.shift_phase != DepartmentSimulation.ShiftPhase.RUNNING
-	):
-		_character_dialogue_previous_speed = -1
-		return
-	if (
-		_focus_pause_active
-		or _feed_party_active
-		or _flockwatch_open
-		or _blocking_management_surface_open()
-	):
-		return
-	var restore_speed := _character_dialogue_previous_speed
-	_character_dialogue_previous_speed = -1
-	_clock.set_speed(restore_speed)
+	_dialogue_coordinator._try_restore_character_dialogue_clock()
 
 
 func _queue_character_dialogues(entries: Array[Dictionary]) -> int:
-	var accepted := 0
-	for entry in entries:
-		if _queue_character_dialogue(entry):
-			accepted += 1
-	return accepted
+	return _dialogue_coordinator._queue_character_dialogues(entries)
 
 
 func _character_dialogue_projection(snapshot: Dictionary) -> Dictionary:
-	# Keep the event comparison tiny. The simulation can publish many snapshots
-	# at accelerated speed; dialogue only needs threshold crossings, not a deep
-	# copy of the full economy and campus filings.
-	var workers: Array[Dictionary] = []
-	for worker_value in snapshot.get("workers", []):
-		if not worker_value is Dictionary:
-			continue
-		var worker := worker_value as Dictionary
-		workers.append({
-			"id": int(worker.get("id", -1)),
-			"name": String(worker.get("name", "")),
-			"employed": bool(worker.get("employed", true)),
-			"stress": float(worker.get("stress", 0.0)),
-			"morale": float(worker.get("morale", 0.0)),
-			"career_level": int(worker.get("career_level", 0)),
-			"career_title": String(worker.get("career_title", "")),
-		})
-	var operations := snapshot.get("operations", {}) as Dictionary
-	return {
-		"day": int(snapshot.get("day", 1)),
-		"eggs_today": int(snapshot.get("eggs_today", 0)),
-		"first_clutch_tracking": _first_clutch_tracking_active(),
-		"cracked_today": int(snapshot.get("cracked_today", 0)),
-		"wage_arrears_cents": int(snapshot.get("wage_arrears_cents", 0)),
-		"overtime_enabled": bool(snapshot.get("overtime_enabled", false)),
-		"feed_party_used_today": bool(snapshot.get("feed_party_used_today", false)),
-		"workers": workers,
-		"operations": {
-			"manager_roster": (
-				operations.get("manager_roster", []) as Array
-			).duplicate(true),
-		},
-	}
+	return _dialogue_coordinator._character_dialogue_projection(snapshot)
 
 
 func _on_snapshot_changed(snapshot: Dictionary) -> void:
