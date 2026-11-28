@@ -30,3 +30,6 @@ Thumbs.db
 # latest release into docs/ (tools/fetch_web_build.ps1).
 /docs/*
 !/docs/.gdignore
+
+# Git-for-Windows bash crash dumps
+*.stackdump
