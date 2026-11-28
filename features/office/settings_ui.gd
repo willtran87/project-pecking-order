@@ -142,6 +142,8 @@ var _guidance_mode_selector: OptionButton
 var _contrast_toggle: CheckButton
 var _exact_terms_toggle: CheckButton
 var _pause_for_asides_toggle: CheckButton
+var _audio_mono_toggle: CheckButton
+var _audio_soften_toggle: CheckButton
 var _haptics_toggle: CheckButton
 var _focus_pause_toggle: CheckButton
 var _first_clutch_replay_button: Button
@@ -960,6 +962,8 @@ func _build_accessibility_section(parent: VBoxContainer) -> void:
 	_pause_for_asides_toggle.focus_mode = Control.FOCUS_ALL
 	_pause_for_asides_toggle.toggled.connect(_on_pause_for_asides_toggled)
 	section.add_child(_pause_for_asides_toggle)
+	_audio_mono_toggle = _comfort_toggle(section, "AudioMonoToggle", "MONO AUDIO", "Fold stereo into one channel, for one-ear listening or a single speaker.", "audio_mono")
+	_audio_soften_toggle = _comfort_toggle(section, "AudioSoftenToggle", "SOFTEN HIGHS", "Roll off sharp high frequencies across all sound.", "audio_soften")
 	_haptics_toggle = CheckButton.new()
 	_haptics_toggle.name = "HapticsToggle"
 	_haptics_toggle.text = "SUPPORTED-DEVICE HAPTICS"
@@ -1268,6 +1272,8 @@ func _sync_controls_from_preferences() -> void:
 	_contrast_toggle.button_pressed = bool(_preferences.get("high_contrast", false))
 	_exact_terms_toggle.set_pressed_no_signal(bool(_preferences.get("exact_terms", false)))
 	_pause_for_asides_toggle.set_pressed_no_signal(bool(_preferences.get("pause_for_asides", true)))
+	_audio_mono_toggle.set_pressed_no_signal(bool(_preferences.get("audio_mono", false)))
+	_audio_soften_toggle.set_pressed_no_signal(bool(_preferences.get("audio_soften", false)))
 	_haptics_toggle.button_pressed = bool(_preferences.get("haptics_enabled", true))
 	_focus_pause_toggle.button_pressed = bool(_preferences.get("pause_when_unfocused", true))
 
@@ -1354,6 +1360,18 @@ func _on_guidance_mode_selected(index: int) -> void:
 
 func _on_contrast_toggled(enabled: bool) -> void:
 	_set_preference("high_contrast", enabled)
+
+
+func _comfort_toggle(section: Control, node_name: String, label: String, tooltip: String, key: String) -> CheckButton:
+	var toggle := CheckButton.new()
+	toggle.name = node_name
+	toggle.text = label
+	toggle.tooltip_text = tooltip
+	toggle.accessibility_name = "%s. %s" % [label.capitalize(), tooltip]
+	toggle.focus_mode = Control.FOCUS_ALL
+	toggle.toggled.connect(func(enabled: bool) -> void: _set_preference(key, enabled))
+	section.add_child(toggle)
+	return toggle
 
 
 func _on_pause_for_asides_toggled(enabled: bool) -> void:

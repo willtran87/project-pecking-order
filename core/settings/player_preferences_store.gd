@@ -98,6 +98,9 @@ static func defaults() -> Dictionary:
 		# Off ("fewer interruptions"): character asides appear as ambient lines
 		# and never pause the running shift.
 		"pause_for_asides": true,
+		# Hearing comfort: fold stereo to mono, and roll off harsh highs.
+		"audio_mono": false,
+		"audio_soften": false,
 		"haptics_enabled": true,
 		"pause_when_unfocused": true,
 		# Empty means the catalog defaults. Only explicit overrides need to be
@@ -180,6 +183,9 @@ static func sanitize(source: Dictionary) -> Dictionary:
 		result["exact_terms"] = bool(source["exact_terms"])
 	if typeof(source.get("pause_for_asides", null)) == TYPE_BOOL:
 		result["pause_for_asides"] = bool(source["pause_for_asides"])
+	for comfort_key in ["audio_mono", "audio_soften"]:
+		if typeof(source.get(comfort_key, null)) == TYPE_BOOL:
+			result[comfort_key] = bool(source[comfort_key])
 	if typeof(source.get("haptics_enabled", null)) == TYPE_BOOL:
 		result["haptics_enabled"] = bool(source["haptics_enabled"])
 	if typeof(source.get("pause_when_unfocused", null)) == TYPE_BOOL:
@@ -200,7 +206,7 @@ static func validate(preferences: Dictionary) -> String:
 		"notice_level", "notice_duration", "effect_level",
 		"particle_level", "camera_motion", "camera_sensitivity",
 		"settings_category",
-		"animation_speed", "tooltip_delay", "guidance_mode", "exact_terms", "pause_for_asides", "haptics_enabled",
+		"animation_speed", "tooltip_delay", "guidance_mode", "exact_terms", "pause_for_asides", "audio_mono", "audio_soften", "haptics_enabled",
 		"pause_when_unfocused", "input_bindings",
 	]
 	var key_error := _exact_string_keys_error(preferences, expected_keys, "preferences")
@@ -261,6 +267,9 @@ static func validate(preferences: Dictionary) -> String:
 		return "preferences.exact_terms must be a Boolean"
 	if typeof(preferences.get("pause_for_asides")) != TYPE_BOOL:
 		return "preferences.pause_for_asides must be a Boolean"
+	for comfort_key in ["audio_mono", "audio_soften"]:
+		if typeof(preferences.get(comfort_key)) != TYPE_BOOL:
+			return "preferences.%s must be a Boolean" % comfort_key
 	if typeof(preferences.get("haptics_enabled")) != TYPE_BOOL:
 		return "preferences.haptics_enabled must be a Boolean"
 	if typeof(preferences.get("pause_when_unfocused")) != TYPE_BOOL:
@@ -415,7 +424,40 @@ static func apply_audio(preferences: Dictionary) -> Dictionary:
 		AudioServer.set_bus_volume_db(bus_index, linear_to_db(maxf(volume, 0.0001)))
 		AudioServer.set_bus_mute(bus_index, bool(bus.get("muted", false)))
 		applied.append(bus_id)
+	_apply_hearing_comfort(bool(safe.get("audio_mono", false)), bool(safe.get("audio_soften", false)))
 	return {"accepted": true, "applied": applied, "audio": audio.duplicate(true)}
+
+
+## Mono folds stereo to the centre (StereoEnhance with zero side signal);
+## soften rolls off highs above about 5.5 kHz. Effects are added to Master
+## once and toggled, so repeated applications never stack.
+static func _apply_hearing_comfort(mono: bool, soften: bool) -> void:
+	var master := AudioServer.get_bus_index(&"Master")
+	if master < 0:
+		return
+	var mono_index := -1
+	var soften_index := -1
+	for index in AudioServer.get_bus_effect_count(master):
+		var effect := AudioServer.get_bus_effect(master, index)
+		if effect.has_meta(&"hearing_comfort"):
+			if StringName(effect.get_meta(&"hearing_comfort")) == &"mono":
+				mono_index = index
+			else:
+				soften_index = index
+	if mono_index < 0:
+		var fold := AudioEffectStereoEnhance.new()
+		fold.pan_pullout = 0.0
+		fold.set_meta(&"hearing_comfort", &"mono")
+		AudioServer.add_bus_effect(master, fold)
+		mono_index = AudioServer.get_bus_effect_count(master) - 1
+	if soften_index < 0:
+		var roll_off := AudioEffectLowPassFilter.new()
+		roll_off.cutoff_hz = 5500.0
+		roll_off.set_meta(&"hearing_comfort", &"soften")
+		AudioServer.add_bus_effect(master, roll_off)
+		soften_index = AudioServer.get_bus_effect_count(master) - 1
+	AudioServer.set_bus_effect_enabled(master, mono_index, mono)
+	AudioServer.set_bus_effect_enabled(master, soften_index, soften)
 
 
 ## Presentation timing is intentionally independent from the simulation clock.
@@ -758,6 +800,8 @@ func _migrate_one_version(envelope: Dictionary, from_version: int) -> Dictionary
 			return {}
 		var preferences := (preferences_value as Dictionary).duplicate(true)
 		preferences["pause_for_asides"] = true
+		preferences["audio_mono"] = false
+		preferences["audio_soften"] = false
 		migrated["preferences"] = preferences
 		migrated["schema_version"] = 12
 		return migrated

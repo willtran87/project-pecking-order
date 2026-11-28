@@ -18,6 +18,11 @@
    "unit",
    "architecture"
   ],
+  "audio_cue_loudness_test.gd": [
+   "fast",
+   "unit",
+   "audio"
+  ],
   "audio_feedback_test.gd": [
    "fast",
    "audio"
@@ -618,6 +623,12 @@
   "harvest_credit_state_test.gd": [
    "fast",
    "unit"
+  ],
+  "hearing_comfort_test.gd": [
+   "fast",
+   "unit",
+   "accessibility",
+   "audio"
   ],
   "hen_contact_motion_test.gd": [
    "fast",

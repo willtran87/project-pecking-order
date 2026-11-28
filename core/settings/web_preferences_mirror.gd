@@ -159,6 +159,8 @@ func _migrate_legacy_preferences(source: Dictionary, from_version: int) -> Dicti
 		version = 11
 	if version == 11:
 		migrated["pause_for_asides"] = true
+		migrated["audio_mono"] = false
+		migrated["audio_soften"] = false
 		version = 12
 	if version != PlayerPreferencesStoreScript.CURRENT_SCHEMA_VERSION:
 		return {}
@@ -189,7 +191,7 @@ func _matches_legacy_schema(preferences: Dictionary, version: int) -> bool:
 	if version >= 11:
 		expected.append("exact_terms")
 	if version >= 12:
-		expected.append("pause_for_asides")
+		expected.append_array(["pause_for_asides", "audio_mono", "audio_soften"])
 	if not _has_exact_keys(preferences, expected):
 		return false
 	var audio_value: Variant = preferences.get("audio", null)
