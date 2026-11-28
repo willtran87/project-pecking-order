@@ -4,6 +4,23 @@ Quick start: `./tools/run_tests.ps1` runs every native Godot test in parallel sh
 
 **Golden values.** The campaign balance test's challenge-contract ledgers live in `tests/fixtures/balance/challenge_ledgers.json`; re-record them with `./tools/rerecord_balance_ledgers.ps1` after an intentional tuning change. Save-format fixtures live in `tests/fixtures/saves/` (one per schema version). `simulation_seed_sweep_test.gd` checks invariants across many seeds instead of exact numbers; prefer that style for new tests.
 
+**Guard tests** (all `fast`, run on every CI shard):
+
+| Test | Guards |
+|---|---|
+| `architecture_guard_test` | Line budgets for `office.gd`, the simulation and the save codec (ratchet down only); no unseeded randomness or extra wall-clock reads in `core/simulation`; no direct simulation writes from `features/` |
+| `script_parse_sweep_test` | Every script under `core/`, `features/` and `tools/` loads and compiles |
+| `ui_contrast_test` | WCAG AA (4.5:1) for every theme text/background pair, standard and high contrast |
+| `audio_cue_loudness_test` | No feedback cue clips; every cue sits within a band of the median loudness |
+| `simulation_balance_data_test` | Balance and content data files are complete, read-only at runtime, and actually read |
+| `save_fuzz_test` | 500 seeded corruptions of the v30 fixture either load and round-trip or reject without side effects |
+
+**Timing-sensitive UI checks** should sample every frame or wait with a bounded
+deadline rather than sleep a fixed time: CI runs eight shards in parallel and
+frames arrive late under load.
+
+**Live site:** `web/tests/live-smoke.mjs [url]` boots a deployed build headless and checks it loads, presents frames and logs no errors; the Pages workflow runs it after every deploy.
+
 ## Validation
 
 The beta acceptance contract, hardware-only sign-off boundaries, and complete release command are documented in [Beta Readiness](BETA_READINESS.md). The latest twenty-item action/reward closure is mapped in [Tactile Reward Loop Resolution](archive/TACTILE_REWARD_LOOP_RESOLUTION.md), including tactical pause planning and the honest human-playtest boundary. The complete 30-item structural pass is documented in [Intuitive, Fun, and Rewarding Loop Resolution](archive/INTUITIVE_FUN_ENGAGEMENT_RESOLUTION.md), the 20-item low-text clarity/delight pass is mapped in [Clarity and Delight Resolution](archive/CLARITY_DELIGHT_RESOLUTION.md), the fifteen engagement upgrades are traced in [Reward Loop Expansion Resolution](archive/REWARD_LOOP_EXPANSION_RESOLUTION.md), the strategy consolidation is mapped in [Guided Strategy and Payoff Resolution](archive/GUIDED_STRATEGY_PAYOFF_RESOLUTION.md), and the latest 24 physical/intuitive surfaces are mapped in [Physical and Intuitive Loop Resolution](archive/PHYSICAL_INTUITIVE_LOOP_RESOLUTION.md). Run `./tools/verify_beta_release.ps1` from the repository root to verify representative native contracts, Web behavior and accessibility, lint, and exact Pages/localhost payload parity.

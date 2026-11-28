@@ -395,6 +395,9 @@ func restore_save_state(data: Dictionary) -> bool:
 	for key: String in RESTORED_REAL_FIELDS:
 		if data.has(key) and (typeof(data[key]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(data[key]))):
 			return _reject(400)
+	var guard_line := SaveShapeGuards.first_violation(data)
+	if guard_line > 0:
+		return _reject(guard_line)
 	var worker_values: Variant = data.get("workers", [])
 	var queue_values: Variant = data.get("claim_queues", {})
 	var rework_values: Variant = data.get("pending_rework", [])
@@ -5480,6 +5483,9 @@ func _validated_manager_roster(value: Variant, rooster_office_level: int) -> Arr
 		if not row_value is Dictionary:
 			return invalid
 		var row := (row_value as Dictionary).duplicate(true)
+		for id_key in ["candidate_id", "id", "assignment_id", "posture_id"]:
+			if row.has(id_key) and typeof(row[id_key]) not in [TYPE_STRING, TYPE_STRING_NAME]:
+				return invalid
 		var candidate_id := StringName(String(row.get("candidate_id", row.get("id", ""))))
 		var assignment_id := StringName(String(row.get("assignment_id", "")))
 		var posture_id := StringName(String(row.get("posture_id", "")))

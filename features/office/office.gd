@@ -1736,6 +1736,15 @@ func _load_player_preferences() -> void:
 	if not mirrored_preferences.is_empty():
 		loaded_preferences = mirrored_preferences
 	_player_preferences = PlayerPreferencesStoreScript.sanitize(loaded_preferences)
+	# First visit on a low-powered browser (phones, tablets, 4 or fewer cores or
+	# 4 GB or less memory) starts at Low quality; the player can raise it.
+	if (
+		OS.has_feature("web")
+		and mirrored_preferences.is_empty()
+		and not _preferences_store.has_preferences()
+		and bool(JavaScriptBridge.eval("(navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || /Android|iPhone|iPad/i.test(navigator.userAgent)"))
+	):
+		_player_preferences["visual_quality"] = "low"
 	var binding_result: Dictionary = OfficeActionCatalogScript.apply_bindings(
 		_player_preferences.get("input_bindings", {}) as Dictionary
 	)
@@ -10046,6 +10055,9 @@ func _campaign_presentation_snapshot(view: StringName) -> Dictionary:
 				String(leadership_record.get("title", "UNFILED STYLE")),
 				String(leadership_record.get("description", "")),
 			]
+		var roads := ending.get("roads_not_taken", []) as Array
+		if not roads.is_empty():
+			final_message += "\n\nFILES THAT COULD HAVE CLOSED INSTEAD\n%s" % "\n".join(PackedStringArray(roads))
 	return {
 		"view": view,
 		"status": "SENIOR ROOST" if _campaign_senior_roost else "PROBATION",
@@ -10356,7 +10368,7 @@ func _on_first_clutch_skip_requested() -> void:
 	_first_clutch["dismissed"] = true
 	_first_clutch_completion_generation += 1
 	_first_clutch_completion_hold_until_msec = 0
-	_ticker_label.text = "FIRST CLUTCH COACH FILED AWAY. Every management control remains available."
+	_ticker_label.text = "FIRST CLUTCH COACH FILED AWAY. Route files to matching specialties; Priority Peck a hen in the gold band [%s]." % _action_hint(PECK_ASSIST_ACTION)
 	var snapshot := _simulation.snapshot()
 	_refresh_first_clutch_ui(snapshot)
 	# The coach's Skip button may have owned GUI focus. Re-evaluate the live-floor
