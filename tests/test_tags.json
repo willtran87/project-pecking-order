@@ -1153,6 +1153,11 @@
    "medium",
    "unit"
   ],
+  "skip_tutorial_test.gd": [
+   "medium",
+   "ui",
+   "onboarding"
+  ],
   "spending_feedback_integration_test.gd": [
    "slow",
    "integration"

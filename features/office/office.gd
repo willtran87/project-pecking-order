@@ -5637,6 +5637,7 @@ func _build_ui() -> void:
 	_campaign_ui.review_surface_built.connect(_on_campaign_review_surface_built)
 	_campaign_ui.continue_campaign.connect(_on_campaign_continue_requested)
 	_campaign_ui.new_campaign.connect(_on_campaign_new_requested)
+	_campaign_ui.set_skip_tutorial_default(int(_career_run_archive.comparison().get("run_count", 0)) > 0)
 	_campaign_ui.abandon_campaign.connect(_on_campaign_abandon_requested)
 	_campaign_ui.review_requisitions.connect(_on_campaign_review_requisitions_requested)
 	_campaign_ui.challenge_contract_changed.connect(_on_campaign_challenge_contract_changed)
@@ -9841,7 +9842,13 @@ func _on_campaign_new_requested() -> void:
 		push_error("Could not reset the office simulation for a new probation file.")
 		return
 	_current_campaign_run_id = _new_campaign_run_id(fresh_seed)
-	_reset_first_clutch(String(_player_preferences.get("guidance_mode", "full")) != "off")
+	var skip_tutorial := _campaign_ui != null and _campaign_ui.skip_tutorial_selected()
+	_reset_first_clutch(
+		String(_player_preferences.get("guidance_mode", "full")) != "off" and not skip_tutorial
+	)
+	if skip_tutorial:
+		# A later replay (Comfort & Controls) should use the current lesson.
+		_first_clutch["route_first_lesson"] = true
 	_prime_first_hen_prelude()
 	_reset_campaign_session_visuals()
 	_restore_campaign_interface_context(_default_campaign_interface_context())
