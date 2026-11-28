@@ -44,6 +44,7 @@ function Step([string]$name, [scriptblock]$body) {
 $nodeVersion = [int]((& $Node --version).TrimStart('v').Split('.')[0])
 if ($nodeVersion -lt 22) { throw "Node >= 22 required (found $nodeVersion). Pass -Node." }
 if (-not $AllowDirty -and (& git status --porcelain)) { throw "Working tree is dirty; commit first (or -AllowDirty)." }
+if (-not $NoPublish -and -not (& git branch -r --contains HEAD)) { throw "HEAD is not pushed; push first (the release is tagged at HEAD)." }
 if (-not (Test-Path 'builds/web-runtime/pecking-order.web.template_release.zip')) {
     throw "Missing custom Web template; build it with tools/build_web_runtime.ps1."
 }
@@ -57,7 +58,8 @@ $prefs = @{
 }
 
 Step 'Godot export' { & $Godot --headless --path . --export-release 'Web' docs/index.html | Out-File (Join-Path $out 'export.log') }
-Step 'Wrapper build' { Push-Location web; & $Node scripts/sync-game.mjs; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
+Step 'Wrapper sync' { Push-Location web; & $Node scripts/sync-game.mjs; Pop-Location }
+Step 'Wrapper build' { Push-Location web; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
 
 $server = $null
 function Start-Wrapper {
@@ -65,7 +67,7 @@ function Start-Wrapper {
     $script:server = Start-Process -FilePath $Node -ArgumentList 'scripts/start-production.mjs' -WorkingDirectory (Join-Path $root 'web') `
         -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $out 'wrapper.log') -RedirectStandardError (Join-Path $out 'wrapper.err.log')
     for ($i = 0; $i -lt 60; $i++) {
-        try { if ((Invoke-WebRequest -UseBasicParsing http://localhost:3001/ -TimeoutSec 2).StatusCode -eq 200) { return } } catch { Start-Sleep -Milliseconds 500 }
+        try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3001/ -TimeoutSec 10).StatusCode -eq 200) { return } } catch { Start-Sleep -Milliseconds 500 }
     }
     throw "Wrapper did not start on :3001"
 }
@@ -93,7 +95,8 @@ try {
     }
     Step 'Final manifest' { & $Node tools/prepare_web_startup.mjs docs @openingArgs @gameplay }
     Stop-Wrapper
-    Step 'Wrapper rebuild' { Push-Location web; & $Node scripts/sync-game.mjs; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
+    Step 'Wrapper resync' { Push-Location web; & $Node scripts/sync-game.mjs; Pop-Location }
+    Step 'Wrapper rebuild' { Push-Location web; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
     Step 'Startup-shader unit tests' { & $Node --test web/tests/startup-shaders.test.mjs web/tests/frame-state.test.mjs }
     Start-Wrapper
     Step 'Startup-shader browser audit' { Push-Location web; & $Node tests/startup-shaders-browser-audit.mjs; Pop-Location }

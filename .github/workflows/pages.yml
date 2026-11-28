@@ -58,7 +58,7 @@ jobs:
               if(h!==f.sha256){console.error("hash mismatch",f.path);process.exit(1);}}
             console.log("verified",m.files.length,"files for",m.commit);'
           touch .nojekyll
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -67,7 +67,8 @@ jobs:
 
   smoke:
     needs: deploy
-    runs-on: ubuntu-latest
+    # Playwright 1.60 does not support ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
