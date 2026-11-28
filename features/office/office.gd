@@ -4941,6 +4941,7 @@ func _build_ui() -> void:
 	_directive_badge_icon.configure(&"goal", Color("efb96d"))
 	_directive_badge_icon.visible = true
 	_directive_badge_icon.set_meta("semantic_icon", "goal")
+	_directive_badge_icon.mouse_filter = Control.MOUSE_FILTER_STOP
 	_directive_badge_host.add_child(_directive_badge_icon)
 	_directive_badge = _make_label("POLICY  ·  UNSET", 13, Color("efb96d"))
 	_directive_badge.name = "LivePolicyLabel"
@@ -15823,6 +15824,12 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 			_directive_badge.tooltip_text += "\n\n%s" % active_fit_detail
 	if not labor_tooltip.is_empty():
 		_directive_badge.tooltip_text += "\n%s" % labor_tooltip
+	if _directive_badge_icon != null:
+		# Outside inspection only the icon shows, so it carries the full terms.
+		_directive_badge_icon.tooltip_text = "%s\n%s" % [
+			String(active_directive.get("name", directive_text)).to_upper(),
+			_directive_badge.tooltip_text,
+		]
 	var exact_policy_name := String(active_directive.get(
 		"name",
 		directive_text.replace("  ·  ", " "),

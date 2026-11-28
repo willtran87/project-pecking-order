@@ -296,10 +296,12 @@ func _run() -> void:
 	_check(
 		live_policy_label.text == "ASSURANCE"
 		and live_policy_icon.icon_kind() == &"shield"
-		and not live_policy_icon.is_visible_in_tree()
+		# The rule stays visible all shift as its icon; the name appears on inspect.
+		and live_policy_icon.is_visible_in_tree()
+		and not live_policy_label.is_visible_in_tree()
 		and "POLICY" in String(live_policy_label.get_meta("full_text", ""))
 		and "SHELL ASSURANCE" in String(live_policy_label.get_meta("accessible_text", "")),
-		"the inspect-only policy should retain its shield, short name and complete terms without adding a duplicate HUD badge",
+		"the active policy should stay visible as its shield icon, with the short name and complete terms on inspect",
 		failures,
 	)
 	var pause_toggle := office.find_child("SpeedButton_0", true, false) as Button
@@ -409,7 +411,7 @@ func _run() -> void:
 		and clock_status_icon != null and clock_status_icon.is_visible_in_tree()
 		and fund_status_icon != null and fund_status_icon.is_visible_in_tree()
 		and shift_goal_icon != null and shift_goal_icon.is_visible_in_tree()
-		and live_policy_icon != null and not live_policy_icon.is_visible_in_tree()
+		and live_policy_icon != null and live_policy_icon.is_visible_in_tree()
 		and live_policy_label.text == "ASSURANCE",
 		"returning to 100 percent should preserve icon-led utility and shift-status semantics",
 		failures,
