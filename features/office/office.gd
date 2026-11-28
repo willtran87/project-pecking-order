@@ -477,8 +477,8 @@ var _management_presence: ManagementPresence
 var _workstation_feedback: WorkstationFeedback
 var _office_atmosphere: OfficeAtmosphere
 var _office_storytelling: OfficeStorytelling
-var _audio_feedback: Node
-var _audio_director: Node
+var _audio_feedback: OfficeAudioFeedback
+var _audio_director: OfficeAudioDirector
 var _routing_ui: PeckworkRoutingUI
 var _routing_assignment_undo: Dictionary = {}
 var _tactical_route_planner = TacticalRoutePlannerScript.new()
@@ -1798,15 +1798,13 @@ func _apply_player_preferences() -> void:
 		_office_atmosphere.set_particle_level(
 			StringName(String(_player_preferences.get("particle_level", "full")))
 		)
-	if _audio_feedback != null and _audio_feedback.has_method("set_haptics_enabled"):
-		_audio_feedback.call(
-			"set_haptics_enabled",
-			bool(_player_preferences.get("haptics_enabled", true)),
+	if _audio_feedback != null:
+		_audio_feedback.set_haptics_enabled(bool(_player_preferences.get("haptics_enabled", true)),
 		)
-	if _routing_ui != null and _routing_ui.has_method("set_reduced_motion"):
-		_routing_ui.call("set_reduced_motion", reduced_motion)
-	if _campaign_ui != null and _campaign_ui.has_method("set_reduced_motion"):
-		_campaign_ui.call("set_reduced_motion", reduced_motion)
+	if _routing_ui != null:
+		_routing_ui.set_reduced_motion(reduced_motion)
+	if _campaign_ui != null:
+		_campaign_ui.set_reduced_motion(reduced_motion)
 	if _character_dialogue_ui != null:
 		_character_dialogue_ui.set_reduced_motion(reduced_motion)
 	for view_value: Variant in _worker_views.values():
@@ -1818,10 +1816,10 @@ func _apply_player_preferences() -> void:
 		if departing_view != null:
 			departing_view.set_reduced_motion(reduced_motion)
 	var color_vision_mode := StringName(String(_player_preferences.get("color_vision_mode", "standard")))
-	if _routing_ui != null and _routing_ui.has_method("set_color_vision_mode"):
-		_routing_ui.call("set_color_vision_mode", color_vision_mode)
-	if _workstation_feedback != null and _workstation_feedback.has_method("set_color_vision_mode"):
-		_workstation_feedback.call("set_color_vision_mode", color_vision_mode)
+	if _routing_ui != null:
+		_routing_ui.set_color_vision_mode(color_vision_mode)
+	if _workstation_feedback != null:
+		_workstation_feedback.set_color_vision_mode(color_vision_mode)
 	if _workstation_feedback != null:
 		_workstation_feedback.set_reduced_motion(reduced_motion)
 		_workstation_feedback.set_animation_speed_multiplier(_animation_speed_multiplier)
@@ -1830,8 +1828,8 @@ func _apply_player_preferences() -> void:
 	for reveal_ui: Control in [_commissioning_reveal_ui, _campus_portfolio_reveal_ui]:
 		if reveal_ui != null and reveal_ui.has_method("set_animation_speed_multiplier"):
 			reveal_ui.call("set_animation_speed_multiplier", _animation_speed_multiplier)
-	if _office_storytelling != null and _office_storytelling.has_method("set_color_vision_mode"):
-		_office_storytelling.call("set_color_vision_mode", color_vision_mode)
+	if _office_storytelling != null:
+		_office_storytelling.set_color_vision_mode(color_vision_mode)
 	_apply_visual_quality(StringName(String(_player_preferences.get("visual_quality", "balanced"))))
 	if (
 		_ticker_panel != null
@@ -2203,8 +2201,8 @@ func _refresh_action_prompts() -> void:
 			"+22%% output; sharply increases fatigue, stress, morale loss, and crack risk. Resets next shift. Binding: %s."
 			% _action_hint(&"toggle_overtime")
 		)
-	if _routing_ui != null and _routing_ui.has_method("set_peck_assist_binding_label"):
-		_routing_ui.call("set_peck_assist_binding_label", _action_hint(PECK_ASSIST_ACTION))
+	if _routing_ui != null:
+		_routing_ui.set_peck_assist_binding_label(_action_hint(PECK_ASSIST_ACTION))
 
 
 func _on_settings_requested() -> void:
@@ -2229,8 +2227,8 @@ func _on_settings_requested() -> void:
 		_first_clutch_can_reopen(),
 	)
 	_refresh_floor_input_context()
-	if _audio_feedback != null and _audio_feedback.has_method("play_ui_tick"):
-		_audio_feedback.call("play_ui_tick")
+	if _audio_feedback != null:
+		_audio_feedback.play_ui_tick()
 	_publish_web_diagnostic_state(_simulation.snapshot())
 
 
@@ -2590,10 +2588,10 @@ func _request_lifecycle_checkpoint(reason: String) -> bool:
 
 
 func _set_audio_focus_paused(paused: bool) -> void:
-	if _audio_feedback != null and _audio_feedback.has_method("set_focus_paused"):
-		_audio_feedback.call("set_focus_paused", paused)
-	if _audio_director != null and _audio_director.has_method("set_focus_paused"):
-		_audio_director.call("set_focus_paused", paused)
+	if _audio_feedback != null:
+		_audio_feedback.set_focus_paused(paused)
+	if _audio_director != null:
+		_audio_director.set_focus_paused(paused)
 
 
 func _set_application_focus_paused(unfocused: bool) -> void:
@@ -4269,8 +4267,7 @@ func _sync_held_confirmation_presentation() -> void:
 func _routing_confirmation_open() -> bool:
 	return (
 		_routing_ui != null
-		and _routing_ui.has_method("has_held_confirmation")
-		and bool(_routing_ui.call("has_held_confirmation"))
+		and bool(_routing_ui.has_held_confirmation())
 	)
 
 
@@ -7235,7 +7232,7 @@ func _farmer_relations_gallery_projection(snapshot: Dictionary = {}) -> Dictiona
 	if nested_value is Dictionary and not (nested_value as Dictionary).is_empty():
 		return (nested_value as Dictionary).duplicate(true)
 	if _simulation.has_method("farmer_relations_gallery_snapshot"):
-		var projection_value: Variant = _simulation.call("farmer_relations_gallery_snapshot")
+		var projection_value: Variant = _simulation.farmer_relations_gallery_snapshot()
 		if projection_value is Dictionary:
 			return (projection_value as Dictionary).duplicate(true)
 	return {}
@@ -7286,7 +7283,7 @@ func _skip_farmer_relations_gallery_campaign() -> bool:
 			"Gallery closing file",
 		)
 		return false
-	var result_value: Variant = _simulation.call("skip_farmer_relations_campaign")
+	var result_value: Variant = _simulation.skip_farmer_relations_campaign()
 	var result := result_value as Dictionary if result_value is Dictionary else {}
 	if not bool(result.get("accepted", false)):
 		_publish_economic_action_hold(
@@ -7551,9 +7548,8 @@ func _commit_dispatch(worker_id: int) -> bool:
 		if (
 			reward_id not in [&"team_lift", &"mastery_record"]
 			and _routing_ui != null
-			and _routing_ui.has_method("play_dispatch_reward")
 		):
-			_routing_ui.call("play_dispatch_reward", reward_id, _dispatch_momentum_chain, reward)
+			_routing_ui.play_dispatch_reward(reward_id, _dispatch_momentum_chain, reward)
 		if _audio_feedback != null:
 			match reward_id:
 				&"peck_recharge":
@@ -7656,8 +7652,8 @@ func _on_routing_reward_presented(
 				"affected_count": int(reward.get("affected_count", 0)),
 				"accessible_text": String(reward.get("accessible_text", "")),
 			}
-			if _routing_ui != null and _routing_ui.has_method("play_dispatch_reward"):
-				_routing_ui.call("play_dispatch_reward", reward_id, chain, reward)
+			if _routing_ui != null:
+				_routing_ui.play_dispatch_reward(reward_id, chain, reward)
 			if _audio_feedback != null and not presented_worker_ids.is_empty():
 				_audio_feedback.play_commendation()
 		&"mastery_record":
@@ -7677,8 +7673,8 @@ func _on_routing_reward_presented(
 				"record_after": int(reward.get("record_after", chain)),
 				"accessible_text": String(reward.get("accessible_text", "")),
 			}
-			if _routing_ui != null and _routing_ui.has_method("play_dispatch_reward"):
-				_routing_ui.call("play_dispatch_reward", reward_id, chain, reward)
+			if _routing_ui != null:
+				_routing_ui.play_dispatch_reward(reward_id, chain, reward)
 			if _audio_feedback != null:
 				_audio_feedback.play_commendation()
 	_publish_web_diagnostic_state(_simulation.snapshot(true))
@@ -8881,7 +8877,7 @@ func _on_farmer_relations_campaign_requested(campaign_id: StringName) -> void:
 		if _audio_feedback != null:
 			_audio_feedback.play_denied(&"gallery_unavailable")
 		return
-	var result_value: Variant = _simulation.call("file_farmer_relations_campaign", campaign_id)
+	var result_value: Variant = _simulation.file_farmer_relations_campaign(campaign_id)
 	var result := result_value as Dictionary if result_value is Dictionary else {}
 	if not bool(result.get("accepted", false)):
 		_publish_economic_action_hold(
@@ -9217,8 +9213,8 @@ func _on_campaign_new_requested() -> void:
 	_clear_adaptive_route_recovery()
 	var had_prior_save := _campaign_store.has_save()
 	var selected_challenge_id := CampaignStateScript.CHALLENGE_STANDARD_FILING
-	if _campaign_ui != null and _campaign_ui.has_method("selected_challenge_contract_id"):
-		selected_challenge_id = StringName(_campaign_ui.call("selected_challenge_contract_id"))
+	if _campaign_ui != null:
+		selected_challenge_id = StringName(_campaign_ui.selected_challenge_contract_id())
 	var fresh_campaign = CampaignStateScript.new()
 	if not fresh_campaign.select_challenge_contract(selected_challenge_id):
 		push_error("Could not file the selected probation challenge contract: %s" % String(selected_challenge_id))
@@ -9810,10 +9806,8 @@ func _show_campaign_final_review() -> void:
 	_archive_current_campaign_run()
 	if _office_storytelling != null:
 		_office_storytelling.apply_scenario_mastery(_career_run_archive.comparison())
-	if _audio_feedback != null and _audio_feedback.has_method("play_campaign_outcome"):
-		_audio_feedback.call(
-			"play_campaign_outcome",
-			_campaign_state.outcome == CampaignStateScript.OUTCOME_PASSED,
+	if _audio_feedback != null:
+		_audio_feedback.play_campaign_outcome(_campaign_state.outcome == CampaignStateScript.OUTCOME_PASSED,
 		)
 	_campaign_ui.show_final_review(_campaign_presentation_snapshot(&"final"))
 	_set_campaign_modal_open(true)
@@ -11017,7 +11011,7 @@ func _reset_campaign_session_visuals() -> void:
 	_clear_adaptive_route_recovery()
 	_routing_return_cue.clear()
 	_last_routing_return_cue_dismissal.clear()
-	if _routing_ui != null and _routing_ui.has_method("reset_return_cue_focus_state"):
+	if _routing_ui != null:
 		_routing_ui.reset_return_cue_focus_state()
 	# A genuinely new or restored career establishes its existing archive without
 	# replaying old commendation fanfare. Later permanent source changes are the
@@ -11768,8 +11762,8 @@ func _update_break_even_milestone(snapshot: Dictionary) -> void:
 			+ "Later income or obligations can still change the margin. Open Capital for the exact ledger."
 		) % visible_copy
 		_publish_status_copy(visible_copy, true, accessible_copy)
-		if _audio_feedback != null and _audio_feedback.has_method("play_commendation"):
-			_audio_feedback.call("play_commendation")
+		if _audio_feedback != null:
+			_audio_feedback.play_commendation()
 		if _today_cash_glance != null and _today_cash_glance.is_visible_in_tree():
 			_pulse_action_target(_flockwatch_glance_tile(_today_cash_glance))
 	_break_even_previous_margin_cents = margin_cents
@@ -11870,8 +11864,8 @@ func _update_commendations(snapshot: Dictionary, force: bool = false) -> void:
 	)
 	evaluated["management_identity"] = _simulation.leadership_record_snapshot()
 	_commendations_snapshot = evaluated.duplicate(true)
-	if _office_storytelling != null and _office_storytelling.has_method("set_commendations_snapshot"):
-		_office_storytelling.call("set_commendations_snapshot", evaluated)
+	if _office_storytelling != null:
+		_office_storytelling.set_commendations_snapshot(evaluated)
 	var earned_count := int(evaluated.get("earned_count", 0))
 	var total_count := int(evaluated.get("total_count", CareerCommendationsScript.IDS.size()))
 	var next_value: Variant = evaluated.get("next", {})
@@ -11949,8 +11943,8 @@ func _update_commendations(snapshot: Dictionary, force: bool = false) -> void:
 		total_count,
 		"  /  +%d MORE" % (newly_earned.size() - 1) if newly_earned.size() > 1 else "",
 	]
-	if _audio_feedback != null and _audio_feedback.has_method("play_commendation"):
-		_audio_feedback.call("play_commendation")
+	if _audio_feedback != null:
+		_audio_feedback.play_commendation()
 
 
 func _commendations_fingerprint(snapshot: Dictionary) -> int:
@@ -12013,12 +12007,12 @@ func _show_campaign_title(continue_available: bool) -> void:
 		_day_review_scrim.visible = false
 	var resume_summary := _campaign_resume_summary() if continue_available else {}
 	var selected_challenge_id := CampaignStateScript.CHALLENGE_STANDARD_FILING
-	if _campaign_ui != null and _campaign_ui.has_method("selected_challenge_contract_id"):
-		var ui_selection := StringName(_campaign_ui.call("selected_challenge_contract_id"))
+	if _campaign_ui != null:
+		var ui_selection := StringName(_campaign_ui.selected_challenge_contract_id())
 		if not CampaignStateScript.challenge_contract(ui_selection).is_empty():
 			selected_challenge_id = ui_selection
-	if _campaign_ui != null and _campaign_ui.has_method("selected_replay_scenario_id"):
-		_selected_replay_scenario_id = StringName(_campaign_ui.call("selected_replay_scenario_id"))
+	if _campaign_ui != null:
+		_selected_replay_scenario_id = StringName(_campaign_ui.selected_replay_scenario_id())
 	var slot_catalog := CareerPortfolioStoreScript.slot_catalog()
 	for slot: Dictionary in slot_catalog:
 		var slot_store = CampaignSaveStoreScript.new(String(slot.get("filename", CAMPAIGN_SAVE_FILENAME)))
@@ -12305,7 +12299,7 @@ func _campaign_return_recap(
 
 func _arm_routing_return_cue(return_recap: Dictionary) -> bool:
 	_routing_return_cue.clear()
-	if _routing_ui != null and _routing_ui.has_method("reset_return_cue_focus_state"):
+	if _routing_ui != null:
 		_routing_ui.reset_return_cue_focus_state()
 	var mastery := _resume_dictionary(return_recap.get("routing_mastery"))
 	var best_chain := maxi(0, int(mastery.get("best_chain", 0)))
@@ -12342,7 +12336,7 @@ func _dismiss_routing_return_cue(
 		return false
 	var focus_state := (
 		_routing_ui.return_cue_focus_state()
-		if _routing_ui != null and _routing_ui.has_method("return_cue_focus_state") else
+		if _routing_ui != null else
 		{}
 	) as Dictionary
 	var retired_resolved_alert := _retire_resolved_routing_action_toast(route_receipt)
@@ -12365,7 +12359,7 @@ func _dismiss_routing_return_cue(
 		"settlement_handoff_armed": settlement_handoff_armed,
 	}
 	_routing_return_cue.clear()
-	if _routing_ui != null and _routing_ui.has_method("clear_dispatch_tray_focus_fallback"):
+	if _routing_ui != null:
 		_routing_ui.clear_dispatch_tray_focus_fallback()
 	_update_guidance(_simulation.snapshot())
 	return true
@@ -12417,7 +12411,6 @@ func _accept_route_settlement_landing(worker_id: int, receipt: Dictionary) -> bo
 	var landing_world_point := Vector3.ZERO
 	if (
 		_workstation_feedback != null
-		and _workstation_feedback.has_method("dispatch_landing_point_global")
 	):
 		landing_world_point = _workstation_feedback.dispatch_landing_point_global(worker_id)
 	_settlement_feedback_route_handoff["status"] = "folder_landed"
@@ -12779,7 +12772,7 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 	_active_playbook_menu_state.clear()
 	if _audio_feedback != null:
 		if kind == &"intervention" and _audio_feedback.has_method("play_manager_intervention"):
-			_audio_feedback.call("play_manager_intervention", choice_id)
+			_audio_feedback.play_manager_intervention(choice_id)
 		elif kind in [&"reward", &"teamwork", &"partnership"]:
 			_audio_feedback.play_commendation()
 		else:
@@ -13592,7 +13585,7 @@ func _on_guidance_action_pressed() -> void:
 		&"routing_chase":
 			if _flockwatch_open:
 				_set_flockwatch_open(false)
-			if _routing_ui != null and _routing_ui.has_method("focus_priority_dispatch_tray"):
+			if _routing_ui != null:
 				_routing_ui.visible = not _blocking_management_surface_open()
 				_routing_ui.focus_priority_dispatch_tray()
 		&"capital":
@@ -13898,7 +13891,7 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 	if _office_atmosphere != null:
 		_office_atmosphere.update_from_snapshot(active_snapshot)
 	if _audio_director != null:
-		_audio_director.call("update_from_snapshot", active_snapshot)
+		_audio_director.update_from_snapshot(active_snapshot)
 	var story_started := Time.get_ticks_usec()
 	var campus_started := story_started
 	if _office_storytelling != null:
@@ -15194,7 +15187,7 @@ func _egg_journey_receipt_snapshot() -> Array[Dictionary]:
 
 
 func _publish_egg_journey_receipts() -> void:
-	if _routing_ui != null and _routing_ui.has_method("set_egg_journey_receipts"):
+	if _routing_ui != null:
 		_routing_ui.set_egg_journey_receipts(_egg_journey_receipt_snapshot())
 
 
