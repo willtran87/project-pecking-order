@@ -926,6 +926,11 @@
    "fast",
    "unit"
   ],
+  "playtest_survey_test.gd": [
+   "fast",
+   "ui",
+   "telemetry"
+  ],
   "predator_debug_gate_test.gd": [
    "medium",
    "unit"

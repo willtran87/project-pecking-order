@@ -542,6 +542,10 @@ var _web_focus_pause_callback
 var _web_diagnostic_request_callback
 var _web_accessibility_request_callback
 var _first_session_funnel: FirstSessionFunnelScript = FirstSessionFunnelScript.new()
+## Playtest mode (?playtest=1 on Web, --playtest natively) asks the optional
+## survey after shift 1 and at the ending.
+var _playtest_survey: PlaytestSurveyCard
+var _playtest_survey_asked: Dictionary = {}
 var _gameplay_pulse_director: GameplayPulseDirectorScript = GameplayPulseDirectorScript.new()
 var _gameplay_pulse_timing: Dictionary = {}
 var _preview_runner: RefCounted
@@ -944,6 +948,12 @@ func _ready() -> void:
 	_apply_player_preferences()
 
 	add_child(_clock)
+	if _playtest_mode_requested():
+		_playtest_survey = PlaytestSurveyCard.new()
+		_playtest_survey.name = "PlaytestSurvey"
+		add_child(_playtest_survey)
+		_playtest_survey.answered.connect(func(stage: StringName, answers: Dictionary) -> void:
+			_first_session_funnel.record_survey(stage, answers))
 	if OS.has_feature("web"):
 		_simulation.cost_probe.enabled = bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('profile_costs') === '1'"))
 	_clock.initialize(_simulation)
@@ -7518,6 +7528,8 @@ func _advance_after_closing_credit() -> void:
 	_campaign_review_stage = &"probation"
 	_campaign_ui.show_between_shift_report(_campaign_presentation_snapshot(&"between_shift"))
 	_set_campaign_modal_open(true)
+	if _campaign_state != null and _campaign_state.completed_shifts == 1:
+		_ask_playtest_survey(&"after_shift_1")
 	_queue_campaign_checkpoint("probation_report")
 
 
@@ -10411,6 +10423,7 @@ func _show_campaign_final_review() -> void:
 	_campaign_ui.show_final_review(_campaign_presentation_snapshot(&"final"))
 	_set_campaign_modal_open(true)
 	_save_campaign_checkpoint("final_review")
+	_ask_playtest_survey(&"ending")
 
 
 func _archive_current_campaign_run() -> bool:
@@ -18301,3 +18314,18 @@ func _panel_style(color: Color, opacity: float, corner_radius: int, border_width
 	style.border_width_bottom = border_width
 	style.border_color = Color("5c6d7f")
 	return style
+
+
+static func _playtest_mode_requested() -> bool:
+	if "--playtest" in OS.get_cmdline_user_args() or "--playtest" in OS.get_cmdline_args():
+		return true
+	if OS.has_feature("web"):
+		return bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('playtest') === '1'"))
+	return false
+
+
+func _ask_playtest_survey(stage: StringName) -> void:
+	if _playtest_survey == null or _playtest_survey_asked.has(stage):
+		return
+	_playtest_survey_asked[stage] = true
+	_playtest_survey.ask(stage)

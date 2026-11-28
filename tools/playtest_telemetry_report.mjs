@@ -87,8 +87,33 @@ for (const c of campaign) {
 	if (c.ending_id) endings[c.ending_id] = (endings[c.ending_id] ?? 0) + 1;
 }
 
+// Optional survey (playtest mode): mean ratings and short answers per stage.
+const survey = {};
+for (const { data } of receipts) {
+	for (const [stage, answers] of Object.entries(data.survey ?? {})) {
+		const row = (survey[stage] ??= { responses: 0, clarity: [], fun: [], about: [] });
+		row.responses += 1;
+		if (Number.isFinite(answers.clarity)) row.clarity.push(answers.clarity);
+		if (Number.isFinite(answers.fun)) row.fun.push(answers.fun);
+		if (answers.about) row.about.push(answers.about);
+	}
+}
+const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+for (const row of Object.values(survey)) {
+	row.mean_clarity = mean(row.clarity);
+	row.mean_fun = mean(row.fun);
+}
+
+// Bars agreed before the sessions (design/PLAYTEST_PLAN.md).
+const bars = {
+	first_egg_under_90s: receipts.filter((r) => (r.data.opening_timing?.route_to_delivery_seconds ?? Infinity) <= 90).length,
+	first_shift_completed: receipts.filter((r) => r.data.complete).length,
+};
+
 const report = {
 	players: receipts.length,
+	bars,
+	survey,
 	first_shift_completed: receipts.filter((r) => r.data.complete).length,
 	median_route_to_delivery_seconds: median(receipts.map((r) => r.data.opening_timing?.route_to_delivery_seconds)),
 	milestones,
@@ -118,4 +143,10 @@ if (Object.keys(friction).length) console.log('Friction flags (players):', JSON.
 if (campaign.length) {
 	console.log('\nFurthest shift reached:', JSON.stringify(furthestShift));
 	console.log('Endings:', JSON.stringify(endings));
+}
+console.log(`\nBars: first egg under 90s ${bars.first_egg_under_90s}/${report.players} (target 5/5), first shift completed ${bars.first_shift_completed}/${report.players} (target 4/5)`);
+for (const [stage, row] of Object.entries(survey)) {
+	const f = (v) => (v == null ? '-' : v.toFixed(1));
+	console.log(`Survey ${stage}: ${row.responses} responses, clarity ${f(row.mean_clarity)}/5, fun ${f(row.mean_fun)}/5`);
+	for (const answer of row.about) console.log(`  "${answer}"`);
 }
