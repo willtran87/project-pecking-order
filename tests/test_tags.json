@@ -348,6 +348,11 @@
    "medium",
    "unit"
   ],
+  "ending_roads_test.gd": [
+   "fast",
+   "unit",
+   "campaign"
+  ],
   "engagement_advancement_test.gd": [
    "fast",
    "unit"
@@ -1041,6 +1046,11 @@
   "runtime_projection_cache_test.gd": [
    "fast",
    "unit"
+  ],
+  "save_fuzz_test.gd": [
+   "medium",
+   "unit",
+   "persistence"
   ],
   "save_migration_registry_test.gd": [
    "fast",

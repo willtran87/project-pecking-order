@@ -4,7 +4,31 @@ Player- and contributor-facing changes, newest first. The detailed working log
 is [progress.md](progress.md); older detail is in
 [design/archive/PROGRESS_HISTORY.md](design/archive/PROGRESS_HISTORY.md).
 
-## Unreleased: review improvements
+## Unreleased: improvements round 2
+
+### Players
+- The active flock rule stays visible all shift as an icon beside the clock.
+- "Skip tutorial" on the title card (pre-selected once you have filed a
+  campaign); the coach can still be replayed from Comfort & Controls.
+- Comfort & Controls: "Pause for asides" (off = fewer interruptions), mono
+  audio, and softened highs.
+- The music steps back while a decision is open; the most frequent sounds vary
+  slightly instead of repeating exactly.
+- The ending names the files that could have closed instead, and a mixed
+  campaign ledger gets its own coda.
+- Playtest mode (`?playtest=1`) adds an optional three-question survey.
+
+### Contributors
+- The Web export is no longer committed; releases are built with
+  `tools/release_web.ps1` and fetched with `tools/fetch_web_build.ps1`. Pages
+  smoke-tests every deploy.
+- More of `office.gd` moved into presenters (campaign orders, capacity, clock
+  controls, dialogue); credit history became a typed `CreditLedgerState`;
+  content tables moved into `default_content.tres`.
+- New guards: architecture line budgets and rules, a script parse sweep, WCAG
+  contrast, cue loudness, save fuzzing.
+
+## 2026-11-28: review improvements (released as web-495e22ecbf)
 
 ### Players
 - Chapter gating: the capital layer (facilities, build plan, staffing/cases

@@ -2112,6 +2112,7 @@ func complicity_ledger_snapshot() -> Dictionary:
 func campaign_ending_snapshot(passed: bool) -> Dictionary:
 	var ending := _campaign_ending_from_restructuring(passed)
 	_apply_ledger_to_ending(ending)
+	ending["roads_not_taken"] = EndingRoads.for_ending(ending, flock_restructuring_resolved)
 	return ending
 
 
@@ -2213,6 +2214,8 @@ func _apply_ledger_to_ending(ending: Dictionary) -> void:
 				ending["consequence"] = "%s The redeployment is filed as a kindness. The rest of the ledger is filed as policy." % String(ending.get("consequence", ""))
 			else:
 				alignment = "aligned" if verdict == &"flock_first" else "mixed"
+	if alignment == "mixed" and verdict == &"both_ledgers":
+		ending["coda"] = "%s The ledger behind it is mixed: some shifts for the farmer, some for the flock, and everyone on the floor noticed both." % String(ending.get("coda", ""))
 	ending["ledger_alignment"] = alignment
 	ending["ledger_line"] = (
 		"%s  ·  %s" % [String(ledger.get("title", "NO FILE YET")), String(ledger.get("summary", ""))]

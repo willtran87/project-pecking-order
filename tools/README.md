@@ -20,8 +20,16 @@ Run everything from the repository root in PowerShell unless noted.
 | `build_web_runtime.ps1` | Builds the stripped custom Godot Web export template (emsdk + pinned Godot source, patch in `web-runtime/`). Slow; only needed when engine options change. |
 | `prepare_web_startup.mjs` | Post-export step: patches the Emscripten glue for startup shader adoption and writes `index.startup-shaders.json.gz`. |
 | `engine_startup_probe.gd/.tscn` | Minimal scene used to measure engine start-up. |
-| `publish_web_build.ps1` | Packages `docs/` and creates a `web-<sha>` GitHub Release for `.github/workflows/pages.yml` to deploy. |
+| `release_web.ps1` | **One-command release**: export, opening + gameplay shader capture, manifest, shader unit and real-pixel audits, beta gate, publish ([checklist](../design/RELEASING.md)). |
+| `publish_web_build.ps1` | Packages `docs/` and creates a `web-<sha>` GitHub Release; `.github/workflows/pages.yml` deploys it and smoke-tests the live site (`web/tests/live-smoke.mjs`). |
+| `fetch_web_build.ps1` | Downloads and hash-checks the newest (or a given) `web-*` release into `docs/`. The export is not committed. |
 | `../web/scripts/sync-game.mjs` | Copies the export from `docs/` into `web/public/game` (runs before `npm run dev/build/start`). |
+
+## Housekeeping
+
+| Tool | Purpose |
+|---|---|
+| `clean_output.ps1` | Lists (or with `-Apply` deletes) `output/` entries older than `-Days`. |
 
 ## Profiling (`profile_*.gd`)
 
@@ -58,4 +66,4 @@ Headless micro-benchmarks. Run with
 | `new_physical_release_session_kit.ps1`, `new_physical_release_evidence.ps1` | Physical-device release session kit / evidence record |
 | `register_physical_release_session.ps1`, `register_physical_session_bundle.ps1`, `physical_release_bundle.ps1` | Register and bundle physical sessions |
 | `verify_physical_release_evidence.ps1`, `verify_physical_release_handoff.ps1` | Validate physical evidence and handoff |
-| `playtest_telemetry_report.mjs` | Summarizes opt-in local playtest telemetry exports (drop-off, time-to-first-egg) |
+| `playtest_telemetry_report.mjs` | Summarizes playtest receipts: milestones, drop-off, the agreed bars and the optional survey ([plan](../design/PLAYTEST_PLAN.md)) |
