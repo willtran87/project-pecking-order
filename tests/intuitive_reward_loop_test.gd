@@ -157,8 +157,14 @@ func _run() -> void:
 		failures,
 	)
 
+	# Stop the pooled voices before freeing them, and give the audio server a few
+	# frames to release their streams; quitting one frame after freeing playing
+	# players left "resources still in use at exit" on CI.
+	for player: Node in audio.find_children("*", "AudioStreamPlayer", true, false):
+		(player as AudioStreamPlayer).stop()
 	fixture.queue_free()
-	await process_frame
+	for _frame in 4:
+		await process_frame
 	if not failures.is_empty():
 		for failure in failures:
 			push_error("INTUITIVE_REWARD_LOOP_TEST_FAILED: %s" % failure)
