@@ -13,6 +13,11 @@
    "medium",
    "unit"
   ],
+  "architecture_guard_test.gd": [
+   "fast",
+   "unit",
+   "architecture"
+  ],
   "audio_feedback_test.gd": [
    "fast",
    "audio"
@@ -1023,6 +1028,11 @@
    "fast",
    "unit"
   ],
+  "script_parse_sweep_test.gd": [
+   "fast",
+   "unit",
+   "architecture"
+  ],
   "semantic_color_palette_test.gd": [
    "fast",
    "unit"
@@ -1186,6 +1196,11 @@
   "treasury_live_reads_test.gd": [
    "fast",
    "unit"
+  ],
+  "ui_contrast_test.gd": [
+   "fast",
+   "ui",
+   "accessibility"
   ],
   "ui_text_expansion_resilience_test.gd": [
    "fast",
