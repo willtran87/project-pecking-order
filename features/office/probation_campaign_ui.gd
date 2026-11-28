@@ -181,6 +181,7 @@ var _title_opening_files: Label
 var _title_challenge_terms_toggle: Button
 var _title_challenge_detail: Label
 var _title_new_button: Button
+var _title_skip_tutorial: CheckButton
 var _title_customize_button: Button
 var _title_back_button: Button
 var _report_score_row: HFlowContainer
@@ -334,6 +335,17 @@ func apply_snapshot(snapshot: Dictionary) -> void:
 
 ## Shows the first-load campaign card. Continue remains visibly disabled when
 ## no resumable campaign exists.
+## Whether New Campaign should skip the First Clutch coach.
+func skip_tutorial_selected() -> bool:
+	return _title_skip_tutorial != null and _title_skip_tutorial.button_pressed
+
+
+## Pre-selects "skip the tutorial" for players who have filed a campaign.
+func set_skip_tutorial_default(returning_player: bool) -> void:
+	if _title_skip_tutorial != null:
+		_title_skip_tutorial.set_pressed_no_signal(returning_player)
+
+
 func show_title(continue_available: bool = false) -> void:
 	_hide_campaign_replacement(false)
 	_pending_milestone_confirmation = &""
@@ -2006,6 +2018,15 @@ func _build_title_panel(parent: Control) -> void:
 	_title_new_button.shortcut = _shortcut(KEY_N)
 	_title_new_button.pressed.connect(_on_new_campaign_pressed)
 	_title_actions.add_child(_title_new_button)
+	# Returning players can start without the First Clutch coach. Defaults on
+	# once a campaign has been filed (see set_skip_tutorial_default).
+	_title_skip_tutorial = CheckButton.new()
+	_title_skip_tutorial.name = "SkipTutorialToggle"
+	_title_skip_tutorial.text = "SKIP TUTORIAL"
+	_title_skip_tutorial.tooltip_text = "Start without the First Clutch coach. Every control is available from the first minute; the coach can be replayed from Comfort & Controls (F10)."
+	_title_skip_tutorial.accessibility_name = "Skip the tutorial. " + _title_skip_tutorial.tooltip_text
+	_title_skip_tutorial.custom_minimum_size = Vector2(0.0, 42.0)
+	_title_actions.add_child(_title_skip_tutorial)
 	_title_customize_button = _make_button(
 		"CustomizeCampaignButton",
 		"CUSTOMIZE  [A]",
