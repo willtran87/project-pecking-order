@@ -37,6 +37,8 @@ var _first_laid_msec := -1
 ## player stopped after the first shift. Local only, like everything here.
 var _furthest_shift := 0
 var _ending_id := ""
+## Optional playtest survey answers by stage ("after_shift_1", "ending").
+var _survey: Dictionary = {}
 
 
 func begin_intake(now_msec: int = -1) -> void:
@@ -49,6 +51,7 @@ func begin_intake(now_msec: int = -1) -> void:
 	_first_laid_msec = -1
 	_furthest_shift = 0
 	_ending_id = ""
+	_survey.clear()
 	mark(&"intake_ready", _started_msec)
 
 
@@ -190,6 +193,7 @@ func snapshot(now_msec: int = -1) -> Dictionary:
 		"friction_flags": friction_flags,
 		"opening_timing": _opening_timing(),
 		"campaign": {"furthest_shift": _furthest_shift, "ending_id": _ending_id},
+		"survey": _survey.duplicate(true),
 		"micro_shift": {
 			"budget_seconds": 45 if _route_first else 30,
 			"beat_count": micro_beats.size(),
@@ -226,6 +230,18 @@ func export_receipt(now_msec: int = -1) -> String:
 	payload["transmitted"] = false
 	payload["instructions"] = "Share this file only if you choose to participate in a playtest or bug report."
 	return JSON.stringify(payload, "  ")
+
+
+## Stores one stage of the optional playtest survey: ratings 1-5 for
+## "clarity" and "fun", plus an optional short "about" answer.
+func record_survey(stage: StringName, answers: Dictionary) -> void:
+	var clean := {}
+	for rating in ["clarity", "fun"]:
+		if answers.has(rating):
+			clean[rating] = clampi(int(answers[rating]), 1, 5)
+	if answers.has("about"):
+		clean["about"] = String(answers["about"]).strip_edges().left(200)
+	_survey[String(stage)] = clean
 
 
 ## Records the final ending for this fresh file (no-op for resumed files).
