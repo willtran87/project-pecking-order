@@ -701,6 +701,10 @@
    "medium",
    "unit"
   ],
+  "ledger_aware_ending_test.gd": [
+   "fast",
+   "campaign"
+  ],
   "live_hud_readability_test.gd": [
    "medium",
    "unit"
@@ -1007,6 +1011,10 @@
    "fast",
    "unit"
   ],
+  "save_migration_registry_test.gd": [
+   "fast",
+   "persistence"
+  ],
   "scene_interaction_reads_test.gd": [
    "medium",
    "unit"
@@ -1122,6 +1130,10 @@
    "medium",
    "persistence"
   ],
+  "simulation_seed_sweep_test.gd": [
+   "slow",
+   "unit"
+  ],
   "simulation_smoke_test.gd": [
    "medium",
    "unit"
@@ -1202,6 +1214,12 @@
    "fast",
    "persistence"
   ],
+  "work_to_rule_state_test.gd": [
+   "fast",
+   "unit",
+   "persistence",
+   "flock"
+  ],
   "workshop_mastery_test.gd": [
    "fast",
    "unit"
@@ -1213,18 +1231,6 @@
   "workstation_reinvestment_visual_test.gd": [
    "fast",
    "visual"
-  ],
-  "ledger_aware_ending_test.gd": [
-   "fast",
-   "campaign"
-  ],
-  "save_migration_registry_test.gd": [
-   "fast",
-   "persistence"
-  ],
-  "simulation_seed_sweep_test.gd": [
-   "slow",
-   "unit"
   ]
  }
 }
