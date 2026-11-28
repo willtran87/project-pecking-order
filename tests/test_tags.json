@@ -75,7 +75,7 @@
    "campaign"
   ],
   "campaign_semantic_recovery_test.gd": [
-   "medium",
+   "slow",
    "campaign"
   ],
   "campaign_state_test.gd": [
@@ -95,7 +95,7 @@
    "unit"
   ],
   "campus_expansion_office_integration_test.gd": [
-   "medium",
+   "slow",
    "integration"
   ],
   "campus_expansion_persistence_test.gd": [
@@ -135,7 +135,7 @@
    "unit"
   ],
   "campus_portfolio_reveal_office_integration_test.gd": [
-   "medium",
+   "slow",
    "integration"
   ],
   "campus_portfolio_reveal_ui_test.gd": [
@@ -297,7 +297,7 @@
    "unit"
   ],
   "decision_loop_ui_test.gd": [
-   "medium",
+   "slow",
    "ui"
   ],
   "directive_order_fit_test.gd": [
@@ -341,7 +341,7 @@
    "unit"
   ],
   "egg_seating_regression_test.gd": [
-   "medium",
+   "fast",
    "unit"
   ],
   "egg_vfx_pool_test.gd": [
@@ -414,7 +414,7 @@
    "unit"
   ],
   "farmer_relations_gallery_office_integration_test.gd": [
-   "medium",
+   "slow",
    "integration"
   ],
   "farmer_relations_gallery_ui_test.gd": [
@@ -426,7 +426,7 @@
    "visual"
   ],
   "farmgate_capital_office_flow_test.gd": [
-   "medium",
+   "slow",
    "unit"
   ],
   "farmgate_dispatch_depot_visual_test.gd": [
@@ -458,7 +458,7 @@
    "unit"
   ],
   "feed_party_event_presentation_test.gd": [
-   "medium",
+   "slow",
    "unit"
   ],
   "feed_party_speed_restore_test.gd": [
@@ -527,7 +527,7 @@
    "economy"
   ],
   "first_clutch_reinvestment_ui_test.gd": [
-   "slow",
+   "medium",
    "ui"
   ],
   "first_session_funnel_test.gd": [
@@ -551,7 +551,7 @@
    "economy"
   ],
   "flock_relations_office_integration_test.gd": [
-   "medium",
+   "slow",
    "integration"
   ],
   "flock_relations_office_layout_test.gd": [
@@ -579,7 +579,7 @@
    "unit"
   ],
   "flockwatch_diagnostic_freshness_test.gd": [
-   "slow",
+   "medium",
    "unit"
   ],
   "flockwatch_disclosure_toggle_test.gd": [
@@ -587,7 +587,7 @@
    "unit"
   ],
   "flockwatch_input_context_test.gd": [
-   "slow",
+   "medium",
    "unit"
   ],
   "flockwatch_navigation_test.gd": [
@@ -615,7 +615,7 @@
    "unit"
   ],
   "grading_receipt_pool_test.gd": [
-   "fast",
+   "medium",
    "unit"
   ],
   "guided_strategy_feedback_test.gd": [
@@ -693,7 +693,7 @@
    "unit"
   ],
   "interaction_safety_contract_test.gd": [
-   "slow",
+   "medium",
    "unit"
   ],
   "intern_dialogue_test.gd": [
@@ -741,7 +741,7 @@
    "unit"
   ],
   "live_presentation_snapshot_test.gd": [
-   "medium",
+   "slow",
    "unit"
   ],
   "living_clutch_storytelling_test.gd": [
@@ -777,7 +777,7 @@
    "economy"
   ],
   "market_contract_negotiation_office_integration_test.gd": [
-   "slow",
+   "medium",
    "integration"
   ],
   "market_contract_office_integration_test.gd": [
@@ -785,7 +785,7 @@
    "integration"
   ],
   "market_contract_persistence_test.gd": [
-   "medium",
+   "fast",
    "persistence"
   ],
   "market_contract_review_test.gd": [
@@ -845,7 +845,7 @@
    "unit"
   ],
   "office_presentation_efficiency_test.gd": [
-   "medium",
+   "slow",
    "unit"
   ],
   "office_prop_geometry_test.gd": [
@@ -865,7 +865,7 @@
    "unit"
   ],
   "office_storytelling_staged_boot_test.gd": [
-   "fast",
+   "medium",
    "unit"
   ],
   "office_storytelling_test.gd": [
@@ -913,7 +913,7 @@
    "unit"
   ],
   "peck_assist_ui_test.gd": [
-   "medium",
+   "slow",
    "ui"
   ],
   "pecking_order_decision_test.gd": [
@@ -925,11 +925,11 @@
    "ui"
   ],
   "personal_shift_goal_test.gd": [
-   "medium",
+   "slow",
    "unit"
   ],
   "personnel_career_test.gd": [
-   "fast",
+   "medium",
    "unit"
   ],
   "player_preferences_store_test.gd": [
@@ -942,7 +942,7 @@
    "telemetry"
   ],
   "predator_debug_gate_test.gd": [
-   "medium",
+   "fast",
    "unit"
   ],
   "presentation_smoke_test.gd": [
@@ -950,7 +950,7 @@
    "unit"
   ],
   "presentation_update_efficiency_test.gd": [
-   "medium",
+   "slow",
    "unit"
   ],
   "probation_campaign_integration_test.gd": [
@@ -959,7 +959,7 @@
    "campaign"
   ],
   "probation_campaign_ui_test.gd": [
-   "medium",
+   "fast",
    "ui",
    "campaign"
   ],
@@ -996,7 +996,7 @@
    "economy"
   ],
   "records_annex_office_integration_test.gd": [
-   "slow",
+   "medium",
    "integration"
   ],
   "rewarding_game_loop_test.gd": [
@@ -1008,7 +1008,7 @@
    "visual"
   ],
   "route_first_reward_test.gd": [
-   "slow",
+   "medium",
    "unit"
   ],
   "routed_egg_animation_test.gd": [
@@ -1024,7 +1024,7 @@
    "ui"
   ],
   "routing_momentum_test.gd": [
-   "medium",
+   "fast",
    "unit"
   ],
   "routing_peck_recharge_ui_test.gd": [
@@ -1032,7 +1032,7 @@
    "ui"
   ],
   "routing_refresh_efficiency_test.gd": [
-   "slow",
+   "medium",
    "unit"
   ],
   "routing_session_recap_test.gd": [
@@ -1057,7 +1057,7 @@
    "persistence"
   ],
   "scene_interaction_reads_test.gd": [
-   "medium",
+   "slow",
    "unit"
   ],
   "scene_surface_reuse_test.gd": [
@@ -1065,7 +1065,7 @@
    "unit"
   ],
   "script_parse_sweep_test.gd": [
-   "fast",
+   "medium",
    "unit",
    "architecture"
   ],
@@ -1074,7 +1074,7 @@
    "unit"
   ],
   "senior_annual_strategy_recap_test.gd": [
-   "medium",
+   "slow",
    "senior"
   ],
   "senior_board_mandate_state_test.gd": [
@@ -1114,7 +1114,7 @@
    "senior"
   ],
   "senior_year_recovery_integration_test.gd": [
-   "medium",
+   "slow",
    "integration",
    "senior"
   ],
@@ -1194,6 +1194,11 @@
    "ui",
    "onboarding"
   ],
+  "snapshot_budget_test.gd": [
+   "fast",
+   "unit",
+   "performance"
+  ],
   "spending_feedback_integration_test.gd": [
    "slow",
    "integration"
@@ -1252,7 +1257,7 @@
    "visual"
   ],
   "visual_systems_test.gd": [
-   "slow",
+   "medium",
    "visual"
   ],
   "web_diagnostic_compaction_test.gd": [
