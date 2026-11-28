@@ -162,6 +162,8 @@ func _run() -> void:
 	# players left "resources still in use at exit" on CI.
 	for player: Node in audio.find_children("*", "AudioStreamPlayer", true, false):
 		(player as AudioStreamPlayer).stop()
+		# Without an audio device (CI) the playback keeps the stream alive.
+		(player as AudioStreamPlayer).stream = null
 	fixture.queue_free()
 	for _frame in 4:
 		await process_frame
