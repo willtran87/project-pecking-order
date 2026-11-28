@@ -35,5 +35,8 @@ func _run() -> void:
 	await process_frame
 	for failure in failures:
 		push_error(failure)
-	print("live_presentation_snapshot_test: %s" % ("PASS" if failures.is_empty() else "FAIL"))
+	if failures.is_empty():
+		print("LIVE_PRESENTATION_SNAPSHOT_TEST_PASSED")
+	else:
+		print("live_presentation_snapshot_test: FAIL")
 	quit(0 if failures.is_empty() else 1)
