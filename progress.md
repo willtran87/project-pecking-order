@@ -1,3 +1,16 @@
+## 2026-11-27 - Review improvements (branch review-improvements, not pushed)
+
+Worked through the graded review's improvement list. Decisions from the owner: forward-only git (no history rewrite), gate content rather than delete it, local branch only.
+
+- **Save correctness.** Restore rejected valid checkpoints whose active playbook or relationship counters carried an earlier day (9 failing persistence tests); export now normalizes them and restore accepts earlier-day playbooks. A corrupted `"revenue_cents": "lots"` used to load as $0; scalars are now type-checked before mutation. Restoring a pending decision no longer grows an empty `petition` key. Every rejection records its codec line (`last_restore_rejection()`). v30+ migrations use a step registry; `tests/fixtures/saves/` + `save_migration_registry_test` cover fixtures, round trips and corruption.
+- **Tests & CI.** `tools/run_tests.ps1` (parallel, tags, known-failure burn-down); CI runs all native tests in 8 shards against `tests/known_failures.txt` (19 → 18 entries). New `simulation_seed_sweep_test` (12 seeds × 2 shifts, invariants) and `ledger_aware_ending_test`. Balance ledgers moved to a golden JSON with `tools/rerecord_balance_ledgers.ps1`.
+- **Performance.** Exact `snapshot()` ~43 ms → ~22 ms via a per-pass memo of the money derivations; duplicate snapshot builds removed from decision/capital handlers (opening a decision card built six).
+- **Design.** Capital layer moves to shift 4; "Exact figures" preference (schema v11) with words-first decision chips and first purchase; endings read the complicity ledger ("A Late Objection"); return asides rotate; playtest receipt records furthest shift and ending; `tools/playtest_telemetry_report.mjs` summarizes receipts.
+- **Presentation.** One notification lane (`OfficeStatusToastPresenter`), 12px font floor, distinct focus ring vs selection, `1× HOLD` speed label, branded loading shell (`assets/web/shell.html`), wider opening framing, overhead rail cut away in the prelude, lighter intake scrim. Verified in a scratch Web export at 1280×720.
+- **Repo & docs.** Design docs moved to `design/`; `web/public/game` no longer committed (synced from `docs/`); `.blend` and art sources in LFS; README rewritten for players with `design/FEATURES.md`, `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `CHANGELOG.md`, `tools/README.md`; release-asset Pages workflow added but inactive.
+- **Verification.** Full native suite 284/302 (the 18 failures are exactly `tests/known_failures.txt`; baseline was 271/299) and the beta release gate (`-SkipGodot`, Node 24) pass. The committed `docs/` export still carries the 2026-11-20 `.pck` (only `index.html` uses the new shell); a release export needs the usual export + startup-shader capture before publishing.
+- **Not done (needs people or owner decisions):** five unfamiliar-player sessions, audio by ear, screen-reader and physical-device sessions; switching Pages to the Actions workflow; splitting `office.gd`/`department_simulation.gd` beyond the toast presenter; typed state classes; the remaining 18 known failures.
+
 ## 2026-11-20 - Performance pass (download size and per-tick cost)
 
 - **Web runtime.** `tools/build_web_runtime.ps1` now disables the following engine parts. The game never uses any of them:
