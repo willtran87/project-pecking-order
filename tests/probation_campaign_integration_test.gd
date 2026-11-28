@@ -453,8 +453,9 @@ func _run() -> void:
 	_check(campaign_ui.modal_state() == ProbationCampaignUI.VIEW_REPORT, "advancing should open the probation report", failures)
 	_check(report_panel != null and report_panel.is_visible_in_tree(), "probation report should be visibly presented", failures)
 	_check(
-		report_heading != null and "SHIFT 1 RESULTS  //  FIRST CLUTCH" in report_heading.text,
-		"the first report should close the named First Clutch chapter instead of reading as a generic ledger",
+		report_heading != null and report_heading.text == "SHIFT 1 RESULTS"
+		and "FIRST CLUTCH" in report_heading.tooltip_text.to_upper(),
+		"the first report should close the named First Clutch chapter instead of reading as a generic ledger [%s | %s]" % [report_heading.text if report_heading else "<none>", report_heading.tooltip_text if report_heading else ""],
 		failures,
 	)
 	_check(
@@ -462,7 +463,15 @@ func _run() -> void:
 		"between-shift presentation should retain the exact reviewed day behind its compact calendar value",
 		failures,
 	)
-	_check(_objective_bullets(report_objective.text if report_objective != null else "") == 3, "probation report should present all three next-shift objectives", failures)
+	# The three orders are structured cards in the order strip; the body label
+	# carries the continuity sentence.
+	var order_strip := office.find_child("ProbationOrderStrip", true, false) as Control
+	var order_cards := order_strip.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()) if order_strip != null else []
+	_check(
+		order_strip != null and order_strip.is_visible_in_tree() and order_cards.size() == 3,
+		"probation report should present all three next-shift objectives [cards=%d body=%s]" % [order_cards.size(), report_objective.text if report_objective else "<none>"],
+		failures,
+	)
 	await create_timer(1.05).timeout
 	var report_audio := audio_feedback.feedback_snapshot() if audio_feedback != null else {}
 	_check(

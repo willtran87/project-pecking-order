@@ -164,7 +164,7 @@ func _run() -> void:
 	)
 	_check(
 		decision_body != null
-		and decision_body.text == "Match today's goals, then start the shift."
+		and decision_body.text == "You manage the flock. Choose a rule, route work, and support the hens."
 		and String(decision_body.get_meta("accessible_text", "")).begins_with(
 			"Choose one rule for the whole flock."
 		)
@@ -176,7 +176,7 @@ func _run() -> void:
 		and quality_order.text == "CRACKS <=20%"
 		and welfare_order != null
 		and welfare_order.text == "WELFARE 48+",
-		"morning policy should show three glance-first scored order tiles before authorization",
+		"morning policy should show three glance-first scored order tiles before authorization [body=%s a11y=%s glance=%s tiles=%s|%s|%s]" % [decision_body.text if decision_body else "", decision_body.get_meta("accessible_text", "") if decision_body else "", decision_order_glance.is_visible_in_tree() if decision_order_glance else null, opening_order.text if opening_order else "-", quality_order.text if quality_order else "-", welfare_order.text if welfare_order else "-"],
 		failures,
 	)
 	_check(

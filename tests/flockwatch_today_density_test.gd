@@ -286,15 +286,15 @@ func _run() -> void:
 		failures,
 	)
 	_check(
-		_contains_all((order_glances[0] as Label).text, ["LAY", "EGGS", "LEFT"])
+		_contains_all((order_glances[0] as Label).text, ["BONUS AT 18", "LEFT"])
 		and _contains_all((order_glances[1] as Label).text, ["CRACKS", "EGG 1", "PENDING"])
 		and _contains_all((order_glances[2] as Label).text, ["WELFARE", "NOW", "SAFE"]),
-		"goal tiles should state the player action, target, and live status without ledger shorthand",
+		"goal tiles should state the player action, target, and live status without ledger shorthand [%s | %s | %s]" % [(order_glances[0] as Label).text, (order_glances[1] as Label).text, (order_glances[2] as Label).text],
 		failures,
 	)
 	_check(
 		_contains_all(navigation.accessible_text(), [
-			"Visible filing", "LAY 18 EGGS", "EGG 1 PENDING", "WELFARE NEEDS 45",
+			"Visible filing", "BONUS AT 18", "EGG 1 PENDING", "WELFARE NEEDS 45",
 		]),
 		"Flockwatch narration should include the same live plan shown on Today's cards: %s" % navigation.accessible_text(),
 		failures,

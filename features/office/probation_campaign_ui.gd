@@ -2040,7 +2040,7 @@ func _build_report_panel(parent: Control) -> void:
 	# Reports routinely combine receipts, policy cards, and action controls. A
 	# restrained vertical rhythm keeps the complete decision gate visible at the
 	# reference 1440x900 Web viewport without removing any authored detail.
-	var content := _panel_content(_report_panel, 26, 14, 6)
+	var content := _panel_content(_report_panel, 26, 10, 5)
 	_report_day_label = _make_label("SHIFT 1 RESULTS", 12, BRASS)
 	_report_day_label.name = "ProbationReportDay"
 	_report_day_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3665,7 +3665,11 @@ func _refresh_report(day: int, total_days: int) -> void:
 			authored_report_heading,
 			full_report_kicker,
 			("\n%s\n%s%s" % [
-				String(chapter.get("verb", "FILE THE SHIFT")),
+				(
+					"%s  //  %s" % [String(chapter.get("title", "")), String(chapter.get("verb", "FILE THE SHIFT"))]
+					if not String(chapter.get("title", "")).is_empty() else
+					String(chapter.get("verb", "FILE THE SHIFT"))
+				),
 				String(chapter.get("promise", "")),
 				("\n%s  //  %s" % [
 					String(momentum.get("headline", "NEXT SHIFT")),
@@ -6507,8 +6511,18 @@ func _apply_responsive_layout() -> void:
 		_report_safeguard_grid.columns = 1 if narrow else 2
 	if _report_score_receipt_grid != null:
 		_report_score_receipt_grid.columns = 2 if narrow else 5
+	# Phone portrait (about 390px) cannot fit two enlarged pass cards side by
+	# side inside the report's padding; stack them instead of overflowing.
+	var phone := viewport_size.x < 480.0
 	if _report_safeguard_pass_grid != null:
-		_report_safeguard_pass_grid.columns = 2 if narrow else 5
+		_report_safeguard_pass_grid.columns = (1 if phone else 2) if narrow else 5
+	if _report_strategy_actual != null:
+		_report_strategy_actual.autowrap_mode = (
+			TextServer.AUTOWRAP_WORD_SMART if narrow else TextServer.AUTOWRAP_OFF
+		)
+		_report_strategy_actual.custom_minimum_size.x = (
+			maxf(1.0, minf(REPORT_DESKTOP_WIDTH, panel_width) - 52.0 - 28.0) if narrow else 0.0
+		)
 	if _final_safeguard_grid != null:
 		_final_safeguard_grid.columns = 2 if narrow else 5
 	if _final_ending_glance_grid != null:
