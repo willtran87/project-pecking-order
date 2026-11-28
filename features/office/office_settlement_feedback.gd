@@ -293,7 +293,7 @@ func _settlement_destination_target(kind: StringName) -> Control:
 				office._routing_ui != null
 				and office._routing_ui.has_method("settlement_feedback_peck_target")
 			):
-				var peck_target := office._routing_ui.call("settlement_feedback_peck_target") as Control
+				var peck_target := office._routing_ui.settlement_feedback_peck_target() as Control
 				if peck_target != null:
 					return peck_target
 			return office._flockwatch_toggle if office._flockwatch_toggle != null else office._guidance_label

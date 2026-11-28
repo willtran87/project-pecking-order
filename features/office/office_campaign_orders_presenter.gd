@@ -1094,9 +1094,7 @@ func _sync_live_order_badge(
 			office._senior_roost_state.current_year_number(),
 			office._senior_roost_state.current_quarter_in_year(),
 		])
-	var delta := int(office._campaign_ui.call(
-		"set_live_order_progress",
-		on_track,
+	var delta := int(office._campaign_ui.set_live_order_progress(on_track,
 		total,
 		context,
 		order_states,
