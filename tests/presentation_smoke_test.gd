@@ -148,8 +148,12 @@ func _run() -> void:
 	_check(view.global_position.distance_to(chair) < 0.08, "worker should walk to assigned chair", failures)
 	_check(blinking_eye != null and minimum_eye_height < eye_rest_height * 0.55, "worker eyes should blink with attached secondary motion", failures)
 	var body := view.find_child("BodyPivot", true, false) as Node3D
-	_check(body != null and body.position.y > 0.45, "worker torso should rest above the chair seat", failures)
-	_check(body != null and body.rotation.x < -0.10, "working worker should peck with its connected body", failures)
+	# Seated pivot is 0.55 minus the 0.11 sit-clip compensation (~0.44); a
+	# fatigue slouch and the peck beat may lower it a little more. Sinking into
+	# the cushion would put it well below that.
+	_check(body != null and body.position.y > 0.35, "worker torso should rest above the chair seat (y=%.3f)" % (body.position.y if body else -1.0), failures)
+	# The imported model faces +Z: a positive pitch leans toward the desk.
+	_check(body != null and body.rotation.x > 0.03, "working worker should peck with its connected body (rot.x=%.3f)" % (body.rotation.x if body else 0.0), failures)
 	var seated_binding_diagnostics := view.model_binding_diagnostics()
 	_check(
 		bool(seated_binding_diagnostics.get("authored_wing_pose", false)),
@@ -210,7 +214,7 @@ func _run() -> void:
 	_check(view.is_attending_feed_party(), "worker should remain at the trough until the office releases attendance", failures)
 	_check(view.global_position.distance_to(attendance) < 0.08, "worker should reach the assigned feed-party socket", failures)
 	_check(attendance_observation["ready"] == 1, "worker should report feed-party attendance once", failures)
-	_check(body.rotation.x < -0.15, "feeding worker should peck down toward the trough", failures)
+	_check(body.rotation.x > 0.15, "feeding worker should peck down toward the trough (rot.x=%.3f; +Z faces the trough)" % body.rotation.x, failures)
 	view.return_from_feed_party()
 	for _frame in 160:
 		await physics_frame

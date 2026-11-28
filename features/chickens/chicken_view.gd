@@ -1499,7 +1499,8 @@ func _apply_feeding_pose() -> void:
 	var peck := maxf(0.0, sin(_phase * 9.5 + worker_id * 0.7))
 	_body_pivot.position.y = 0.045 - peck * 0.025
 	_body_pivot.position.z = peck * 0.045
-	_body_pivot.rotation.x = -0.16 - peck * 0.24
+	# The model faces +Z, so a positive pitch leans toward the trough.
+	_body_pivot.rotation.x = 0.16 + peck * 0.24
 
 
 func _begin_feed_party_route() -> void:

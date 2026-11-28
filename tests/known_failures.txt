@@ -4,8 +4,5 @@
 # any listed test that now passes, so this list can only shrink. Do not add new
 # entries for regressions: fix them. Format: <test file>  # <reason>
 #
-# Baseline recorded 2026-11-27 on review-improvements (271/299 passing; the
-# nine save round-trip failures were fixed in the same pass).
-
-office_detail_test.gd                   # real-time shadow budget for grounding props exceeded
-presentation_smoke_test.gd              # torso rest height above chair seat and connected-body peck pose (palette check fixed)
+# Baseline recorded 2026-11-27 on review-improvements (271/299 passing). The
+# list was burned down to zero on 2026-11-27; keep it empty.

@@ -113,7 +113,10 @@ static func _batch_parent(parent: Node3D, animated: Array[Node3D], result: Dicti
 		parent.add_child(batch)
 		for source: MeshInstance3D in sources:
 			source.set_meta("static_batch_original_layers", source.layers)
+			source.set_meta("static_batch_original_cast_shadow", source.cast_shadow)
 			source.layers = 0
+			# The batch now owns this geometry's shadow too.
+			source.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		result.sources += sources.size()
 		result.batches += 1
 		result.triangles += triangles
