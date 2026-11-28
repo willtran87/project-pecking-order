@@ -1,3 +1,8 @@
+# Store and check out text with LF everywhere (Godot, scripts and editors on
+# every platform write LF; mixed endings caused noisy diffs).
+* text=auto eol=lf
+*.bat text eol=crlf
+
 *.blend filter=lfs diff=lfs merge=lfs -text
 art_sources/**/*.png filter=lfs diff=lfs merge=lfs -text
 # Godot rewrites .import files with LF; keep git in agreement so editor
