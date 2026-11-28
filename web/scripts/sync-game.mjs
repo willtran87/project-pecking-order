@@ -22,6 +22,8 @@ const EXPORT_FILES = [
 	'index.wasm',
 ];
 
+const OPTIONAL_FILES = new Set(['index.startup-shaders.json.gz']);
+
 fs.mkdirSync(target, { recursive: true });
 // Keep Godot's importer out of the copied export.
 fs.writeFileSync(path.join(target, '.gdignore'), '');
@@ -31,6 +33,13 @@ for (const name of EXPORT_FILES) {
 	const from = path.join(source, name);
 	const to = path.join(target, name);
 	if (!fs.existsSync(from)) {
+		// A fresh export has no startup-shader manifest until
+		// tools/prepare_web_startup.mjs writes one; drop any stale copy so the
+		// wrapper never pairs an old manifest with a new runtime.
+		if (OPTIONAL_FILES.has(name)) {
+			fs.rmSync(to, { force: true });
+			continue;
+		}
 		console.error(`sync-game: missing export file ${from}`);
 		process.exit(1);
 	}
