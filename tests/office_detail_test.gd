@@ -177,7 +177,7 @@ func _run() -> void:
 	var office_shell := office.find_child("OfficeShell", true, false)
 	_check(
 		_visible_shadow_caster_count(office_shell) <= Office.CORE_OFFICE_STRUCTURAL_SHADOW_HOSTS.size(),
-		"office shell should reserve real-time shadows for a few grounding props",
+		"office shell should reserve real-time shadows for a few grounding props (found %d > %d: %s)" % [_visible_shadow_caster_count(office_shell), Office.CORE_OFFICE_STRUCTURAL_SHADOW_HOSTS.size(), _shadow_caster_names(office_shell)],
 		failures,
 	)
 	var management_perch := office.find_child("RoosterManagementPerch", true, false)
@@ -229,3 +229,14 @@ func _visible_shadow_caster_count(root_node: Node) -> int:
 		if geometry.is_visible_in_tree() and geometry.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			count += 1
 	return count
+
+
+func _shadow_caster_names(root_node: Node) -> String:
+	var names: Array[String] = []
+	if root_node == null:
+		return ""
+	for candidate in root_node.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := candidate as GeometryInstance3D
+		if geometry.is_visible_in_tree() and geometry.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			names.append(String(geometry.name))
+	return ", ".join(names)

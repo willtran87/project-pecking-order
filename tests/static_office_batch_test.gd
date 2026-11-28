@@ -34,7 +34,7 @@ func _run() -> void:
 	assert(animated.layers == 1, "Animated props must keep their own renderer")
 	var batch := parent.get_node("StaticBatch_0") as MeshInstance3D
 	assert(batch.get_aabb().is_equal_approx(expected_bounds), "Batch must preserve transformed bounds")
-	assert(batch.material_override == material and batch.cast_shadow == sources[0].cast_shadow)
+	assert(batch.material_override == material and batch.cast_shadow == int(sources[0].get_meta("static_batch_original_cast_shadow", -1)))
 	var actual: PackedVector3Array = batch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for expected in expected_vertices:
 		var found := false
@@ -45,6 +45,7 @@ func _run() -> void:
 		assert(found, "Batch must preserve every transformed source vertex")
 	for source in sources:
 		assert(source.layers == 0 and source.mesh != null, "Reference sockets retain geometry without duplicate draws")
+		assert(source.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Retired sources must not submit duplicate shadows")
 	parent.hide()
 	assert(not batch.is_visible_in_tree(), "Parent visibility must still own the batch")
 	parent.queue_free()
