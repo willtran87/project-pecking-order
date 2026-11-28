@@ -2206,6 +2206,8 @@ func _build_hen_intent_marker() -> void:
 	_dispatch_forecast_label.modulate = Color("fff4cf")
 	_dispatch_forecast_label.outline_modulate = Color("172129")
 	_dispatch_forecast_label.visible = false
+	# Transient, hen-anchored feedback rather than signage; hidden at rest.
+	_dispatch_forecast_label.set_meta(&"world_feedback", true)
 	add_child(_dispatch_forecast_label)
 	_short_bark_label = Label3D.new()
 	_short_bark_label.name = "ShortBark"
@@ -2218,6 +2220,8 @@ func _build_hen_intent_marker() -> void:
 	_short_bark_label.modulate = Color("fff4cf")
 	_short_bark_label.outline_modulate = Color("172129")
 	_short_bark_label.visible = false
+	# A hen's speech bark is character feedback, not signage; hidden at rest.
+	_short_bark_label.set_meta(&"world_feedback", true)
 	add_child(_short_bark_label)
 
 

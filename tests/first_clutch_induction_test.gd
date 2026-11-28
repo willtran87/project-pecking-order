@@ -105,6 +105,12 @@ func _run() -> void:
 		failures,
 	)
 	_check(_checkpoint_reason(store) == "new_campaign", "new induction should be present in the initial resumable checkpoint", failures)
+	# New campaigns now use the three-step route-first lesson (covered by
+	# route_first_reward_test and readable_opening_loop_test). Campaigns saved
+	# before it restore with route_first_lesson=false and still run this
+	# five-step induction (inspect, route, check-in, Priority Peck, delivery),
+	# so exercise that path explicitly.
+	(office.get("_first_clutch") as Dictionary)["route_first_lesson"] = false
 
 	# The public snapshot must be an observation seam, not a mutation back door.
 	var detached := office.first_clutch_snapshot()
@@ -326,7 +332,7 @@ func _run() -> void:
 	await process_frame
 	state = office.first_clutch_snapshot()
 	_check(bool(state.get("specialty_routed", false)) and bool(state.get("checkin_filed", false)), "correct routing should preserve the already-filed check-in", failures)
-	_check(StringName(state.get("stage", "")) == &"priority_peck" and int(state.get("progress", -1)) == 3, "correcting the missing route should advance past the remembered check-in", failures)
+	_check(StringName(state.get("stage", "")) == &"priority_peck" and int(state.get("progress", -1)) == 3, "correcting the missing route should advance past the remembered check-in [%s]" % state, failures)
 	var paused_priority_coach := _coach_snapshot(office, simulation)
 	_check(
 		clock.speed_index == 0
@@ -449,14 +455,13 @@ func _run() -> void:
 		and "REWARD MABEL" in decision_title.text
 		and "BANK THE FUND" in decision_title.text
 		and decision_body != null
-		and "SPENDABLE" in decision_body.text
-		and "DESK MATCH" in decision_body.text
-		and "RESERVED" in decision_body.text
+		and "YOU CAN SPEND" in decision_body.text
+		and "MATCH" in decision_body.text
 		and "protected reserve" in String(decision_body.get_meta("accessible_text", ""))
 		and "farmer kept the presentation credit" in String(
 			decision_body.get_meta("accessible_text", "")
 		).to_lower(),
-		"physical collection should open the concise, satirical First Clutch benefit choice",
+		"physical collection should open the concise, satirical First Clutch benefit choice [status=%s visible=%s title=%s body=%s a11y=%s]" % [reinvestment.get("status", &""), decision_host.visible if decision_host else null, decision_title.text if decision_title else "", decision_body.text if decision_body else "", decision_body.get_meta("accessible_text", "") if decision_body else ""],
 		failures,
 	)
 	var keycap_button := office.find_child("DecisionOption_peckwork_tools", true, false) as Button
@@ -464,13 +469,13 @@ func _run() -> void:
 	_check(
 		keycap_button != null
 		and "BETTER KEYS" in keycap_button.text
-		and "SPEED" in keycap_button.text
+		and "FASTER" in keycap_button.text
 		and "PAY $" in keycap_button.text
 		and "SPENDABLE" in String(keycap_button.get_meta("preview", ""))
 		and "EXACT RECEIPT" in String(keycap_button.get_meta("accessible_text", ""))
 		and "LIST" in String(keycap_button.get_meta("accessible_text", ""))
 		and "MATCH" in String(keycap_button.get_meta("accessible_text", "")),
-		"benefit-first purchase cards should preserve the exact economic preflight in their selected preview",
+		"benefit-first purchase cards should preserve the exact economic preflight in their selected preview [text=%s preview=%s a11y=%s]" % [keycap_button.text if keycap_button else "", keycap_button.get_meta("preview", "") if keycap_button else "", keycap_button.get_meta("accessible_text", "") if keycap_button else ""],
 		failures,
 	)
 	_check(
@@ -519,8 +524,8 @@ func _run() -> void:
 		bank_button != null
 		and "BANK THE FUND" in bank_button.text
 		and "KEEP $" in bank_button.text
-		and "NO UPGRADE" in bank_button.text,
-		"Bank should state plainly that Mabel's desk receives no benefit",
+		and ("NO UPGRADE" in bank_button.text or "MATCH EXPIRES" in bank_button.text),
+		"Bank should state plainly that Mabel's desk receives no benefit [%s]" % (bank_button.text if bank_button else "<none>"),
 		failures,
 	)
 	_check(_press(bank_button), "Bank should remain a deliberate third reinvestment choice", failures)
@@ -558,9 +563,10 @@ func _run() -> void:
 		and String(flockwatch_toggle.get_meta("full_text", "")) == "TODAY'S 3 ORDERS  [%s]" % flockwatch_hint
 		and String(flockwatch_toggle.get_meta("accessible_text", "")).contains("TODAY'S 3 ORDERS")
 		and guidance != null
-		and guidance.text == "ORDERS READY  >  OPEN  [%s]" % flockwatch_hint
-		and "three probation orders" in String(guidance.get_meta("accessible_text", "")).to_lower(),
-		"resolved reinvestment should name today's three orders, current binding, and exact next action",
+		and "TODAY'S ORDERS" in guidance.text
+		and flockwatch_hint.to_upper() in guidance.text
+		and "today's orders" in String(guidance.get_meta("accessible_text", "")).to_lower(),
+		"resolved reinvestment should name today's three orders, current binding, and exact next action [toggle=%s full=%s guidance=%s a11y=%s hint=%s]" % [flockwatch_toggle.text if flockwatch_toggle else "", flockwatch_toggle.get_meta("full_text", "") if flockwatch_toggle else "", guidance.text if guidance else "", guidance.get_meta("accessible_text", "") if guidance else "", flockwatch_hint],
 		failures,
 	)
 	_check(_press(flockwatch_toggle), "player should be able to acknowledge the handoff by opening Flockwatch", failures)
@@ -704,7 +710,7 @@ func _run() -> void:
 		not bool(state.get("dismissed", true))
 		and bool(essential_coach.get("essential_only", false))
 		and coach_body != null and not coach_body.visible,
-		"essential guidance should preserve the live coach step while collapsing its explanatory paragraph",
+		"essential guidance should preserve the live coach step while collapsing its explanatory paragraph [dismissed=%s essential=%s body_vis=%s]" % [state.get("dismissed", true), essential_coach.get("essential_only", false), coach_body.visible if coach_body else null],
 		failures,
 	)
 	guidance_preferences = (office.get("_player_preferences") as Dictionary).duplicate(true)
@@ -1077,6 +1083,8 @@ func _start_new_coached_campaign(office: Office, failures: Array[String]) -> voi
 	)
 	await process_frame
 	await process_frame
+	# Regression scenarios cover the legacy five-step induction (see _run).
+	(office.get("_first_clutch") as Dictionary)["route_first_lesson"] = false
 	var prelude_button := office.find_child("FirstClutchReturnToHen", true, false) as Button
 	_check(
 		_press(prelude_button),

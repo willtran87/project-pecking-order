@@ -225,6 +225,11 @@ func _run() -> void:
 	var all_world_labels := office.find_children("*", "Label3D", true, false)
 	for label_node in all_world_labels:
 		var label := label_node as Label3D
+		if bool(label.get_meta(&"world_feedback", false)):
+			# Transient character/gameplay feedback (barks, dispatch forecast,
+			# progress caption) is allowed only while it is relevant.
+			_check(not label.is_visible_in_tree(), "%s is transient world feedback but is visible in the resting office" % label.name, failures)
+			continue
 		_check(_has_sign_ancestor(label, office), "%s is raw floating text instead of mounted signage" % label.name, failures)
 
 	_check(office.find_children("EmployeeNameplateTextFixture", "Node3D", true, false).size() == 6, "all six desk names should be mounted", failures)

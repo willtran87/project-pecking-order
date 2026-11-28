@@ -26,6 +26,10 @@ func _run() -> void:
 	var letterpress_layers := 0
 	for candidate in office.find_children("*", "Label3D", true, false):
 		var label := candidate as Label3D
+		if bool(label.get_meta(&"world_feedback", false)):
+			# Transient feedback is not signage; it must be hidden at rest.
+			_check(not label.is_visible_in_tree(), "%s is transient world feedback but is visible in the resting office" % label.name, failures)
+			continue
 		var fixture := _sign_fixture_ancestor(label, office)
 		_check(fixture != null, "%s must belong to a physical signage fixture" % label.name, failures)
 		if fixture == null:

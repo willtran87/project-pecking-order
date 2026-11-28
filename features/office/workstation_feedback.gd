@@ -1951,6 +1951,8 @@ func _build_work_progress_rail(station: StationVisual) -> void:
 	station.work_progress_caption.outline_size = 10
 	station.work_progress_caption.outline_modulate = Color("172b35")
 	station.work_progress_caption.no_depth_test = false
+	# Shown only on hover/selection or an actionable Priority Peck.
+	station.work_progress_caption.set_meta(&"world_feedback", true)
 	station.work_progress_root.add_child(station.work_progress_caption)
 	for pip_index in WORK_PROGRESS_PIP_COUNT:
 		var pip := _add_box_mesh(

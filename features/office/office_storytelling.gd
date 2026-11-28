@@ -3781,7 +3781,7 @@ func _build_career_trophy_shelf() -> void:
 		13,
 		0.0048,
 		&"secondary",
-		&"plaque",
+		&"shelf",
 	)
 	set_commendations_snapshot(_commendations_visual_snapshot)
 

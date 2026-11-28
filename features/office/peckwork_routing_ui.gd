@@ -4906,8 +4906,11 @@ func _refresh_first_clutch() -> void:
 			not coach_active
 			and not (worker.get("hen_intent", {}) as Dictionary).is_empty()
 		)
-	var compact := coach_active and not bool(_first_clutch.get("route_first_lesson", false)) and (
-		_first_clutch_has_contextual_dossier()
+	# Essential guidance always collapses the explanatory paragraph (the title
+	# still names the live step); the contextual-dossier compaction applies only
+	# to the legacy five-step induction.
+	var compact := coach_active and (
+		(not bool(_first_clutch.get("route_first_lesson", false)) and _first_clutch_has_contextual_dossier())
 		or bool(_first_clutch.get("essential_only", false))
 	)
 	if compact != _first_clutch_compact:

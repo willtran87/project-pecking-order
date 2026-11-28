@@ -7,8 +7,5 @@
 # Baseline recorded 2026-11-27 on review-improvements (271/299 passing; the
 # nine save round-trip failures were fixed in the same pass).
 
-environmental_text_fit_test.gd          # ProgressCaption not parented to a signage fixture
-first_clutch_induction_test.gd          # route-correction and paused Priority stage coach expectations drifted
 office_detail_test.gd                   # real-time shadow budget for grounding props exceeded
-office_signage_test.gd                  # ProgressCaption billboard and career trophy label are not mounted signage
 presentation_smoke_test.gd              # torso rest height above chair seat and connected-body peck pose (palette check fixed)
