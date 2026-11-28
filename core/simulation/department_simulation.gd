@@ -56,11 +56,15 @@ enum ShiftPhase {
 const SHIFT_START_MINUTE := 8 * 60
 const SHIFT_END_MINUTE := 17 * 60
 const MINUTES_PER_TICK := 2
-const BASE_CLAIM_CAPACITY := 18
-const CLAIM_CAPACITY_PER_RECORDS_LEVEL := 6
-const BASE_WORK_PROGRESS := 3.2
+static var BASE_CLAIM_CAPACITY: int = BALANCE.base_claim_capacity
+static var CLAIM_CAPACITY_PER_RECORDS_LEVEL: int = BALANCE.claim_capacity_per_records_level
+static var BASE_WORK_PROGRESS: float = BALANCE.base_work_progress
 const MAX_UPGRADE_LEVEL := 5
 const SAVE_STATE_VERSION := 30
+## Balance numbers and economy tables live in a data file (see
+## SimulationBalance). The UPPER_CASE static vars below keep their historical
+## constant names; treat them as read-only.
+const BALANCE: SimulationBalance = preload("res://core/simulation/balance/default_balance.tres")
 const ECONOMIC_WATCH_ORDER: Array[StringName] = [
 	&"auto",
 	&"margin",
@@ -73,45 +77,38 @@ const MANAGER_ROSTER_VERSION := 1
 const FIRST_CLUTCH_REINVESTMENT_VERSION := 1
 const FIRST_CLUTCH_WORKER_ID := 0
 const FIRST_CLUTCH_REINVESTMENT_OFFER_LIMIT := 2
-const ORIENTATION_PROCUREMENT_MATCH_CAP_CENTS := 1800
+static var ORIENTATION_PROCUREMENT_MATCH_CAP_CENTS: int = BALANCE.orientation_procurement_match_cap_cents
 const FIRST_CLUTCH_BANK_CHOICE_ID: StringName = &"bank_fund"
 const MINIMUM_STAFF_COUNT := 3
 const MAXIMUM_STAFF_CAPACITY := 6
 const PROBATION_CAMPAIGN_SHIFTS := 5
 const GOLDEN_DOSSIER_FALLBACK_SHIFT := 3
 const FLOCK_RESTRUCTURING_SHIFT := 4
-const PECK_ASSIST_LIMIT := 3
-const PECK_ASSIST_WINDOW_START := 28.0
-const PECK_ASSIST_WINDOW_END := 88.0
-const PECK_ASSIST_IDEAL_PROGRESS := 62.0
-const PECK_ASSIST_GOLD_START := 58.0
-const PECK_ASSIST_GOLD_END := 66.0
-const ROUTING_MOMENTUM_PACE_MILESTONE := 2
-const ROUTING_MOMENTUM_PECK_MILESTONE := 3
-const ROUTING_MOMENTUM_GOLDEN_MILESTONE := 5
-const ROUTING_MOMENTUM_CELEBRATION_MILESTONE := 10
-const ROUTING_MOMENTUM_MASTERY_INTERVAL := 5
-const ROUTING_MOMENTUM_PACE_MULTIPLIER := 1.15
+static var PECK_ASSIST_LIMIT: int = BALANCE.peck_assist_limit
+static var PECK_ASSIST_WINDOW_START: float = BALANCE.peck_assist_window_start
+static var PECK_ASSIST_WINDOW_END: float = BALANCE.peck_assist_window_end
+static var PECK_ASSIST_IDEAL_PROGRESS: float = BALANCE.peck_assist_ideal_progress
+static var PECK_ASSIST_GOLD_START: float = BALANCE.peck_assist_gold_start
+static var PECK_ASSIST_GOLD_END: float = BALANCE.peck_assist_gold_end
+static var ROUTING_MOMENTUM_PACE_MILESTONE: int = BALANCE.routing_momentum_pace_milestone
+static var ROUTING_MOMENTUM_PECK_MILESTONE: int = BALANCE.routing_momentum_peck_milestone
+static var ROUTING_MOMENTUM_GOLDEN_MILESTONE: int = BALANCE.routing_momentum_golden_milestone
+static var ROUTING_MOMENTUM_CELEBRATION_MILESTONE: int = BALANCE.routing_momentum_celebration_milestone
+static var ROUTING_MOMENTUM_MASTERY_INTERVAL: int = BALANCE.routing_momentum_mastery_interval
+static var ROUTING_MOMENTUM_PACE_MULTIPLIER: float = BALANCE.routing_momentum_pace_multiplier
 ## Clock-driven snapshots publish several large planning projections that do not
 ## need to be rebuilt at the authoritative tick rate. Keep their visible age
 ## below two seconds while direct actions and explicit snapshot() reads remain
 ## exact. This removes repeated facility/campus quote construction from the
 ## accelerated simulation hot path without changing saved or economic state.
 const RUNTIME_PROJECTION_REFRESH_MSEC := 2_000
-const PECK_ASSIST_TIMING_PROFILES := {
-	&"standard": {"window_start": 28.0, "window_end": 88.0},
-	&"lenient": {"window_start": 22.0, "window_end": 92.0},
-	&"extended": {"window_start": 15.0, "window_end": 96.0},
-}
-const BASE_FEED_COST_CENTS := 600
-const FEED_COST_PER_ACTIVE_HEN_CENTS := 200
-const FACILITY_COST_PER_EXPANDED_SEAT_CENTS := 200
-const CAREER_SPONSORSHIP_COST_CENTS := 1200
+static var PECK_ASSIST_TIMING_PROFILES: Dictionary = _read_only(BALANCE.peck_assist_timing_profiles)
+static var BASE_FEED_COST_CENTS: int = BALANCE.base_feed_cost_cents
+static var FEED_COST_PER_ACTIVE_HEN_CENTS: int = BALANCE.feed_cost_per_active_hen_cents
+static var FACILITY_COST_PER_EXPANDED_SEAT_CENTS: int = BALANCE.facility_cost_per_expanded_seat_cents
+static var CAREER_SPONSORSHIP_COST_CENTS: int = BALANCE.career_sponsorship_cost_cents
 const LEGACY_FULL_ROSTER_FEED_CENTS := 1800
-const CAPACITY_UPGRADE_COSTS := {
-	4: 2500,
-	5: 5500,
-}
+static var CAPACITY_UPGRADE_COSTS: Dictionary = _read_only(BALANCE.capacity_upgrade_costs)
 const PACKING_ANNEX_ID: StringName = &"farmer_brand_packing_annex"
 const RECORDS_ANNEX_ID: StringName = &"records_annex"
 const FARM_MUTUAL_SERVICE_COOP_ID: StringName = &"farm_mutual_service_coop"
@@ -315,7 +312,7 @@ const FEED_PROCUREMENT_UNLOCK_DAYS: Array[int] = [4, 8, 12]
 const FEED_PROCUREMENT_OFFICE_CAPACITY_REQUIREMENTS: Array[int] = [4, 5, 6]
 const FEED_PROCUREMENT_ACTIVE_STAFF_REQUIREMENTS: Array[int] = [4, 5, 6]
 const FEED_PROCUREMENT_CAPACITY_SCOOPS: Array[int] = [0, 18, 36, 54]
-const FEED_BASE_SPOT_UNIT_PRICE_CENTS := 200
+static var FEED_BASE_SPOT_UNIT_PRICE_CENTS: int = BALANCE.feed_base_spot_unit_price_cents
 const FEED_CHARTER_LENGTH_SHIFTS := 3
 const FEED_PROCUREMENT_ORDER_LIMIT := 1
 const FARMER_RELATIONS_GALLERY_LEVEL_COSTS_CENTS: Array[int] = [9_000, 15_000, 24_000]
@@ -328,41 +325,7 @@ const FEED_PROCUREMENT_OFFER_ORDER: Array[StringName] = [
 	&"inspirational_bulk_mash",
 	&"fixed_future_reserve",
 ]
-const FEED_PROCUREMENT_OFFER_DEFINITIONS := {
-	&"local_whole_grain": {
-		"label": "LOCAL WHOLE GRAIN",
-		"description": "Buy one shift of traceable local grain. It costs more, keeps briefly, and leaves the flock visibly better fed.",
-		"required_level": 1,
-		"quantity_multiplier": 1,
-		"unit_price_basis_points": 12_500,
-		"shelf_shifts": 2,
-		"strain_basis_points": 9_200,
-		"morale_delta": 2,
-		"grievance_delta": 0,
-	},
-	&"inspirational_bulk_mash": {
-		"label": "INSPIRATIONAL BULK MASH",
-		"description": "Buy three shifts at a discount. The mash lasts longer, though the motivational branding does more for management than digestion.",
-		"required_level": 2,
-		"quantity_multiplier": 3,
-		"unit_price_basis_points": 8_500,
-		"shelf_shifts": 3,
-		"strain_basis_points": 10_500,
-		"morale_delta": 0,
-		"grievance_delta": 1,
-	},
-	&"fixed_future_reserve": {
-		"label": "FIXED FUTURE RESERVE",
-		"description": "Prepay four shifts at today's seasonal quote. The reserve is neutral feed, but it turns tomorrow's price into today's planning decision.",
-		"required_level": 3,
-		"quantity_multiplier": 4,
-		"unit_price_basis_points": 10_000,
-		"shelf_shifts": 4,
-		"strain_basis_points": 10_000,
-		"morale_delta": 0,
-		"grievance_delta": 0,
-	},
-}
+static var FEED_PROCUREMENT_OFFER_DEFINITIONS: Dictionary = _read_only(BALANCE.feed_procurement_offer_definitions)
 const FLOCK_RELATIONS_ACTION_ORDER: Array[StringName] = [
 	&"fund_remedy",
 	&"mediate",
@@ -400,13 +363,13 @@ const FLOCK_RELATIONS_ACTION_DEFINITIONS := {
 	},
 }
 const PACKING_CARTON_SIZE := 6
-const PACKING_VALUE_BONUS_PER_LEVEL := 0.04
-const PACKING_CARTON_BONUS_PER_LEVEL_CENTS := 300
+static var PACKING_VALUE_BONUS_PER_LEVEL: float = BALANCE.packing_value_bonus_per_level
+static var PACKING_CARTON_BONUS_PER_LEVEL_CENTS: int = BALANCE.packing_carton_bonus_per_level_cents
 const CONTRACT_BOARD_UNLOCK_DAY := 3
 const MARKET_CONTRACT_MAX_CLAIMS := 7
-const MARKET_STANDING_SUCCESS_POINTS := 2
-const MARKET_STANDING_BREACH_POINTS := 1
-const SERVICE_COOP_PREMIUM_BASIS_POINTS_PER_LEVEL := 5000
+static var MARKET_STANDING_SUCCESS_POINTS: int = BALANCE.market_standing_success_points
+static var MARKET_STANDING_BREACH_POINTS: int = BALANCE.market_standing_breach_points
+static var SERVICE_COOP_PREMIUM_BASIS_POINTS_PER_LEVEL: int = BALANCE.service_coop_premium_basis_points_per_level
 const SERVICE_COOP_LEVEL_STANDING_REQUIREMENTS: Array[int] = [2, 6, 12]
 const SERVICE_COOP_LEVEL_CLAIM_CAPACITY_REQUIREMENTS: Array[int] = [24, 30, 36]
 const SERVICE_COOP_LEVEL_ACTIVE_STAFF_REQUIREMENTS: Array[int] = [4, 5, 6]
@@ -416,10 +379,10 @@ const NEGOTIATION_ROOM_REQUIRED_SERVICE_COOP_LEVEL := 3
 const MARKET_SEASON_FIRST_DAY := 6
 const MARKET_SEASON_LENGTH_DAYS := 3
 const MARKET_SEASONS_PER_YEAR := 4
-const RESTED_FLOCK_WELFARE_MINIMUM := 72
+static var RESTED_FLOCK_WELFARE_MINIMUM: int = BALANCE.rested_flock_welfare_minimum
 const MARKET_PRICING_EXECUTIVE_REACH_REQUIREMENT := 3
 const MARKET_PRICING_EXECUTIVE_SATISFACTION_MINIMUM := 50
-const MARKET_PRICING_ESTIMATED_HANDLING_COST_CENTS := 125
+static var MARKET_PRICING_ESTIMATED_HANDLING_COST_CENTS: int = BALANCE.market_pricing_estimated_handling_cost_cents
 const MARKET_PRICING_PROFILE_ORDER: Array[StringName] = [
 	&"mutual_rate",
 	&"community_access_rate",
@@ -433,47 +396,7 @@ const MARKET_PRICING_OUTCOME_KEYS: Array[String] = [
 	"executive_select_rate_success",
 	"executive_select_rate_breach",
 ]
-const MARKET_PRICING_PROFILE_DEFINITIONS := {
-	&"mutual_rate": {
-		"label": "MUTUAL RATE",
-		"summary": "Keep the quoted premium and standard folder volume.",
-		"premium_basis_points": 0,
-		"volume_delta": 0,
-		"required_delta": 0,
-		"satisfaction_success_delta": 1,
-		"satisfaction_breach_delta": -3,
-		"reach_success_delta": 1,
-		"reach_breach_delta": -1,
-		"required_reach": 0,
-		"required_satisfaction": 0,
-	},
-	&"community_access_rate": {
-		"label": "COMMUNITY ACCESS RATE",
-		"summary": "Quote 20% less, accept one referred folder, and earn stronger claimant goodwill when fulfilled.",
-		"premium_basis_points": -2000,
-		"volume_delta": 1,
-		"required_delta": 1,
-		"satisfaction_success_delta": 4,
-		"satisfaction_breach_delta": -5,
-		"reach_success_delta": 3,
-		"reach_breach_delta": -2,
-		"required_reach": 0,
-		"required_satisfaction": 0,
-	},
-	&"executive_select_rate": {
-		"label": "EXECUTIVE SELECT RATE",
-		"summary": "Quote 30% more and serve one fewer folder, but spend claimant goodwill that must be rebuilt.",
-		"premium_basis_points": 3000,
-		"volume_delta": -1,
-		"required_delta": -1,
-		"satisfaction_success_delta": -2,
-		"satisfaction_breach_delta": -6,
-		"reach_success_delta": 0,
-		"reach_breach_delta": -3,
-		"required_reach": MARKET_PRICING_EXECUTIVE_REACH_REQUIREMENT,
-		"required_satisfaction": MARKET_PRICING_EXECUTIVE_SATISFACTION_MINIMUM,
-	},
-}
+static var MARKET_PRICING_PROFILE_DEFINITIONS: Dictionary = _read_only(BALANCE.market_pricing_profile_definitions)
 const MARKET_CONTRACT_CLAUSE_ORDER: Array[StringName] = [
 	&"standard_terms",
 	&"expedited_hatch_rider",
@@ -738,345 +661,13 @@ const FACILITY_ORDER: Array[StringName] = [
 	FARMER_RELATIONS_GALLERY_ID,
 	FARMGATE_DISPATCH_DEPOT_ID,
 ]
-const FACILITY_DEFINITIONS := {
-	&"candling_rework_bay": {
-		"name": "CANDLING & REWORK BAY",
-		"short_name": "CANDLING BAY",
-		"description": "A lit shell-inspection bench and dedicated return lane for cracked files.",
-		"cost_cents": 4000,
-		"daily_maintenance_cents": 300,
-		"max_level": 1,
-		"unlock_id": &"shell_quality_checks",
-		"unlock_requirement": "Complete the Shell Quality Checks milestone before commissioning this facility.",
-		"crack_modifier": -0.015,
-		"rework_speed_multiplier": 1.20,
-		"benefits": [
-			"-1.5% crack risk across the office",
-			"+20% processing speed for rework files",
-		],
-		"tradeoffs": [
-			"Adds $3.00 in maintenance to every shift",
-		],
-		"level_names": ["CANDLING BAY"],
-	},
-	PACKING_ANNEX_ID: {
-		"name": "FARMER BRAND PACKING ANNEX",
-		"short_name": "PACKING ANNEX",
-		"description": "An external packing wing where the flock fills cartons carrying somebody else's name.",
-		"level_costs_cents": [6000, 9500, 14000],
-		"maintenance_by_level_cents": [0, 300, 500, 800],
-		"max_level": 3,
-		"unlock_day": 3,
-		"unlock_requirement": "Complete two shifts to release the annex lease option.",
-		"value_bonus_per_level": PACKING_VALUE_BONUS_PER_LEVEL,
-		"carton_size": PACKING_CARTON_SIZE,
-		"carton_bonus_per_level_cents": PACKING_CARTON_BONUS_PER_LEVEL_CENTS,
-		"benefits": [
-			"+4% sound and golden egg value per level",
-			"Every six good eggs earns a $3.00 contract bonus per level",
-		],
-		"tradeoffs": [
-			"Daily annex maintenance rises to $3 / $5 / $8",
-			"Cracked eggs do not advance the branded carton",
-		],
-		"level_names": [
-			"MANUAL PACKING LINE",
-			"AUTOMATED SEALING",
-			"PREMIUM DISPATCH",
-		],
-	},
-	RECORDS_ANNEX_ID: {
-		"name": "LAYING RECORDS ANNEX",
-		"short_name": "RECORDS ANNEX",
-		"description": "A rolling file roost that lets the bureau retain more incoming peckwork than the flock may be able to finish.",
-		"level_costs_cents": [7000, 10500, 15500],
-		"maintenance_by_level_cents": [0, 400, 700, 1100],
-		"max_level": 3,
-		"unlock_day": 3,
-		"unlock_requirement": "Complete two shifts to release the east-parcel records lease.",
-		"claim_capacity_per_level": CLAIM_CAPACITY_PER_RECORDS_LEVEL,
-		"benefits": [
-			"+6 live file capacity per level",
-			"Retains file demand that would otherwise leave the farm",
-		],
-		"tradeoffs": [
-			"Daily archive maintenance rises to $4 / $7 / $11",
-			"More retained files can become overdue when the flock is understaffed",
-		],
-		"level_names": [
-			"ROLLING RECORDS FLOOR",
-			"PNEUMATIC TRIAGE",
-			"PERMANENT RETENTION VAULT",
-		],
-	},
-	FARM_MUTUAL_SERVICE_COOP_ID: {
-		"name": "FARM MUTUAL SERVICE COOP",
-		"short_name": "SERVICE COOP",
-		"description": "A cumulative client-service counter where Farm Mutual converts successful binders into better-paid public confidence.",
-		"level_costs_cents": [7500, 12000, 18000],
-		"maintenance_by_level_cents": [0, 300, 600, 900],
-		"max_level": 3,
-		"unlock_day": CONTRACT_BOARD_UNLOCK_DAY,
-		"unlock_requirement": "Earn Bronze Farm Mutual standing and commission the required records and staffing infrastructure.",
-		"premium_basis_points_per_level": SERVICE_COOP_PREMIUM_BASIS_POINTS_PER_LEVEL,
-		"standing_requirements": SERVICE_COOP_LEVEL_STANDING_REQUIREMENTS,
-		"claim_capacity_requirements": SERVICE_COOP_LEVEL_CLAIM_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": SERVICE_COOP_LEVEL_ACTIVE_STAFF_REQUIREMENTS,
-		"benefits": [
-			"Successful Farm Mutual premiums rise by 50% of their base value per level",
-			"Each cumulative tier makes the bureau's client standing physically visible",
-		],
-		"tradeoffs": [
-			"Daily client-service upkeep rises to $3 / $6 / $9",
-			"The bonus pays only when the flock fulfills the signed binder",
-		],
-		"level_names": [
-			"BRONZE CLIENT SEAL DESK",
-			"SILVER TIMED DISPATCH HUTCH",
-			"GOLD ACCOUNT GALLERY",
-		],
-	},
-	FARM_MUTUAL_NEGOTIATION_ROOM_ID: {
-		"name": "FARM MUTUAL NEGOTIATION ROOM",
-		"short_name": "NEGOTIATION ROOM",
-		"description": "A sealed underwriting room where Gold-standing bureaus may sign one operational rider per Farm Mutual binder.",
-		"cost_cents": 24000,
-		"daily_maintenance_cents": 1200,
-		"max_level": 1,
-		"unlock_day": NEGOTIATION_ROOM_UNLOCK_DAY,
-		"unlock_requirement": "Reach Day 6, retain Gold Farm Mutual standing, and commission Service Coop level 3.",
-		"required_market_standing": NEGOTIATION_ROOM_REQUIRED_STANDING,
-		"required_service_coop_level": NEGOTIATION_ROOM_REQUIRED_SERVICE_COOP_LEVEL,
-		"benefits": [
-			"Unlocks one negotiated clause per Farm Mutual binder",
-			"Makes schedule, specialty, or welfare risk an explicit signed choice",
-		],
-		"tradeoffs": [
-			"Costs $240.00 in capital and adds $12.00 daily upkeep",
-			"Every negotiated advantage carries an authored premium and breach adjustment",
-		],
-		"level_names": ["GOLD UNDERWRITING TABLE"],
-	},
-	WELLNESS_NEST_ID: {
-		"name": "WELLNESS NEST",
-		"short_name": "WELLNESS NEST",
-		"description": "A cumulative recovery suite where rested hens are measured closely enough to justify a larger clutch target.",
-		"level_costs_cents": WELLNESS_NEST_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": WELLNESS_NEST_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": WELLNESS_NEST_UNLOCK_DAYS[0],
-		"unlock_days": WELLNESS_NEST_UNLOCK_DAYS,
-		"office_capacity_requirements": WELLNESS_NEST_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": WELLNESS_NEST_ACTIVE_STAFF_REQUIREMENTS,
-		"unlock_requirement": "Reach the tier's filing day and maintain the required authorized desks and active flock.",
-		"benefits": [
-			"Reduces real fatigue and stress gained while pecking",
-			"Improves break and overnight recovery without adding a welfare score bonus",
-		],
-		"tradeoffs": [
-			"Daily care upkeep rises to $5 / $9 / $14",
-			"Each commissioned tier adds one file to the next-shift clutch target",
-		],
-		"level_names": [
-			"QUIET NEST CUBBIES",
-			"ROTATING RECOVERY ROOM",
-			"RESTED FLOCK SUITE",
-		],
-	},
-	TRAINING_ROOST_ID: {
-		"name": "TRAINING ROOST",
-		"short_name": "TRAINING ROOST",
-		"description": "A cumulative credentialing wing that makes development cheaper and faster while promotions raise the permanent wage bill.",
-		"level_costs_cents": TRAINING_ROOST_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": TRAINING_ROOST_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": TRAINING_ROOST_UNLOCK_DAYS[0],
-		"unlock_days": TRAINING_ROOST_UNLOCK_DAYS,
-		"office_capacity_requirements": TRAINING_ROOST_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": TRAINING_ROOST_ACTIVE_STAFF_REQUIREMENTS,
-		"career_level_requirements": TRAINING_ROOST_CAREER_LEVEL_REQUIREMENTS,
-		"unlock_requirement": "Match this tier's Wellness Nest, authorized desks, active flock, and career accreditation.",
-		"benefits": [
-			"Reduces Career Sponsorship Feed Fund cost per tier",
-			"Removes more of the pending-training work penalty and adds coaching XP",
-		],
-		"tradeoffs": [
-			"Daily credential upkeep rises to $6 / $10 / $16",
-			"Faster promotions and completed secondary credentials raise payroll",
-		],
-		"level_names": [
-			"PRACTICE TERMINAL",
-			"CROSS-LANE CLASSROOM",
-			"CREDENTIAL GALLERY",
-		],
-	},
-	ROOSTER_OPERATIONS_OFFICE_ID: {
-		"name": "ROOSTER OPERATIONS OFFICE",
-		"short_name": "ROOSTER OFFICE",
-		"description": "A cumulative management pod that expands flock check-ins while converting every occupied desk into a visible supervision record.",
-		"level_costs_cents": ROOSTER_OPERATIONS_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": ROOSTER_OPERATIONS_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": ROOSTER_OPERATIONS_UNLOCK_DAYS[0],
-		"unlock_days": ROOSTER_OPERATIONS_UNLOCK_DAYS,
-		"office_capacity_requirements": ROOSTER_OPERATIONS_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": ROOSTER_OPERATIONS_ACTIVE_STAFF_REQUIREMENTS,
-		"unlock_requirement": "Reach the tier's filing day and maintain the required authorized desks and active flock.",
-		"benefits": [
-			"Adds one consequential flock check-in per tier",
-			"Makes management span and daily pressure visible instead of implicit",
-		],
-		"tradeoffs": [
-			"Supervisor payroll rises to $5 / $8 / $12 in addition to office upkeep",
-			"Daily surveillance raises hen stress, grievance, and flock solidarity",
-		],
-		"level_names": [
-			"SHIFT BOARD PERCH",
-			"GLASS SUPERVISION POD",
-			"COMMAND ROOST GALLERY",
-		],
-	},
-	IT_COOP_ID: {
-		"name": "IT COOP",
-		"short_name": "IT COOP",
-		"description": "A cumulative repair and dispatch wing that assists AUTO peckwork while enlarging the ledger's maintenance and compliance surface.",
-		"level_costs_cents": IT_COOP_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": IT_COOP_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": IT_COOP_UNLOCK_DAYS[0],
-		"unlock_days": IT_COOP_UNLOCK_DAYS,
-		"office_capacity_requirements": IT_COOP_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": IT_COOP_ACTIVE_STAFF_REQUIREMENTS,
-		"unlock_requirement": "Match this tier's Records Annex and Rooster Office while maintaining the required desks and active flock.",
-		"benefits": [
-			"Accelerates AUTO-enrolled peckwork and improves deadline triage per tier",
-			"AUTO recognizes accredited secondary specialties from level one",
-		],
-		"tradeoffs": [
-			"Daily systems upkeep rises to $10 / $17 / $26",
-			"Automation creates recurring compliance exposure and costlier Ledger Molt repairs",
-		],
-		"level_names": [
-			"CABLE & REPAIR BENCH",
-			"PREDICTIVE DISPATCH RACK",
-			"AUTOMATED FILE SORTER",
-		],
-	},
-	FLOCK_RELATIONS_OFFICE_ID: {
-		"name": "FLOCK RELATIONS OFFICE",
-		"short_name": "FLOCK RELATIONS",
-		"description": "A cumulative casework suite where workplace harm becomes an orderly management file with a daily disposition limit.",
-		"level_costs_cents": FLOCK_RELATIONS_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": FLOCK_RELATIONS_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": FLOCK_RELATIONS_UNLOCK_DAYS[0],
-		"unlock_days": FLOCK_RELATIONS_UNLOCK_DAYS,
-		"office_capacity_requirements": FLOCK_RELATIONS_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": FLOCK_RELATIONS_ACTIVE_STAFF_REQUIREMENTS,
-		"unlock_requirement": "Match this tier's Rooster Office and Wellness Nest while maintaining the required desks and active flock.",
-		"benefits": [
-			"Adds one open workplace-case slot and one review disposition per tier",
-			"Makes pay disputes, burnout, surveillance, automation, and stolen-credit consequences actionable",
-		],
-		"tradeoffs": [
-			"Daily casework upkeep rises to $5 / $9 / $15",
-			"Unresolved files lower compliance, strengthen solidarity, and deepen the subject's grievance",
-		],
-		"level_names": [
-			"OPEN-NEST CASE INTAKE",
-			"MEDIATION & PIP ROOM",
-			"MANDATORY ARBITRATION ROOST",
-		],
-	},
-	FEED_PROCUREMENT_COOP_ID: {
-		"name": "FLOCK PROVISIONS CO-OP",
-		"short_name": "PROVISIONS CO-OP",
-		"description": "A cumulative grain-buying office that converts the flock's automatic daily feed bill into visible seasonal inventory, shortage, and spoilage decisions.",
-		"level_costs_cents": FEED_PROCUREMENT_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": FEED_PROCUREMENT_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": FEED_PROCUREMENT_UNLOCK_DAYS[0],
-		"unlock_days": FEED_PROCUREMENT_UNLOCK_DAYS,
-		"office_capacity_requirements": FEED_PROCUREMENT_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": FEED_PROCUREMENT_ACTIVE_STAFF_REQUIREMENTS,
-		"unlock_requirement": "Reach the tier's filing day and maintain the required authorized desks and active flock.",
-		"benefits": [
-			"Stores 18 / 36 / 54 scoops of feed in deterministic FIFO lots",
-			"Unlocks local grain, bulk mash, and fixed-price reserve orders",
-		],
-		"tradeoffs": [
-			"Daily co-op upkeep rises to $4 / $8 / $13",
-			"Prepaid grain can spoil, while every uncovered scoop is bought automatically at the seasonal spot quote",
-		],
-		"level_names": [
-			"RECEIVING HOPPER",
-			"DRY GRAIN RESERVE",
-			"FEED FUTURES DESK",
-		],
-	},
-	FARMER_RELATIONS_GALLERY_ID: {
-		"name": "HARVEST CREDIT GALLERY",
-		"short_name": "CREDIT GALLERY",
-		"description": "A cumulative press gallery that turns verified flock output into public standing, paid publicity contracts, and increasingly selective authorship.",
-		"level_costs_cents": FARMER_RELATIONS_GALLERY_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": FARMER_RELATIONS_GALLERY_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": FARMER_RELATIONS_GALLERY_UNLOCK_DAYS[0],
-		"unlock_days": FARMER_RELATIONS_GALLERY_UNLOCK_DAYS,
-		"office_capacity_requirements": FARMER_RELATIONS_GALLERY_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": FARMER_RELATIONS_GALLERY_ACTIVE_STAFF_REQUIREMENTS,
-		"packing_annex_level_requirements": [1, 2, 3],
-		"unlock_requirement": "Reach the tier's filing day, match its Packing Annex, and maintain the required authorized desks and active flock.",
-		"benefits": [
-			"Files one evidence-bound publicity contract after every completed shift",
-			"Higher tiers improve per-egg and golden-result placement rates",
-		],
-		"tradeoffs": [
-			"Daily gallery upkeep rises to $5 / $9 / $15",
-			"Public authorship changes flock trust, grievance, compliance, quota pressure, and who receives the credit",
-		],
-		"level_names": [
-			"BASKET PRESS DESK",
-			"CLUTCH RESULTS WALL",
-			"EXECUTIVE HARVEST STAGE",
-		],
-	},
-	FARMGATE_DISPATCH_DEPOT_ID: {
-		"name": "FARMGATE DISPATCH DEPOT",
-		"short_name": "FARMGATE DEPOT",
-		"description": "A cumulative cold-chain and route office where finished flock output waits under the farmer's shipping authority.",
-		"level_costs_cents": FARMGATE_DISPATCH_LEVEL_COSTS_CENTS,
-		"maintenance_by_level_cents": FARMGATE_DISPATCH_MAINTENANCE_BY_LEVEL_CENTS,
-		"max_level": 3,
-		"unlock_day": FARMGATE_DISPATCH_UNLOCK_DAYS[0],
-		"unlock_days": FARMGATE_DISPATCH_UNLOCK_DAYS,
-		"office_capacity_requirements": FARMGATE_DISPATCH_OFFICE_CAPACITY_REQUIREMENTS,
-		"active_staff_requirements": FARMGATE_DISPATCH_ACTIVE_STAFF_REQUIREMENTS,
-		"packing_annex_level_requirements": FARMGATE_DISPATCH_PACKING_LEVEL_REQUIREMENTS,
-		"gallery_level_requirements": FARMGATE_DISPATCH_GALLERY_LEVEL_REQUIREMENTS,
-		"harvest_credit_standing_requirements": FARMGATE_DISPATCH_STANDING_REQUIREMENTS,
-		"unlock_requirement": "Reach the tier's filing day, match its Packing Annex and Harvest Credit Gallery, and earn the required public standing.",
-		"benefits": [
-			"Stores 12 / 24 / 42 finished eggs in immutable FIFO lots",
-			"Dispatches 8 / 16 / 24 eggs by county route, with a level-three regional showcase option",
-		],
-		"tradeoffs": [
-			"Daily cold-chain upkeep rises to $7 / $13 / $22",
-			"Unsold eggs incur carrying cost, expire, and can be sold at a discount when storage overflows",
-		],
-		"level_names": [
-			"ROADSIDE LOADING SHED",
-			"CHILLED COUNTY DOCK",
-			"REGIONAL ROUTE FLEET",
-		],
-	},
-}
+static var FACILITY_DEFINITIONS: Dictionary = _read_only(BALANCE.facility_definitions)
 const AUTO_ASSIGNMENT: StringName = &"auto"
-const SPECIALTY_SPEED_MULTIPLIER := 1.18
-const MISMATCH_SPEED_MULTIPLIER := 0.88
-const SPECIALTY_CRACK_MODIFIER := -0.04
-const MISMATCH_CRACK_MODIFIER := 0.035
-const AUTO_SPECIALTY_GRACE_MINUTES := 180
+static var SPECIALTY_SPEED_MULTIPLIER: float = BALANCE.specialty_speed_multiplier
+static var MISMATCH_SPEED_MULTIPLIER: float = BALANCE.mismatch_speed_multiplier
+static var SPECIALTY_CRACK_MODIFIER: float = BALANCE.specialty_crack_modifier
+static var MISMATCH_CRACK_MODIFIER: float = BALANCE.mismatch_crack_modifier
+static var AUTO_SPECIALTY_GRACE_MINUTES: int = BALANCE.auto_specialty_grace_minutes
 const CAMPAIGN_UNLOCKS: Array[StringName] = [
 	&"welfare_breaks",
 	&"shell_quality_checks",
@@ -1137,7 +728,7 @@ const CLAIM_LANE_DEFINITIONS := {
 		"operational_tradeoff": "CLAIMANT-PATH AUDIT TRAIL: clean closure adds +0.7 audit order; cracked closure loses an extra 1.0.",
 	},
 }
-const CLAIM_RESOLUTION_CUTOFF_PROGRESS := 55.0
+static var CLAIM_RESOLUTION_CUTOFF_PROGRESS: float = BALANCE.claim_resolution_cutoff_progress
 const CLAIM_RESOLUTION_CHOICE_IDS: Array[StringName] = [
 	&"settle",
 	&"deny",
@@ -1209,9 +800,9 @@ const FLOCK_PETITION_TYPES: Array[StringName] = [
 	&"safe_pace",
 	&"credit_in_writing",
 ]
-const WORK_TO_RULE_SOLIDARITY_THRESHOLD := 45.0
-const WORK_TO_RULE_WORK_MULTIPLIER := 0.82
-const WORK_TO_RULE_CRACK_MODIFIER := -0.06
+static var WORK_TO_RULE_SOLIDARITY_THRESHOLD: float = BALANCE.work_to_rule_solidarity_threshold
+static var WORK_TO_RULE_WORK_MULTIPLIER: float = BALANCE.work_to_rule_work_multiplier
+static var WORK_TO_RULE_CRACK_MODIFIER: float = BALANCE.work_to_rule_crack_modifier
 const FLOCK_PETITION_DEFINITIONS := {
 	&"specialty_respect": {
 		"title": "A HEN REQUESTS HER OWN KIND OF PECKWORK",
@@ -1243,52 +834,7 @@ const DIRECTIVE_ORDER: Array[StringName] = [
 	&"shell_assurance",
 	&"sustainable_flock",
 ]
-const DIRECTIVE_DEFINITIONS := {
-	&"record_harvest": {
-		"name": "RECORD HARVEST INITIATIVE",
-		"short_name": "HARVEST",
-		"tagline": "Today's wellness is tomorrow's accounting problem.",
-		"preview": "+10% work speed  ·  +20% strain  ·  +4% crack risk",
-		"outcome": "Record Harvest authorized. Throughput now outranks shell integrity.",
-		"work_multiplier": 1.10,
-		"fatigue_multiplier": 1.20,
-		"stress_multiplier": 1.20,
-		"morale_drain_multiplier": 1.0,
-		"crack_modifier": 0.04,
-		"feed_delta_cents": 0,
-		"tone": &"danger",
-	},
-	&"shell_assurance": {
-		"name": "SHELL ASSURANCE PROTOCOL",
-		"short_name": "ASSURANCE",
-		"tagline": "Nothing leaves the nest until Compliance can admire it.",
-		"preview": "-7% work speed  ·  -5% crack risk  ·  +3 obedience",
-		"outcome": "Shell Assurance authorized. The clutch will be slower and harder to dispute.",
-		"work_multiplier": 0.93,
-		"fatigue_multiplier": 1.0,
-		"stress_multiplier": 1.0,
-		"morale_drain_multiplier": 1.0,
-		"crack_modifier": -0.05,
-		"feed_delta_cents": 0,
-		"compliance_delta": 3.0,
-		"tone": &"quality",
-	},
-	&"sustainable_flock": {
-		"name": "SUSTAINABLE FLOCK STANDARD",
-		"short_name": "FLOCK CARE",
-		"tagline": "An evidence-based investment in continued laying capacity.",
-		"preview": "-3% work speed  ·  -30% strain  ·  daily feed +$6",
-		"outcome": "Sustainable Flock authorized. Continued laying has been provisionally funded.",
-		"work_multiplier": 0.97,
-		"fatigue_multiplier": 0.70,
-		"stress_multiplier": 0.70,
-		"morale_drain_multiplier": 0.60,
-		"crack_modifier": 0.0,
-		"feed_delta_cents": 600,
-		"worker_stress_delta": -4.0,
-		"tone": &"care",
-	},
-}
+static var DIRECTIVE_DEFINITIONS: Dictionary = _read_only(BALANCE.directive_definitions)
 const LEGACY_INCIDENT_ORDER: Array[StringName] = [
 	&"ledger_molt",
 	&"wellness_request",
@@ -1923,29 +1469,7 @@ const INCIDENT_DEFINITIONS := {
 	},
 }
 const UPGRADE_ORDER: Array[StringName] = [&"peckwork_tools", &"shell_lamp", &"nest_cushion"]
-const UPGRADE_DEFINITIONS := {
-	&"peckwork_tools": {
-		"name": "BEAK-FRIENDLY KEYCAPS",
-		"short_name": "KEYCAPS",
-		"description": "+8% work speed / level",
-		"base_cost_cents": 2500,
-		"growth": 1.55,
-	},
-	&"shell_lamp": {
-		"name": "SHELL INTEGRITY LAMP",
-		"short_name": "QA LAMP",
-		"description": "-2.5% crack risk / level",
-		"base_cost_cents": 3200,
-		"growth": 1.50,
-	},
-	&"nest_cushion": {
-		"name": "ERGONOMIC NEST PAD",
-		"short_name": "NEST PAD",
-		"description": "-10% strain gain / level",
-		"base_cost_cents": 2800,
-		"growth": 1.52,
-	},
-}
+static var UPGRADE_DEFINITIONS: Dictionary = _read_only(BALANCE.upgrade_definitions)
 const WORKER_NAMES: Array[String] = [
 	"Mabel",
 	"Pip",
@@ -2366,11 +1890,7 @@ const SENIOR_QUARTER_POLICY_IDS: Array[StringName] = [
 	&"flock_dividend",
 	&"harvest_forecast",
 ]
-const SENIOR_QUARTER_POLICY_COSTS := {
-	&"merit_grants": 1200,
-	&"flock_dividend": 2400,
-	&"harvest_forecast": 0,
-}
+static var SENIOR_QUARTER_POLICY_COSTS: Dictionary = _read_only(BALANCE.senior_quarter_policy_costs)
 const SENIOR_QUARTER_POLICY_STYLES := {
 	&"merit_grants": &"individual_merit",
 	&"flock_dividend": &"shared_scoop",
@@ -6396,15 +5916,14 @@ func routing_momentum_snapshot() -> Dictionary:
 			if routing_momentum_chain < milestone:
 				next_milestone = milestone
 				break
-		match next_milestone:
-			ROUTING_MOMENTUM_PACE_MILESTONE:
-				next_reward = "PACE +15%"
-			ROUTING_MOMENTUM_PECK_MILESTONE:
-				next_reward = "PECK RECHARGE"
-			ROUTING_MOMENTUM_GOLDEN_MILESTONE:
-				next_reward = "GOLDEN FILE"
-			ROUTING_MOMENTUM_CELEBRATION_MILESTONE:
-				next_reward = "TEAM LIFT"
+		if next_milestone == ROUTING_MOMENTUM_PACE_MILESTONE:
+			next_reward = "PACE +15%"
+		elif next_milestone == ROUTING_MOMENTUM_PECK_MILESTONE:
+			next_reward = "PECK RECHARGE"
+		elif next_milestone == ROUTING_MOMENTUM_GOLDEN_MILESTONE:
+			next_reward = "GOLDEN FILE"
+		elif next_milestone == ROUTING_MOMENTUM_CELEBRATION_MILESTONE:
+			next_reward = "TEAM LIFT"
 	else:
 		# Once the authored reward ladder is mastered, the existing persistent
 		# best chain becomes the progression. Rebuild the exact prior record after
@@ -6628,121 +6147,120 @@ func _apply_routing_momentum_milestone(
 	chain: int,
 	previous_best_chain: int = -1,
 ) -> Dictionary:
-	match chain:
-		ROUTING_MOMENTUM_PACE_MILESTONE:
-			return {
-				"id": &"pace",
-				"label": "PACE +15%",
-				"description": "Best-fit routed work now moves 15% faster while the flow holds.",
-			}
-		ROUTING_MOMENTUM_PECK_MILESTONE:
-			var charges_before := _peck_assist_charges_available()
-			var limit_before := _peck_assist_charge_limit()
-			if peck_assists_used_today > 0:
-				peck_assists_used_today -= 1
-				routing_momentum_peck_recharges_used_today += 1
-			elif routing_momentum_peck_recharge_bank <= 0:
-				routing_momentum_peck_recharge_bank = 1
-			var charges_after := _peck_assist_charges_available()
-			var limit_after := _peck_assist_charge_limit()
-			var refilled := charges_after > charges_before
-			return {
-				"id": &"peck_recharge",
-				"label": "PECK +1" if refilled else "PECK READY",
-				"description": (
-					"One Priority Peck was restored or banked."
-					if refilled else
-					"The Priority Peck reserve was already full."
-				),
-				"charges_before": charges_before,
-				"charges_after": charges_after,
-				"limit_before": limit_before,
-				"limit_after": limit_after,
-				"refilled": refilled,
-				"banked": routing_momentum_peck_recharge_bank > 0,
-			}
-		ROUTING_MOMENTUM_GOLDEN_MILESTONE:
-			routing_momentum_golden_charges = 1
-			var target := _bind_routing_golden_target()
-			return {
-				"id": &"golden_file",
-				"label": "GOLD SEALED" if not target.is_empty() else "GOLD READY",
-				"description": (
-					"File #%04d is sealed golden through grading." % int(target.get("claim_id", 0))
-					if not target.is_empty() else
-					"The next active file receives the golden seal."
-				),
-				"target": target.duplicate(true),
-			}
-		ROUTING_MOMENTUM_CELEBRATION_MILESTONE:
-			var affected_workers: Array[Dictionary] = []
-			for affected_worker in workers:
-				if not affected_worker.employed:
-					continue
-				affected_workers.append({
-					"worker_id": affected_worker.id,
-					"worker_name": affected_worker.display_name,
-					"morale_before": affected_worker.morale,
-					"stress_before": affected_worker.stress,
-					"fatigue_before": affected_worker.fatigue,
-				})
-			_adjust_workers(3.0, -2.0, -1.0)
-			for affected_index in affected_workers.size():
-				var affected := affected_workers[affected_index]
-				var affected_worker_id := int(affected.get("worker_id", -1))
-				if affected_worker_id < 0 or affected_worker_id >= workers.size():
-					continue
-				var affected_worker := workers[affected_worker_id]
-				affected["morale_after"] = affected_worker.morale
-				affected["stress_after"] = affected_worker.stress
-				affected["fatigue_after"] = affected_worker.fatigue
-				affected["morale_delta"] = affected_worker.morale - float(affected.get("morale_before", 0.0))
-				affected["stress_delta"] = affected_worker.stress - float(affected.get("stress_before", 0.0))
-				affected["fatigue_delta"] = affected_worker.fatigue - float(affected.get("fatigue_before", 0.0))
-				affected_workers[affected_index] = affected
-			var solidarity_before := solidarity
-			solidarity = minf(100.0, solidarity + 1.0)
-			var standard_deltas := true
-			var affected_summaries: Array[String] = []
-			for affected in affected_workers:
-				var morale_delta := float(affected.get("morale_delta", 0.0))
-				var stress_delta := float(affected.get("stress_delta", 0.0))
-				var fatigue_delta := float(affected.get("fatigue_delta", 0.0))
-				standard_deltas = (
-					standard_deltas
-					and is_equal_approx(morale_delta, 3.0)
-					and is_equal_approx(stress_delta, -2.0)
-					and is_equal_approx(fatigue_delta, -1.0)
-				)
-				affected_summaries.append("%s: morale %s%d, stress %s%d, fatigue %s%d" % [
-					String(affected.get("worker_name", "Hen")),
-					"+" if morale_delta >= 0.0 else "",
-					roundi(morale_delta),
-					"+" if stress_delta >= 0.0 else "",
-					roundi(stress_delta),
-					"+" if fatigue_delta >= 0.0 else "",
-					roundi(fatigue_delta),
-				])
-			var solidarity_delta := solidarity - solidarity_before
-			return {
-				"id": &"team_lift",
-				"label": "ALL +3 / -2 / -1" if standard_deltas else "ALL LIFTED",
-				"description": (
-					"Every employed hen: morale +3, stress -2, fatigue -1."
-					if standard_deltas else
-					"Every employed hen improved; exact capped deltas are retained per hen."
-				),
-				"accessible_text": "Team Lift. %s; solidarity %s%d." % [
-					"; ".join(affected_summaries),
-					"+" if solidarity_delta >= 0.0 else "",
-					roundi(solidarity_delta),
-				],
-				"affected_workers": affected_workers,
-				"affected_count": affected_workers.size(),
-				"solidarity_before": solidarity_before,
-				"solidarity_after": solidarity,
-				"solidarity_delta": solidarity_delta,
-			}
+	if chain == ROUTING_MOMENTUM_PACE_MILESTONE:
+		return {
+			"id": &"pace",
+			"label": "PACE +15%",
+			"description": "Best-fit routed work now moves 15% faster while the flow holds.",
+		}
+	elif chain == ROUTING_MOMENTUM_PECK_MILESTONE:
+		var charges_before := _peck_assist_charges_available()
+		var limit_before := _peck_assist_charge_limit()
+		if peck_assists_used_today > 0:
+			peck_assists_used_today -= 1
+			routing_momentum_peck_recharges_used_today += 1
+		elif routing_momentum_peck_recharge_bank <= 0:
+			routing_momentum_peck_recharge_bank = 1
+		var charges_after := _peck_assist_charges_available()
+		var limit_after := _peck_assist_charge_limit()
+		var refilled := charges_after > charges_before
+		return {
+			"id": &"peck_recharge",
+			"label": "PECK +1" if refilled else "PECK READY",
+			"description": (
+				"One Priority Peck was restored or banked."
+				if refilled else
+				"The Priority Peck reserve was already full."
+			),
+			"charges_before": charges_before,
+			"charges_after": charges_after,
+			"limit_before": limit_before,
+			"limit_after": limit_after,
+			"refilled": refilled,
+			"banked": routing_momentum_peck_recharge_bank > 0,
+		}
+	elif chain == ROUTING_MOMENTUM_GOLDEN_MILESTONE:
+		routing_momentum_golden_charges = 1
+		var target := _bind_routing_golden_target()
+		return {
+			"id": &"golden_file",
+			"label": "GOLD SEALED" if not target.is_empty() else "GOLD READY",
+			"description": (
+				"File #%04d is sealed golden through grading." % int(target.get("claim_id", 0))
+				if not target.is_empty() else
+				"The next active file receives the golden seal."
+			),
+			"target": target.duplicate(true),
+		}
+	elif chain == ROUTING_MOMENTUM_CELEBRATION_MILESTONE:
+		var affected_workers: Array[Dictionary] = []
+		for affected_worker in workers:
+			if not affected_worker.employed:
+				continue
+			affected_workers.append({
+				"worker_id": affected_worker.id,
+				"worker_name": affected_worker.display_name,
+				"morale_before": affected_worker.morale,
+				"stress_before": affected_worker.stress,
+				"fatigue_before": affected_worker.fatigue,
+			})
+		_adjust_workers(3.0, -2.0, -1.0)
+		for affected_index in affected_workers.size():
+			var affected := affected_workers[affected_index]
+			var affected_worker_id := int(affected.get("worker_id", -1))
+			if affected_worker_id < 0 or affected_worker_id >= workers.size():
+				continue
+			var affected_worker := workers[affected_worker_id]
+			affected["morale_after"] = affected_worker.morale
+			affected["stress_after"] = affected_worker.stress
+			affected["fatigue_after"] = affected_worker.fatigue
+			affected["morale_delta"] = affected_worker.morale - float(affected.get("morale_before", 0.0))
+			affected["stress_delta"] = affected_worker.stress - float(affected.get("stress_before", 0.0))
+			affected["fatigue_delta"] = affected_worker.fatigue - float(affected.get("fatigue_before", 0.0))
+			affected_workers[affected_index] = affected
+		var solidarity_before := solidarity
+		solidarity = minf(100.0, solidarity + 1.0)
+		var standard_deltas := true
+		var affected_summaries: Array[String] = []
+		for affected in affected_workers:
+			var morale_delta := float(affected.get("morale_delta", 0.0))
+			var stress_delta := float(affected.get("stress_delta", 0.0))
+			var fatigue_delta := float(affected.get("fatigue_delta", 0.0))
+			standard_deltas = (
+				standard_deltas
+				and is_equal_approx(morale_delta, 3.0)
+				and is_equal_approx(stress_delta, -2.0)
+				and is_equal_approx(fatigue_delta, -1.0)
+			)
+			affected_summaries.append("%s: morale %s%d, stress %s%d, fatigue %s%d" % [
+				String(affected.get("worker_name", "Hen")),
+				"+" if morale_delta >= 0.0 else "",
+				roundi(morale_delta),
+				"+" if stress_delta >= 0.0 else "",
+				roundi(stress_delta),
+				"+" if fatigue_delta >= 0.0 else "",
+				roundi(fatigue_delta),
+			])
+		var solidarity_delta := solidarity - solidarity_before
+		return {
+			"id": &"team_lift",
+			"label": "ALL +3 / -2 / -1" if standard_deltas else "ALL LIFTED",
+			"description": (
+				"Every employed hen: morale +3, stress -2, fatigue -1."
+				if standard_deltas else
+				"Every employed hen improved; exact capped deltas are retained per hen."
+			),
+			"accessible_text": "Team Lift. %s; solidarity %s%d." % [
+				"; ".join(affected_summaries),
+				"+" if solidarity_delta >= 0.0 else "",
+				roundi(solidarity_delta),
+			],
+			"affected_workers": affected_workers,
+			"affected_count": affected_workers.size(),
+			"solidarity_before": solidarity_before,
+			"solidarity_after": solidarity,
+			"solidarity_delta": solidarity_delta,
+		}
 	if (
 		chain > ROUTING_MOMENTUM_CELEBRATION_MILESTONE
 		and chain % ROUTING_MOMENTUM_MASTERY_INTERVAL == 0
@@ -10755,15 +10273,7 @@ func publish_current_snapshot() -> void:
 
 
 ## Feed party tuning in one place: designers change numbers here, not in logic.
-const FEED_PARTY_TUNING := {
-	"cost_cents": 2000,
-	"morale_gain": 10.0,
-	"stress_relief": 8.0,
-	"relationship_trust_delta": 2.0,
-	"relationship_grievance_delta": -2.0,
-	"executive_confidence_gain": 2.0,
-	"solidarity_gain": 1.5,
-}
+static var FEED_PARTY_TUNING: Dictionary = _read_only(BALANCE.feed_party_tuning)
 
 
 func fund_feed_party() -> bool:
@@ -14384,3 +13894,13 @@ func _format_time(total_minutes: int) -> String:
 	if display_hour == 0:
 		display_hour = 12
 	return "%d:%02d %s" % [display_hour, minutes, suffix]
+
+## Deeply freezes a balance table so gameplay code cannot mutate shared tuning.
+static func _read_only(table: Dictionary) -> Dictionary:
+	for value: Variant in table.values():
+		if value is Dictionary:
+			_read_only(value as Dictionary)
+		elif value is Array:
+			(value as Array).make_read_only()
+	table.make_read_only()
+	return table

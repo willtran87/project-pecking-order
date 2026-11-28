@@ -1,0 +1,432 @@
+[gd_resource type="Resource" script_class="SimulationBalance" format=3]
+
+[ext_resource type="Script" path="res://core/simulation/balance/simulation_balance.gd" id="1_4vrwf"]
+
+[resource]
+script = ExtResource("1_4vrwf")
+base_work_progress = 3.2
+base_claim_capacity = 18
+claim_capacity_per_records_level = 6
+specialty_speed_multiplier = 1.18
+mismatch_speed_multiplier = 0.88
+specialty_crack_modifier = -0.04
+mismatch_crack_modifier = 0.035
+auto_specialty_grace_minutes = 180
+claim_resolution_cutoff_progress = 55.0
+peck_assist_limit = 3
+peck_assist_window_start = 28.0
+peck_assist_window_end = 88.0
+peck_assist_ideal_progress = 62.0
+peck_assist_gold_start = 58.0
+peck_assist_gold_end = 66.0
+routing_momentum_pace_milestone = 2
+routing_momentum_peck_milestone = 3
+routing_momentum_golden_milestone = 5
+routing_momentum_celebration_milestone = 10
+routing_momentum_mastery_interval = 5
+routing_momentum_pace_multiplier = 1.15
+base_feed_cost_cents = 600
+feed_cost_per_active_hen_cents = 200
+facility_cost_per_expanded_seat_cents = 200
+career_sponsorship_cost_cents = 1200
+feed_base_spot_unit_price_cents = 200
+orientation_procurement_match_cap_cents = 1800
+packing_value_bonus_per_level = 0.04
+packing_carton_bonus_per_level_cents = 300
+market_standing_success_points = 2
+market_standing_breach_points = 1
+service_coop_premium_basis_points_per_level = 5000
+market_pricing_estimated_handling_cost_cents = 125
+work_to_rule_solidarity_threshold = 45.0
+work_to_rule_work_multiplier = 0.82
+work_to_rule_crack_modifier = -0.06
+rested_flock_welfare_minimum = 72
+capacity_upgrade_costs = {
+4: 2500,
+5: 5500
+}
+upgrade_definitions = {
+&"nest_cushion": {
+"base_cost_cents": 2800,
+"description": "-10% strain gain / level",
+"growth": 1.52,
+"name": "ERGONOMIC NEST PAD",
+"short_name": "NEST PAD"
+},
+&"peckwork_tools": {
+"base_cost_cents": 2500,
+"description": "+8% work speed / level",
+"growth": 1.55,
+"name": "BEAK-FRIENDLY KEYCAPS",
+"short_name": "KEYCAPS"
+},
+&"shell_lamp": {
+"base_cost_cents": 3200,
+"description": "-2.5% crack risk / level",
+"growth": 1.5,
+"name": "SHELL INTEGRITY LAMP",
+"short_name": "QA LAMP"
+}
+}
+facility_definitions = {
+&"candling_rework_bay": {
+"benefits": ["-1.5% crack risk across the office", "+20% processing speed for rework files"],
+"cost_cents": 4000,
+"crack_modifier": -0.015,
+"daily_maintenance_cents": 300,
+"description": "A lit shell-inspection bench and dedicated return lane for cracked files.",
+"level_names": ["CANDLING BAY"],
+"max_level": 1,
+"name": "CANDLING & REWORK BAY",
+"rework_speed_multiplier": 1.2,
+"short_name": "CANDLING BAY",
+"tradeoffs": ["Adds $3.00 in maintenance to every shift"],
+"unlock_id": &"shell_quality_checks",
+"unlock_requirement": "Complete the Shell Quality Checks milestone before commissioning this facility."
+},
+&"farm_mutual_negotiation_room": {
+"benefits": ["Unlocks one negotiated clause per Farm Mutual binder", "Makes schedule, specialty, or welfare risk an explicit signed choice"],
+"cost_cents": 24000,
+"daily_maintenance_cents": 1200,
+"description": "A sealed underwriting room where Gold-standing bureaus may sign one operational rider per Farm Mutual binder.",
+"level_names": ["GOLD UNDERWRITING TABLE"],
+"max_level": 1,
+"name": "FARM MUTUAL NEGOTIATION ROOM",
+"required_market_standing": 12,
+"required_service_coop_level": 3,
+"short_name": "NEGOTIATION ROOM",
+"tradeoffs": ["Costs $240.00 in capital and adds $12.00 daily upkeep", "Every negotiated advantage carries an authored premium and breach adjustment"],
+"unlock_day": 6,
+"unlock_requirement": "Reach Day 6, retain Gold Farm Mutual standing, and commission Service Coop level 3."
+},
+&"farm_mutual_service_coop": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Successful Farm Mutual premiums rise by 50% of their base value per level", "Each cumulative tier makes the bureau's client standing physically visible"],
+"claim_capacity_requirements": Array[int]([24, 30, 36]),
+"description": "A cumulative client-service counter where Farm Mutual converts successful binders into better-paid public confidence.",
+"level_costs_cents": [7500, 12000, 18000],
+"level_names": ["BRONZE CLIENT SEAL DESK", "SILVER TIMED DISPATCH HUTCH", "GOLD ACCOUNT GALLERY"],
+"maintenance_by_level_cents": [0, 300, 600, 900],
+"max_level": 3,
+"name": "FARM MUTUAL SERVICE COOP",
+"premium_basis_points_per_level": 5000,
+"short_name": "SERVICE COOP",
+"standing_requirements": Array[int]([2, 6, 12]),
+"tradeoffs": ["Daily client-service upkeep rises to $3 / $6 / $9", "The bonus pays only when the flock fulfills the signed binder"],
+"unlock_day": 3,
+"unlock_requirement": "Earn Bronze Farm Mutual standing and commission the required records and staffing infrastructure."
+},
+&"farmer_brand_packing_annex": {
+"benefits": ["+4% sound and golden egg value per level", "Every six good eggs earns a $3.00 contract bonus per level"],
+"carton_bonus_per_level_cents": 300,
+"carton_size": 6,
+"description": "An external packing wing where the flock fills cartons carrying somebody else's name.",
+"level_costs_cents": [6000, 9500, 14000],
+"level_names": ["MANUAL PACKING LINE", "AUTOMATED SEALING", "PREMIUM DISPATCH"],
+"maintenance_by_level_cents": [0, 300, 500, 800],
+"max_level": 3,
+"name": "FARMER BRAND PACKING ANNEX",
+"short_name": "PACKING ANNEX",
+"tradeoffs": ["Daily annex maintenance rises to $3 / $5 / $8", "Cracked eggs do not advance the branded carton"],
+"unlock_day": 3,
+"unlock_requirement": "Complete two shifts to release the annex lease option.",
+"value_bonus_per_level": 0.04
+},
+&"farmer_relations_gallery": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Files one evidence-bound publicity contract after every completed shift", "Higher tiers improve per-egg and golden-result placement rates"],
+"description": "A cumulative press gallery that turns verified flock output into public standing, paid publicity contracts, and increasingly selective authorship.",
+"level_costs_cents": Array[int]([9000, 15000, 24000]),
+"level_names": ["BASKET PRESS DESK", "CLUTCH RESULTS WALL", "EXECUTIVE HARVEST STAGE"],
+"maintenance_by_level_cents": Array[int]([0, 500, 900, 1500]),
+"max_level": 3,
+"name": "HARVEST CREDIT GALLERY",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"packing_annex_level_requirements": [1, 2, 3],
+"short_name": "CREDIT GALLERY",
+"tradeoffs": ["Daily gallery upkeep rises to $5 / $9 / $15", "Public authorship changes flock trust, grievance, compliance, quota pressure, and who receives the credit"],
+"unlock_day": 5,
+"unlock_days": Array[int]([5, 9, 13]),
+"unlock_requirement": "Reach the tier's filing day, match its Packing Annex, and maintain the required authorized desks and active flock."
+},
+&"farmgate_dispatch_depot": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Stores 12 / 24 / 42 finished eggs in immutable FIFO lots", "Dispatches 8 / 16 / 24 eggs by county route, with a level-three regional showcase option"],
+"description": "A cumulative cold-chain and route office where finished flock output waits under the farmer's shipping authority.",
+"gallery_level_requirements": Array[int]([1, 2, 3]),
+"harvest_credit_standing_requirements": Array[int]([5, 12, 25]),
+"level_costs_cents": Array[int]([12000, 20000, 32000]),
+"level_names": ["ROADSIDE LOADING SHED", "CHILLED COUNTY DOCK", "REGIONAL ROUTE FLEET"],
+"maintenance_by_level_cents": Array[int]([0, 700, 1300, 2200]),
+"max_level": 3,
+"name": "FARMGATE DISPATCH DEPOT",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"packing_annex_level_requirements": Array[int]([1, 2, 3]),
+"short_name": "FARMGATE DEPOT",
+"tradeoffs": ["Daily cold-chain upkeep rises to $7 / $13 / $22", "Unsold eggs incur carrying cost, expire, and can be sold at a discount when storage overflows"],
+"unlock_day": 6,
+"unlock_days": Array[int]([6, 10, 14]),
+"unlock_requirement": "Reach the tier's filing day, match its Packing Annex and Harvest Credit Gallery, and earn the required public standing."
+},
+&"feed_procurement_coop": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Stores 18 / 36 / 54 scoops of feed in deterministic FIFO lots", "Unlocks local grain, bulk mash, and fixed-price reserve orders"],
+"description": "A cumulative grain-buying office that converts the flock's automatic daily feed bill into visible seasonal inventory, shortage, and spoilage decisions.",
+"level_costs_cents": Array[int]([8000, 14000, 22000]),
+"level_names": ["RECEIVING HOPPER", "DRY GRAIN RESERVE", "FEED FUTURES DESK"],
+"maintenance_by_level_cents": Array[int]([0, 400, 800, 1300]),
+"max_level": 3,
+"name": "FLOCK PROVISIONS CO-OP",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"short_name": "PROVISIONS CO-OP",
+"tradeoffs": ["Daily co-op upkeep rises to $4 / $8 / $13", "Prepaid grain can spoil, while every uncovered scoop is bought automatically at the seasonal spot quote"],
+"unlock_day": 4,
+"unlock_days": Array[int]([4, 8, 12]),
+"unlock_requirement": "Reach the tier's filing day and maintain the required authorized desks and active flock."
+},
+&"flock_relations_office": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Adds one open workplace-case slot and one review disposition per tier", "Makes pay disputes, burnout, surveillance, automation, and stolen-credit consequences actionable"],
+"description": "A cumulative casework suite where workplace harm becomes an orderly management file with a daily disposition limit.",
+"level_costs_cents": Array[int]([11000, 17500, 26000]),
+"level_names": ["OPEN-NEST CASE INTAKE", "MEDIATION & PIP ROOM", "MANDATORY ARBITRATION ROOST"],
+"maintenance_by_level_cents": Array[int]([0, 500, 900, 1500]),
+"max_level": 3,
+"name": "FLOCK RELATIONS OFFICE",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"short_name": "FLOCK RELATIONS",
+"tradeoffs": ["Daily casework upkeep rises to $5 / $9 / $15", "Unresolved files lower compliance, strengthen solidarity, and deepen the subject's grievance"],
+"unlock_day": 7,
+"unlock_days": Array[int]([7, 10, 13]),
+"unlock_requirement": "Match this tier's Rooster Office and Wellness Nest while maintaining the required desks and active flock."
+},
+&"it_coop": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Accelerates AUTO-enrolled peckwork and improves deadline triage per tier", "AUTO recognizes accredited secondary specialties from level one"],
+"description": "A cumulative repair and dispatch wing that assists AUTO peckwork while enlarging the ledger's maintenance and compliance surface.",
+"level_costs_cents": Array[int]([13000, 20000, 30000]),
+"level_names": ["CABLE & REPAIR BENCH", "PREDICTIVE DISPATCH RACK", "AUTOMATED FILE SORTER"],
+"maintenance_by_level_cents": Array[int]([0, 1000, 1700, 2600]),
+"max_level": 3,
+"name": "IT COOP",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"short_name": "IT COOP",
+"tradeoffs": ["Daily systems upkeep rises to $10 / $17 / $26", "Automation creates recurring compliance exposure and costlier Ledger Molt repairs"],
+"unlock_day": 6,
+"unlock_days": Array[int]([6, 9, 12]),
+"unlock_requirement": "Match this tier's Records Annex and Rooster Office while maintaining the required desks and active flock."
+},
+&"records_annex": {
+"benefits": ["+6 live file capacity per level", "Retains file demand that would otherwise leave the farm"],
+"claim_capacity_per_level": 6,
+"description": "A rolling file roost that lets the bureau retain more incoming peckwork than the flock may be able to finish.",
+"level_costs_cents": [7000, 10500, 15500],
+"level_names": ["ROLLING RECORDS FLOOR", "PNEUMATIC TRIAGE", "PERMANENT RETENTION VAULT"],
+"maintenance_by_level_cents": [0, 400, 700, 1100],
+"max_level": 3,
+"name": "LAYING RECORDS ANNEX",
+"short_name": "RECORDS ANNEX",
+"tradeoffs": ["Daily archive maintenance rises to $4 / $7 / $11", "More retained files can become overdue when the flock is understaffed"],
+"unlock_day": 3,
+"unlock_requirement": "Complete two shifts to release the east-parcel records lease."
+},
+&"rooster_operations_office": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Adds one consequential flock check-in per tier", "Makes management span and daily pressure visible instead of implicit"],
+"description": "A cumulative management pod that expands flock check-ins while converting every occupied desk into a visible supervision record.",
+"level_costs_cents": Array[int]([10000, 16000, 24000]),
+"level_names": ["SHIFT BOARD PERCH", "GLASS SUPERVISION POD", "COMMAND ROOST GALLERY"],
+"maintenance_by_level_cents": Array[int]([0, 400, 700, 1100]),
+"max_level": 3,
+"name": "ROOSTER OPERATIONS OFFICE",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"short_name": "ROOSTER OFFICE",
+"tradeoffs": ["Supervisor payroll rises to $5 / $8 / $12 in addition to office upkeep", "Daily surveillance raises hen stress, grievance, and flock solidarity"],
+"unlock_day": 5,
+"unlock_days": Array[int]([5, 8, 11]),
+"unlock_requirement": "Reach the tier's filing day and maintain the required authorized desks and active flock."
+},
+&"training_roost": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Reduces Career Sponsorship Feed Fund cost per tier", "Removes more of the pending-training work penalty and adds coaching XP"],
+"career_level_requirements": Array[int]([1, 2, 3]),
+"description": "A cumulative credentialing wing that makes development cheaper and faster while promotions raise the permanent wage bill.",
+"level_costs_cents": Array[int]([8500, 13500, 21000]),
+"level_names": ["PRACTICE TERMINAL", "CROSS-LANE CLASSROOM", "CREDENTIAL GALLERY"],
+"maintenance_by_level_cents": Array[int]([0, 600, 1000, 1600]),
+"max_level": 3,
+"name": "TRAINING ROOST",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"short_name": "TRAINING ROOST",
+"tradeoffs": ["Daily credential upkeep rises to $6 / $10 / $16", "Faster promotions and completed secondary credentials raise payroll"],
+"unlock_day": 4,
+"unlock_days": Array[int]([4, 7, 10]),
+"unlock_requirement": "Match this tier's Wellness Nest, authorized desks, active flock, and career accreditation."
+},
+&"wellness_nest_room": {
+"active_staff_requirements": Array[int]([4, 5, 6]),
+"benefits": ["Reduces real fatigue and stress gained while pecking", "Improves break and overnight recovery without adding a welfare score bonus"],
+"description": "A cumulative recovery suite where rested hens are measured closely enough to justify a larger clutch target.",
+"level_costs_cents": Array[int]([7000, 11500, 17500]),
+"level_names": ["QUIET NEST CUBBIES", "ROTATING RECOVERY ROOM", "RESTED FLOCK SUITE"],
+"maintenance_by_level_cents": Array[int]([0, 500, 900, 1400]),
+"max_level": 3,
+"name": "WELLNESS NEST",
+"office_capacity_requirements": Array[int]([4, 5, 6]),
+"short_name": "WELLNESS NEST",
+"tradeoffs": ["Daily care upkeep rises to $5 / $9 / $14", "Each commissioned tier adds one file to the next-shift clutch target"],
+"unlock_day": 3,
+"unlock_days": Array[int]([3, 6, 9]),
+"unlock_requirement": "Reach the tier's filing day and maintain the required authorized desks and active flock."
+}
+}
+directive_definitions = {
+&"record_harvest": {
+"crack_modifier": 0.04,
+"fatigue_multiplier": 1.2,
+"feed_delta_cents": 0,
+"morale_drain_multiplier": 1.0,
+"name": "RECORD HARVEST INITIATIVE",
+"outcome": "Record Harvest authorized. Throughput now outranks shell integrity.",
+"preview": "+10% work speed  ·  +20% strain  ·  +4% crack risk",
+"short_name": "HARVEST",
+"stress_multiplier": 1.2,
+"tagline": "Today's wellness is tomorrow's accounting problem.",
+"tone": &"danger",
+"work_multiplier": 1.1
+},
+&"shell_assurance": {
+"compliance_delta": 3.0,
+"crack_modifier": -0.05,
+"fatigue_multiplier": 1.0,
+"feed_delta_cents": 0,
+"morale_drain_multiplier": 1.0,
+"name": "SHELL ASSURANCE PROTOCOL",
+"outcome": "Shell Assurance authorized. The clutch will be slower and harder to dispute.",
+"preview": "-7% work speed  ·  -5% crack risk  ·  +3 obedience",
+"short_name": "ASSURANCE",
+"stress_multiplier": 1.0,
+"tagline": "Nothing leaves the nest until Compliance can admire it.",
+"tone": &"quality",
+"work_multiplier": 0.93
+},
+&"sustainable_flock": {
+"crack_modifier": 0.0,
+"fatigue_multiplier": 0.7,
+"feed_delta_cents": 600,
+"morale_drain_multiplier": 0.6,
+"name": "SUSTAINABLE FLOCK STANDARD",
+"outcome": "Sustainable Flock authorized. Continued laying has been provisionally funded.",
+"preview": "-3% work speed  ·  -30% strain  ·  daily feed +$6",
+"short_name": "FLOCK CARE",
+"stress_multiplier": 0.7,
+"tagline": "An evidence-based investment in continued laying capacity.",
+"tone": &"care",
+"work_multiplier": 0.97,
+"worker_stress_delta": -4.0
+}
+}
+peck_assist_timing_profiles = {
+&"extended": {
+"window_end": 96.0,
+"window_start": 15.0
+},
+&"lenient": {
+"window_end": 92.0,
+"window_start": 22.0
+},
+&"standard": {
+"window_end": 88.0,
+"window_start": 28.0
+}
+}
+feed_party_tuning = {
+"cost_cents": 2000,
+"executive_confidence_gain": 2.0,
+"morale_gain": 10.0,
+"relationship_grievance_delta": -2.0,
+"relationship_trust_delta": 2.0,
+"solidarity_gain": 1.5,
+"stress_relief": 8.0
+}
+senior_quarter_policy_costs = {
+&"flock_dividend": 2400,
+&"harvest_forecast": 0,
+&"merit_grants": 1200
+}
+feed_procurement_offer_definitions = {
+&"fixed_future_reserve": {
+"description": "Prepay four shifts at today's seasonal quote. The reserve is neutral feed, but it turns tomorrow's price into today's planning decision.",
+"grievance_delta": 0,
+"label": "FIXED FUTURE RESERVE",
+"morale_delta": 0,
+"quantity_multiplier": 4,
+"required_level": 3,
+"shelf_shifts": 4,
+"strain_basis_points": 10000,
+"unit_price_basis_points": 10000
+},
+&"inspirational_bulk_mash": {
+"description": "Buy three shifts at a discount. The mash lasts longer, though the motivational branding does more for management than digestion.",
+"grievance_delta": 1,
+"label": "INSPIRATIONAL BULK MASH",
+"morale_delta": 0,
+"quantity_multiplier": 3,
+"required_level": 2,
+"shelf_shifts": 3,
+"strain_basis_points": 10500,
+"unit_price_basis_points": 8500
+},
+&"local_whole_grain": {
+"description": "Buy one shift of traceable local grain. It costs more, keeps briefly, and leaves the flock visibly better fed.",
+"grievance_delta": 0,
+"label": "LOCAL WHOLE GRAIN",
+"morale_delta": 2,
+"quantity_multiplier": 1,
+"required_level": 1,
+"shelf_shifts": 2,
+"strain_basis_points": 9200,
+"unit_price_basis_points": 12500
+}
+}
+market_pricing_profile_definitions = {
+&"community_access_rate": {
+"label": "COMMUNITY ACCESS RATE",
+"premium_basis_points": -2000,
+"reach_breach_delta": -2,
+"reach_success_delta": 3,
+"required_delta": 1,
+"required_reach": 0,
+"required_satisfaction": 0,
+"satisfaction_breach_delta": -5,
+"satisfaction_success_delta": 4,
+"summary": "Quote 20% less, accept one referred folder, and earn stronger claimant goodwill when fulfilled.",
+"volume_delta": 1
+},
+&"executive_select_rate": {
+"label": "EXECUTIVE SELECT RATE",
+"premium_basis_points": 3000,
+"reach_breach_delta": -3,
+"reach_success_delta": 0,
+"required_delta": -1,
+"required_reach": 3,
+"required_satisfaction": 50,
+"satisfaction_breach_delta": -6,
+"satisfaction_success_delta": -2,
+"summary": "Quote 30% more and serve one fewer folder, but spend claimant goodwill that must be rebuilt.",
+"volume_delta": -1
+},
+&"mutual_rate": {
+"label": "MUTUAL RATE",
+"premium_basis_points": 0,
+"reach_breach_delta": -1,
+"reach_success_delta": 1,
+"required_delta": 0,
+"required_reach": 0,
+"required_satisfaction": 0,
+"satisfaction_breach_delta": -3,
+"satisfaction_success_delta": 1,
+"summary": "Keep the quoted premium and standard folder volume.",
+"volume_delta": 0
+}
+}
