@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Cache pinned Godot 4.7 runtime
         id: cache-godot
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: .ci/godot/4.7
           key: godot-4.7-stable-win64-02a5312236f4e0209c78bcb2f52135b1963e6b8888c873c9cee81459e60bcd71
@@ -42,7 +42,7 @@ jobs:
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           Expand-Archive -LiteralPath $archive -DestinationPath $destination -Force
       - name: Cache Godot import data
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: .godot/imported
           key: godot-imported-${{ hashFiles('**/*.import', 'project.godot') }}
