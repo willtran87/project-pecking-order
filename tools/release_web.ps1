@@ -57,7 +57,8 @@ $prefs = @{
 }
 
 Step 'Godot export' { & $Godot --headless --path . --export-release 'Web' docs/index.html | Out-File (Join-Path $out 'export.log') }
-Step 'Wrapper build' { Push-Location web; & $Node scripts/sync-game.mjs; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
+Step 'Wrapper sync' { Push-Location web; & $Node scripts/sync-game.mjs; Pop-Location }
+Step 'Wrapper build' { Push-Location web; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
 
 $server = $null
 function Start-Wrapper {
@@ -93,7 +94,8 @@ try {
     }
     Step 'Final manifest' { & $Node tools/prepare_web_startup.mjs docs @openingArgs @gameplay }
     Stop-Wrapper
-    Step 'Wrapper rebuild' { Push-Location web; & $Node scripts/sync-game.mjs; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
+    Step 'Wrapper resync' { Push-Location web; & $Node scripts/sync-game.mjs; Pop-Location }
+    Step 'Wrapper rebuild' { Push-Location web; & $Node node_modules/vinext/dist/cli.js build | Out-Null; Pop-Location }
     Step 'Startup-shader unit tests' { & $Node --test web/tests/startup-shaders.test.mjs web/tests/frame-state.test.mjs }
     Start-Wrapper
     Step 'Startup-shader browser audit' { Push-Location web; & $Node tests/startup-shaders-browser-audit.mjs; Pop-Location }
