@@ -130,9 +130,12 @@ func _run() -> void:
 	var covert_color := _surface_override_color(articulated_wing, "Feathers_Wing_Covert")
 	var flight_color := _surface_override_color(articulated_wing, "Feathers_Wing")
 	var tail_color := _surface_override_color(tail_feather, "Feathers_Wing")
-	_check(torso_color.is_equal_approx(Color("ad7747")), "worker zero should receive the oat base feather palette", failures)
-	_check(covert_color.is_equal_approx(torso_color.darkened(0.08)), "wing coverts should derive from the worker body palette", failures)
-	_check(flight_color.is_equal_approx(torso_color.darkened(0.20)), "flight feathers should derive from the worker body palette", failures)
+	# Wings use the palette's authored wing tone; coverts blend body into wing.
+	var palette := ChickenView.CHICKEN_PALETTES[0]
+	var wing_tone := Color(String(palette["wing"]))
+	_check(torso_color.is_equal_approx(Color(String(palette["feather"]))), "worker zero should receive the oat base feather palette", failures)
+	_check(covert_color.is_equal_approx(torso_color.lerp(wing_tone, 0.38)), "wing coverts should blend the body palette into its wing tone", failures)
+	_check(flight_color.is_equal_approx(wing_tone), "flight feathers should use the palette wing tone", failures)
 	_check(tail_color.is_equal_approx(flight_color), "tail and flight feathers should share the worker dark feather tone", failures)
 
 	var blinking_eye := view.find_child("Eye_-1", true, false) as Node3D
