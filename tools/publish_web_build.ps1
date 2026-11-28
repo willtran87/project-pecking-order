@@ -34,6 +34,9 @@ $exportFiles = @(
     'index.wasm'
 )
 $sha = (& git -C $root rev-parse --short=10 HEAD).Trim()
+if (-not $DryRun -and -not (& git -C $root branch -r --contains HEAD)) {
+    throw "HEAD ($sha) is not on any remote branch; push before publishing (GitHub rejects releases on unpushed commits)."
+}
 $staging = Join-Path $root "output/web-release/$sha"
 if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
