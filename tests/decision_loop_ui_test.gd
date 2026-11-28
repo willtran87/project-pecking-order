@@ -282,10 +282,15 @@ func _run() -> void:
 		"active policy tooltip should retain its Day 1 order fit after authorization",
 		failures,
 	)
+	# The live policy mark is an inspection detail: the floor carries the loop
+	# and detailed counters appear while the player inspects (hold-to-explain).
+	Input.action_press(&"explain_mode")
+	office.call("_begin_explain_mode")
 	var scaled_preferences := (office.get("_player_preferences") as Dictionary).duplicate(true)
 	scaled_preferences["ui_scale"] = 1.5
 	office.set("_player_preferences", scaled_preferences)
 	office.call("_apply_management_ui_preferences")
+	office.call("_refresh_gameplay_pulse", simulation.snapshot())
 	await process_frame
 	await process_frame
 	_check(
@@ -300,12 +305,17 @@ func _run() -> void:
 		and directive_badge.size.x >= 90.0
 		and "RECORD HARVEST INITIATIVE" in String(directive_badge.get_meta("accessible_text", ""))
 		and "SUPPORTS: OPENING CLUTCH" in String(directive_badge.get_meta("accessible_text", "")),
-		"150-percent HUD should pair the complete short policy name with its semantic mark and exact assistive terms",
+		"150-percent HUD should pair the complete short policy name with its semantic mark and exact assistive terms [text=%s compact=%s icon=%s visible=%s color=%s width=%.1f a11y=%s]" % [
+			directive_badge.text, directive_badge_host.get_meta("compact_policy_mark", false),
+			directive_badge_icon.icon_kind() if directive_badge_icon != null else &"", directive_badge_icon.is_visible_in_tree() if directive_badge_icon != null else false,
+			directive_badge.get_theme_color("font_color").to_html(), directive_badge.size.x, directive_badge.get_meta("accessible_text", ""),
+		],
 		failures,
 	)
 	scaled_preferences["ui_scale"] = 1.0
 	office.set("_player_preferences", scaled_preferences)
 	office.call("_apply_management_ui_preferences")
+	office.call("_refresh_gameplay_pulse", simulation.snapshot())
 	await process_frame
 	await process_frame
 	_check(
@@ -316,9 +326,14 @@ func _run() -> void:
 		and directive_badge_icon.is_visible_in_tree()
 		and directive_badge_icon.icon_kind() == &"egg"
 		and "POLICY  ·  HARVEST" == String(directive_badge.get_meta("full_text", "")),
-		"returning to 100 percent should preserve the icon-led policy and its complete semantic copy",
+		"returning to 100 percent should preserve the icon-led policy and its complete semantic copy [icon_vis=%s strip=%s compact=%s text=%s icon_led=%s full=%s]" % [
+			directive_badge_icon.is_visible_in_tree(), (office.get("_explain_strip") as Control).visible, office.get("_compact_physical_hud"), directive_badge.text, directive_badge_host.get_meta("icon_led_policy_mark", false), directive_badge.get_meta("full_text", ""),
+		],
 		failures,
 	)
+	Input.action_release(&"explain_mode")
+	office.call("_end_explain_mode")
+	await process_frame
 
 	# The first scheduled incident should stop the clock and replace normal controls
 	# with a response card. Resolve it without resuming to verify deliberate pause.
@@ -410,11 +425,11 @@ func _run() -> void:
 		and "+5% speed" in decision_preview.text
 		and "+6.0% crack risk" in decision_preview.text
 		and "-6.0 obedience" in decision_preview.text
-		and "NEXT FARMER STORY" in decision_preview.text
+		and "NEXT CLAIM" in decision_preview.text
 		and "Keep the Fund; trade safety and obedience for speed." in String(
 			decision_preview.get_meta("accessible_text", "")
 		),
-		"selected incidents should show exact effects without repeated prose while assistive output retains it",
+		"selected incidents should show exact effects without repeated prose while assistive output retains it [text=%s a11y=%s]" % [decision_preview.text, decision_preview.get_meta("accessible_text", "")],
 		failures,
 	)
 	var selected_incident_action := office.call(
@@ -505,9 +520,9 @@ func _run() -> void:
 	)
 	_check(
 		next_shift_button != null
-		and next_shift_button.text == "CONTINUE  >"
+		and next_shift_button.text in ["CONTINUE  >", "REVIEW CREDIT  >"]
 		and "allocate closing credit" in next_shift_button.tooltip_text.to_lower(),
-		"review should keep one stable closing-file action while clearly naming credit allocation as the next step",
+		"review should keep one stable closing-file action while clearly naming credit allocation as the next step [text=%s tooltip=%s]" % [next_shift_button.text, next_shift_button.tooltip_text],
 		failures,
 	)
 

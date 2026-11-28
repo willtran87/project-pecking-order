@@ -38,6 +38,8 @@ func _run() -> void:
 	var full_preferences := (office.get("_player_preferences") as Dictionary).duplicate(true)
 	full_preferences["guidance_mode"] = "full"
 	office.set("_player_preferences", full_preferences)
+	# Paused assignments become a pause plan; adaptive coaching reads live routes.
+	(office.get("_clock") as SimulationClock).set_speed(1)
 	office.call("_clear_adaptive_route_recovery")
 	var first_worker := _worker_record(simulation, 0)
 	var second_worker := _worker_record(simulation, 1)
@@ -49,7 +51,9 @@ func _run() -> void:
 		not bool(first_state.get("active", true))
 		and int(first_state.get("miss_streak", -1)) == 1
 		and StringName(office.get("_guidance_action_id")) != &"adaptive_route_recovery",
-		"one valid off-specialty choice should remain quiet instead of being treated as a mistake",
+		"one valid off-specialty choice should remain quiet instead of being treated as a mistake [state=%s speed=%d phase=%d lane=%s]" % [
+			first_state, (office.get("_clock") as SimulationClock).speed_index, simulation.shift_phase, first_wrong,
+		],
 		failures,
 	)
 	office.call("_on_worker_assignment_requested", 1, second_wrong)
@@ -107,7 +111,9 @@ func _run() -> void:
 		and String(corrected_audio.get("last_cue", "")) == "attention_restored"
 		and String(corrected_announcement.get("kind", "")) == "notification"
 		and "Routing fit restored" in String(corrected_announcement.get("text", "")),
-		"the exact coached hen's credentialed correction should quiet the cue and earn one concise multisensory recovery receipt",
+		"the exact coached hen's credentialed correction should quiet the cue and earn one concise multisensory recovery receipt [state=%s notif=%s audio=%s ann=%s]" % [
+			corrected_state, corrected_notifications, corrected_audio.get("last_cue", ""), corrected_announcement,
+		],
 		failures,
 	)
 
@@ -150,7 +156,7 @@ func _run() -> void:
 		and "Auto, which favors filed specialties and urgent deadlines" in String(
 			(office.get("_ticker_label") as Label).get_meta("accessible_text", ""),
 		),
-		"Auto should provide the same truthful recovery payoff while explaining its actual routing behavior",
+		"Auto should provide the same truthful recovery payoff while explaining its actual routing behavior [notif=%s]" % auto_notifications,
 		failures,
 	)
 
