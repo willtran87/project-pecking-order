@@ -18,66 +18,6 @@ func boot_timing_snapshot() -> Dictionary:
 	return snapshot
 
 
-func _prewarm_web_management_surfaces() -> void:
-	if office._flockwatch_panel == null or office._settings_ui == null:
-		return
-	# Chromium/Godot otherwise pays the complete Control layout and glyph setup
-	# on the player's first toggle or shift close. Warm the already-built
-	# management and review surfaces behind the opaque campaign intake before the
-	# Web build reports itself interactive.
-	var flockwatch_visible := office._flockwatch_panel.visible
-	var flockwatch_modulate := office._flockwatch_panel.modulate
-	var flockwatch_mouse_filter := office._flockwatch_panel.mouse_filter
-	var settings_visible: bool = office._settings_ui.visible
-	var settings_modulate: Color = office._settings_ui.modulate
-	var settings_mouse_filter: int = office._settings_ui.mouse_filter
-	var settings_processes_input: bool = office._settings_ui.is_processing_input()
-	var review_visible := office._day_review_scrim.visible if office._day_review_scrim != null else false
-	var review_modulate := office._day_review_scrim.modulate if office._day_review_scrim != null else Color.WHITE
-	var review_mouse_filter := (
-		office._day_review_scrim.mouse_filter
-		if office._day_review_scrim != null else
-		Control.MOUSE_FILTER_IGNORE
-	)
-	var review_details_visible := (
-		office._review_details_scroll.visible
-		if office._review_details_scroll != null else
-		false
-	)
-	office._flockwatch_panel.modulate.a = 0.001
-	office._flockwatch_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	office._flockwatch_panel.visible = true
-	office._settings_ui.modulate.a = 0.001
-	office._settings_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	office._settings_ui.set_process_input(false)
-	office._settings_ui.visible = true
-	if office._day_review_scrim != null:
-		office._day_review_scrim.modulate.a = 0.001
-		office._day_review_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		office._day_review_scrim.visible = true
-	if office._review_details_scroll != null:
-		office._review_details_scroll.visible = true
-	if office._campaign_ui != null:
-		await office._campaign_ui.prewarm_hidden_surfaces()
-	else:
-		await office.get_tree().process_frame
-		await office.get_tree().process_frame
-	office._flockwatch_panel.visible = flockwatch_visible
-	office._flockwatch_panel.modulate = flockwatch_modulate
-	office._flockwatch_panel.mouse_filter = flockwatch_mouse_filter
-	office._settings_ui.visible = settings_visible
-	office._settings_ui.modulate = settings_modulate
-	office._settings_ui.mouse_filter = settings_mouse_filter
-	office._settings_ui.set_process_input(settings_processes_input)
-	if office._review_details_scroll != null:
-		office._review_details_scroll.visible = review_details_visible
-	if office._day_review_scrim != null:
-		office._day_review_scrim.visible = review_visible
-		office._day_review_scrim.modulate = review_modulate
-		office._day_review_scrim.mouse_filter = review_mouse_filter
-	office._refresh_floor_input_context()
-
-
 func _load_web_player_preferences() -> Dictionary:
 	if not OS.has_feature("web"):
 		office._web_preferences_mirror_status = "not_applicable"

@@ -1281,10 +1281,6 @@ func selection_radius_pixels(for_touch: bool = false) -> float:
 	)
 
 
-func _nearest_projected_worker(mouse_position: Vector2, for_touch: bool = false) -> int:
-	return int(_nearest_projected_target(mouse_position, for_touch).get("worker_id", -1))
-
-
 func _nearest_projected_target(
 	mouse_position: Vector2,
 	for_touch: bool = false,

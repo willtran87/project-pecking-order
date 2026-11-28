@@ -3358,28 +3358,6 @@ func _challenge_contract_opening_text(contract: Dictionary) -> String:
 	]
 
 
-func _challenge_contract_opening_glance(contract: Dictionary) -> String:
-	var defaults := DEFAULT_CHALLENGE_CONTRACT.get("opening_terms", {}) as Dictionary
-	var opening_value: Variant = contract.get("opening_terms", defaults)
-	var opening := opening_value as Dictionary if opening_value is Dictionary else defaults
-	var lanes_value: Variant = opening.get(
-		"additional_claim_lanes",
-		defaults.get("additional_claim_lanes", []),
-	)
-	var extra_files := (lanes_value as Array).size() if lanes_value is Array else 0
-	return "FUND $%.2f  /  QUOTA %d  /  %d FILES" % [
-		float(maxi(0, int(opening.get(
-			"feed_fund_cents",
-			defaults.get("feed_fund_cents", 5000),
-		)))) / 100.0,
-		maxi(1, int(opening.get(
-			"quota_target",
-			defaults.get("quota_target", 16),
-		))),
-		6 + clampi(extra_files, 0, 4),
-	]
-
-
 func _apply_title_contract_disclosure() -> void:
 	if _title_challenge_detail != null:
 		_title_challenge_detail.visible = (
