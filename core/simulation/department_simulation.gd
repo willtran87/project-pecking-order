@@ -10759,8 +10759,21 @@ func publish_current_snapshot() -> void:
 	snapshot_changed.emit(snapshot(true, true))
 
 
+## Feed party tuning in one place: designers change numbers here, not in logic.
+const FEED_PARTY_TUNING := {
+	"cost_cents": 2000,
+	"morale_gain": 10.0,
+	"stress_relief": 8.0,
+	"relationship_trust_delta": 2.0,
+	"relationship_grievance_delta": -2.0,
+	"executive_confidence_gain": 2.0,
+	"solidarity_gain": 1.5,
+}
+
+
 func fund_feed_party() -> bool:
-	const COST_CENTS := 2000
+	var tuning := FEED_PARTY_TUNING
+	var cost_cents := int(tuning["cost_cents"])
 	if shift_phase != ShiftPhase.RUNNING:
 		announcement_posted.emit("FEED PARTY DENIED: settle the current management decision first.")
 		return false
@@ -10768,20 +10781,23 @@ func fund_feed_party() -> bool:
 		announcement_posted.emit("FEED PARTY DENIED: one measurable celebration per shift.")
 		return false
 	var spendable := spendable_fund_cents()
-	if spendable < COST_CENTS:
+	if spendable < cost_cents:
 		announcement_posted.emit("BUDGET DENIED: morale must improve more economically.")
 		return false
 
-	revenue_cents -= COST_CENTS
+	revenue_cents -= cost_cents
 	feed_party_used_today = true
 	for worker in workers:
 		if not worker.employed:
 			continue
-		worker.morale = minf(100.0, worker.morale + 10.0)
-		worker.stress = maxf(0.0, worker.stress - 8.0)
-	_adjust_worker_relationships(2.0, -2.0)
-	executive_confidence = minf(100.0, executive_confidence + 2.0)
-	solidarity = minf(100.0, solidarity + 1.5)
+		worker.morale = minf(100.0, worker.morale + float(tuning["morale_gain"]))
+		worker.stress = maxf(0.0, worker.stress - float(tuning["stress_relief"]))
+	_adjust_worker_relationships(
+		float(tuning["relationship_trust_delta"]),
+		float(tuning["relationship_grievance_delta"]),
+	)
+	executive_confidence = minf(100.0, executive_confidence + float(tuning["executive_confidence_gain"]))
+	solidarity = minf(100.0, solidarity + float(tuning["solidarity_gain"]))
 	feed_party_funded.emit()
 	announcement_posted.emit("MANDATORY FEED PARTY funded. Trough attendance will be measured.")
 	snapshot_changed.emit(snapshot())
