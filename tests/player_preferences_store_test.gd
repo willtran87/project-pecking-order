@@ -32,7 +32,7 @@ func _run() -> void:
 	var default_preferences: Dictionary = PlayerPreferencesStoreScript.defaults()
 	_check(PlayerPreferencesStoreScript.validate(default_preferences).is_empty(), "defaults should satisfy the strict persistence schema", failures)
 	_check(
-		default_preferences.keys().size() == 21
+		default_preferences.keys().size() == 22
 		and (default_preferences.get("audio", {}) as Dictionary).keys().size() == 7
 		and String(default_preferences.get("settings_category", "")) == "comfort"
 		and String(default_preferences.get("notice_level", "")) == "all"
@@ -45,6 +45,7 @@ func _run() -> void:
 		and String(default_preferences.get("tooltip_delay", "")) == "standard"
 		and String(default_preferences.get("guidance_mode", "")) == "full"
 		and not bool(default_preferences.get("exact_terms", true))
+		and bool(default_preferences.get("pause_for_asides", false))
 		and bool(default_preferences.get("haptics_enabled", false))
 		and bool(default_preferences.get("pause_when_unfocused", false)),
 		"preferences should remain a compact campaign-independent contract",
@@ -226,6 +227,7 @@ func _run() -> void:
 	legacy_preferences.erase("pause_when_unfocused")
 	legacy_preferences.erase("settings_category")
 	legacy_preferences.erase("exact_terms")
+	legacy_preferences.erase("pause_for_asides")
 	legacy_preferences.erase("guidance_mode")
 	(legacy_preferences.get("audio", {}) as Dictionary).erase("ambient")
 	var legacy_envelope := {
@@ -261,6 +263,7 @@ func _run() -> void:
 	var schema_five_preferences := default_preferences.duplicate(true)
 	schema_five_preferences.erase("guidance_mode")
 	schema_five_preferences.erase("exact_terms")
+	schema_five_preferences.erase("pause_for_asides")
 	schema_five_preferences.erase("settings_category")
 	schema_five_preferences.erase("particle_level")
 	schema_five_preferences.erase("camera_motion")
@@ -288,6 +291,7 @@ func _run() -> void:
 	var schema_six_preferences := default_preferences.duplicate(true)
 	schema_six_preferences.erase("guidance_mode")
 	schema_six_preferences.erase("exact_terms")
+	schema_six_preferences.erase("pause_for_asides")
 	schema_six_preferences.erase("settings_category")
 	schema_six_preferences.erase("particle_level")
 	schema_six_preferences.erase("camera_motion")
@@ -322,6 +326,7 @@ func _run() -> void:
 	var schema_seven_preferences := default_preferences.duplicate(true)
 	schema_seven_preferences.erase("guidance_mode")
 	schema_seven_preferences.erase("exact_terms")
+	schema_seven_preferences.erase("pause_for_asides")
 	schema_seven_preferences.erase("settings_category")
 	schema_seven_preferences.erase("particle_level")
 	schema_seven_preferences.erase("camera_motion")
@@ -347,6 +352,7 @@ func _run() -> void:
 	var schema_eight_preferences := default_preferences.duplicate(true)
 	schema_eight_preferences.erase("guidance_mode")
 	schema_eight_preferences.erase("exact_terms")
+	schema_eight_preferences.erase("pause_for_asides")
 	schema_eight_preferences.erase("settings_category")
 	var schema_eight_envelope := {
 		"format": PlayerPreferencesStoreScript.PREFERENCES_FORMAT,
@@ -366,6 +372,7 @@ func _run() -> void:
 	var schema_nine_preferences := default_preferences.duplicate(true)
 	schema_nine_preferences.erase("guidance_mode")
 	schema_nine_preferences.erase("exact_terms")
+	schema_nine_preferences.erase("pause_for_asides")
 	var schema_nine_envelope := {
 		"format": PlayerPreferencesStoreScript.PREFERENCES_FORMAT,
 		"schema_version": 9,
@@ -383,6 +390,7 @@ func _run() -> void:
 	_check(store.delete_preferences(), "schema-nine migration fixture should be removable", failures)
 	var schema_ten_preferences := default_preferences.duplicate(true)
 	schema_ten_preferences.erase("exact_terms")
+	schema_ten_preferences.erase("pause_for_asides")
 	schema_ten_preferences["ui_scale"] = 1.25
 	var schema_ten_envelope := {
 		"format": PlayerPreferencesStoreScript.PREFERENCES_FORMAT,

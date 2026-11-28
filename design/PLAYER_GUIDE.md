@@ -54,6 +54,8 @@ Comfort & Controls is saved separately from your campaign:
 - Priority Peck timing: standard, lenient or extended.
 - Notices: all, priority only or archive only, with brief to extended duration.
 - Pauses automatically when the window loses focus.
+- "Pause for asides" off (fewer interruptions): character asides appear as
+  side notes and the shift keeps running.
 - Floor actions, decisions and menus have keyboard and gamepad routes; controls
   carry accessible names and live updates are announced on the Web build.
 
