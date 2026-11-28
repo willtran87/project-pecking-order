@@ -287,6 +287,11 @@
    "fast",
    "unit"
   ],
+  "credit_ledger_state_test.gd": [
+   "fast",
+   "unit",
+   "persistence"
+  ],
   "decision_loop_test.gd": [
    "fast",
    "unit"

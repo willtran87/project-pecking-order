@@ -4,9 +4,9 @@ extends SceneTree
 ## refactor shrinks a file; never raise it to make room for new code.
 
 const LINE_BUDGETS := {
-	"res://features/office/office.gd": 18300,
-	"res://core/simulation/department_simulation.gd": 13950,
-	"res://core/simulation/simulation_save_codec.gd": 6700,
+	"res://features/office/office.gd": 16604,
+	"res://core/simulation/department_simulation.gd": 13925,
+	"res://core/simulation/simulation_save_codec.gd": 6635,
 }
 ## Wall-clock reads allowed in core/simulation: cache ageing and profiling,
 ## never game state. file -> allowed count.
