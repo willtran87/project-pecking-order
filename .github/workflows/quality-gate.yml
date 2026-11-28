@@ -41,6 +41,12 @@ jobs:
           }
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           Expand-Archive -LiteralPath $archive -DestinationPath $destination -Force
+      - name: Cache Godot import data
+        uses: actions/cache@v5
+        with:
+          path: .godot/imported
+          key: godot-imported-${{ hashFiles('**/*.import', 'project.godot') }}
+          restore-keys: godot-imported-
       - name: Bootstrap Godot project metadata
         shell: pwsh
         run: |
@@ -62,6 +68,16 @@ jobs:
             -OutputDirectory "output/ci/native-shard-${{ matrix.shard }}" `
             -TimeoutSeconds 600 `
             -Godot $godot
+      - name: Summarize shard
+        if: always()
+        shell: pwsh
+        run: |
+          $report = "output/ci/native-shard-${{ matrix.shard }}/report.json"
+          if (-not (Test-Path $report)) { "No report for shard ${{ matrix.shard }}." >> $env:GITHUB_STEP_SUMMARY; exit 0 }
+          $r = Get-Content $report -Raw | ConvertFrom-Json
+          "### Native shard ${{ matrix.shard }}: $($r.passed)/$($r.selected) passed" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($f in @($r.new_failures)) { if ($f) { "- FAIL: $f" >> $env:GITHUB_STEP_SUMMARY } }
+          foreach ($f in @($r.known_failures_now_passing)) { if ($f) { "- now passing (remove from known_failures.txt): $f" >> $env:GITHUB_STEP_SUMMARY } }
       - name: Upload native test evidence
         if: always()
         uses: actions/upload-artifact@v6
