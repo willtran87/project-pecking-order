@@ -87,7 +87,7 @@ jobs:
         run: node tests/live-smoke.mjs "${{ needs.deploy.outputs.page_url || 'https://willtran87.github.io/project-pecking-order/' }}" --out=../output/live-smoke
       - name: Upload smoke evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: live-smoke
           path: output/live-smoke
