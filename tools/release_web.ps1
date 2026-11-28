@@ -44,6 +44,7 @@ function Step([string]$name, [scriptblock]$body) {
 $nodeVersion = [int]((& $Node --version).TrimStart('v').Split('.')[0])
 if ($nodeVersion -lt 22) { throw "Node >= 22 required (found $nodeVersion). Pass -Node." }
 if (-not $AllowDirty -and (& git status --porcelain)) { throw "Working tree is dirty; commit first (or -AllowDirty)." }
+if (-not $NoPublish -and -not (& git branch -r --contains HEAD)) { throw "HEAD is not pushed; push first (the release is tagged at HEAD)." }
 if (-not (Test-Path 'builds/web-runtime/pecking-order.web.template_release.zip')) {
     throw "Missing custom Web template; build it with tools/build_web_runtime.ps1."
 }
