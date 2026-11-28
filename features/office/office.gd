@@ -872,6 +872,7 @@ var _guidance_presenter: OfficeGuidancePresenter = OfficeGuidancePresenter.new(s
 var _status_toast_presenter: OfficeStatusToastPresenter = OfficeStatusToastPresenter.new(self)
 var _settlement_feedback: OfficeSettlementFeedback = OfficeSettlementFeedback.new(self)
 var _campaign_orders: OfficeCampaignOrdersPresenter = OfficeCampaignOrdersPresenter.new(self)
+var _capacity_presenter: OfficeCapacityPresenter = OfficeCapacityPresenter.new(self)
 
 
 func _ready() -> void:
@@ -3313,333 +3314,38 @@ func _apply_shadow_allowlist(
 		)
 
 
+## Wrappers: the implementation lives in OfficeCapacityPresenter (office_capacity_presenter.gd).
+
 func _office_capacity_from_snapshot(snapshot: Dictionary) -> int:
-	return clampi(
-		int(snapshot.get("office_capacity", MAXIMUM_OFFICE_CAPACITY)),
-		0,
-		MAXIMUM_OFFICE_CAPACITY,
-	)
+	return _capacity_presenter._office_capacity_from_snapshot(snapshot)
 
 
 func _active_desk_positions(capacity: int) -> Array[Vector3]:
-	var result: Array[Vector3] = []
-	for index in mini(clampi(capacity, 0, MAXIMUM_OFFICE_CAPACITY), _desk_positions.size()):
-		result.append(_desk_positions[index])
-	return result
+	return _capacity_presenter._active_desk_positions(capacity)
 
 
 func _apply_office_capacity_visibility(capacity: int, animate_reveal: bool = true) -> void:
-	capacity = clampi(capacity, 0, MAXIMUM_OFFICE_CAPACITY)
-	var previous_capacity := _displayed_office_capacity
-	if previous_capacity == capacity and animate_reveal:
-		return
-	for index in MAXIMUM_OFFICE_CAPACITY:
-		var workstation: Node3D = _workstations_by_index.get(index)
-		var marker: Node3D = _capacity_markers_by_index.get(index)
-		var active := index < capacity
-		var newly_active := active and index >= previous_capacity
-		if workstation != null:
-			workstation.visible = active
-			if active:
-				workstation.position.y = 0.0
-				workstation.scale = Vector3.ONE
-				if animate_reveal and newly_active and previous_capacity >= 0:
-					workstation.position.y = -0.30
-					workstation.scale = Vector3(0.96, 0.96, 0.96)
-					var reveal := _presentation_tween(workstation).set_parallel(true)
-					reveal.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-					reveal.tween_property(workstation, "position:y", 0.0, 0.62)
-					reveal.tween_property(workstation, "scale", Vector3.ONE, 0.62)
-		if marker != null:
-			# The next construction crate is useful only after staffing has become a
-			# live question. Orientation therefore begins with the working pod alone.
-			marker.visible = _capacity_marker_should_be_visible(capacity, index)
-	_displayed_office_capacity = capacity
-	_apply_office_physical_presentation(capacity)
-	if animate_reveal and previous_capacity >= 0 and capacity > previous_capacity:
-		# The authority changes immediately, while the presentation handoff is
-		# deferred until the current snapshot has also refreshed lighting and labels.
-		# This avoids a one-frame flash of the mature west wing before commissioning.
-		_animate_capacity_stage_handoff.call_deferred(previous_capacity, capacity)
-	if _office_storytelling != null and previous_capacity != capacity:
-		# Rebuilding from the active prefix visually extends the collection rail as
-		# each capacity requisition is approved; hidden desks never leave floating
-		# trays behind.
-		_office_storytelling.configure(
-			_active_desk_positions(capacity),
-			Vector3(9.55, 0.0, 5.35),
-			Vector3(9.4, 0.0, -6.85),
-		)
-
-
-func _apply_office_physical_presentation(capacity: int) -> void:
-	capacity = clampi(capacity, 0, MAXIMUM_OFFICE_CAPACITY)
-	var dormant_visible := (
-		_capacity_marker_context_revealed
-		and capacity < MAXIMUM_OFFICE_CAPACITY
-		and not _first_clutch_tracking_active()
-	)
-	if _office_physical_presentation != null:
-		_office_physical_presentation.visible = true
-	if _core_office_presentation != null:
-		_core_office_presentation.visible = true
-	if _west_lease_partition != null:
-		_west_lease_partition.visible = capacity < 5
-	if _west_second_perch_flex_furnishings != null:
-		_west_second_perch_flex_furnishings.visible = capacity < MAXIMUM_OFFICE_CAPACITY
-	if _dormant_west_presentation != null:
-		_dormant_west_presentation.visible = dormant_visible
-	if _west_perch_04_presentation != null:
-		_west_perch_04_presentation.visible = capacity >= 5
-	if _west_perch_05_presentation != null:
-		_west_perch_05_presentation.visible = capacity >= MAXIMUM_OFFICE_CAPACITY
-	if _archive_presentation != null:
-		_archive_presentation.visible = capacity >= MAXIMUM_OFFICE_CAPACITY
-	if _intake_presentation != null:
-		_intake_presentation.visible = true
-	_apply_office_fill_light_stage(capacity)
-	if _office_storytelling != null:
-		_office_storytelling.set_office_physical_presentation(capacity, dormant_visible)
-	set_meta(&"office_physical_presentation", _office_physical_presentation_state(capacity))
+	_capacity_presenter._apply_office_capacity_visibility(capacity, animate_reveal)
 
 
 func _apply_office_fill_light_stage(capacity: int) -> void:
-	# FluorescentFill_0 sits over the west wing. Its geometry remains authored,
-	# but an uncommissioned wing should not cast a mature pool of light. Visibility
-	# owns the capacity gate; _update_lighting() remains the sole energy/color owner.
-	if _office_fill_lights.is_empty():
-		return
-	_office_fill_lights[0].visible = capacity >= 5
+	_capacity_presenter._apply_office_fill_light_stage(capacity)
 
 
 func _office_physical_presentation_state(capacity: int) -> Dictionary:
-	capacity = clampi(capacity, 0, MAXIMUM_OFFICE_CAPACITY)
-	var stage: StringName = &"core"
-	if capacity >= MAXIMUM_OFFICE_CAPACITY:
-		stage = &"full_bureau"
-	elif capacity >= 5:
-		stage = &"west_front"
-	var dormant_visible := (
-		_dormant_west_presentation != null
-		and _dormant_west_presentation.visible
-	)
-	return {
-		"capacity": capacity,
-		"stage": stage,
-		"core_visible": _core_office_presentation != null and _core_office_presentation.visible,
-		"west_partition_visible": _west_lease_partition != null and _west_lease_partition.visible,
-		"dormant_west_visible": dormant_visible,
-		"west_perch_04_visible": _west_perch_04_presentation != null and _west_perch_04_presentation.visible,
-		"west_perch_05_visible": _west_perch_05_presentation != null and _west_perch_05_presentation.visible,
-		"archive_visible": _archive_presentation != null and _archive_presentation.visible,
-		"intake_visible": _intake_presentation != null and _intake_presentation.visible,
-		"next_perch_index": capacity if dormant_visible and capacity < MAXIMUM_OFFICE_CAPACITY else -1,
-	}
-
-
-func _animate_capacity_stage_handoff(previous_capacity: int, capacity: int) -> void:
-	if previous_capacity < 0 or capacity <= previous_capacity or not is_inside_tree():
-		return
-	if _capacity_stage_tween != null:
-		_capacity_stage_tween.kill()
-	_capacity_stage_tween = null
-
-	var staged_roots: Array[Node3D] = []
-	if previous_capacity < 5 and capacity >= 5 and _west_perch_04_presentation != null:
-		staged_roots.append(_west_perch_04_presentation)
-	if previous_capacity < MAXIMUM_OFFICE_CAPACITY and capacity >= MAXIMUM_OFFICE_CAPACITY:
-		if _west_perch_05_presentation != null:
-			staged_roots.append(_west_perch_05_presentation)
-		if _archive_presentation != null:
-			staged_roots.append(_archive_presentation)
-	if staged_roots.is_empty():
-		return
-
-	# Reduced motion keeps the same final state and transient receipt, but avoids
-	# moving architecture or ramping the fluorescent fixture.
-	if _prefers_reduced_motion():
-		return
-	_capacity_stage_tween = _presentation_tween(self).set_parallel(true)
-	_capacity_stage_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	for stage_root: Node3D in staged_roots:
-		var final_position := stage_root.position
-		stage_root.position = final_position + Vector3(0.0, -0.22, 0.0)
-		stage_root.scale = Vector3(0.985, 0.92, 0.985)
-		_capacity_stage_tween.tween_property(
-			stage_root, "position", final_position, CAPACITY_COMMISSIONING_REVEAL_SECONDS,
-		).set_delay(0.12)
-		_capacity_stage_tween.tween_property(
-			stage_root, "scale", Vector3.ONE, CAPACITY_COMMISSIONING_REVEAL_SECONDS,
-		).set_delay(0.12)
-
-	if previous_capacity < 5 and capacity >= 5 and _west_lease_partition != null:
-		var partition_home := _west_lease_partition.position
-		_west_lease_partition.visible = true
-		_west_lease_partition.position = partition_home
-		_capacity_stage_tween.tween_property(
-			_west_lease_partition,
-			"position",
-			partition_home + Vector3(0.0, -0.62, 0.0),
-			CAPACITY_COMMISSIONING_REVEAL_SECONDS,
-		).set_delay(0.04)
-		_capacity_stage_tween.tween_callback(
-			func() -> void:
-				if _west_lease_partition != null:
-					_west_lease_partition.visible = false
-					_west_lease_partition.position = partition_home
-		).set_delay(CAPACITY_COMMISSIONING_REVEAL_SECONDS + 0.05)
-	if previous_capacity < 5 and capacity >= 5 and not _office_fill_lights.is_empty():
-		var west_fill := _office_fill_lights[0]
-		west_fill.light_energy = 0.0
-		_capacity_stage_tween.tween_property(
-			west_fill,
-			"light_energy",
-			OFFICE_FILL_LIGHT_ENERGY,
-			CAPACITY_COMMISSIONING_REVEAL_SECONDS + 0.20,
-		).set_delay(0.16)
+	return _capacity_presenter._office_physical_presentation_state(capacity)
 
 
 func _begin_capacity_commissioning_beat(result: Dictionary) -> void:
-	_stop_capacity_commissioning_beat()
-	var capacity := clampi(
-		int(result.get("office_capacity", _displayed_office_capacity)),
-		1,
-		MAXIMUM_OFFICE_CAPACITY,
-	)
-	var perch_index := capacity - 1
-	var cost_cents := maxi(0, int(result.get("cost_cents", 0)))
-	var daily_cents := maxi(0, int(result.get("added_daily_operating_cents", 0)))
-	var reduced_motion := _prefers_reduced_motion()
-	_capacity_commissioning_state = {
-		"active": true,
-		"phase": &"commissioning",
-		"capacity": capacity,
-		"perch_index": perch_index,
-		"cost_cents": cost_cents,
-		"added_daily_operating_cents": daily_cents,
-		"reduced_motion": reduced_motion,
-	}
-
-	var beat := Node3D.new()
-	beat.name = "CapacityCommissioningBeat"
-	beat.position = desk_position(perch_index)
-	beat.set_meta(&"visual_only", true)
-	beat.set_meta(&"collision_free", true)
-	beat.set_meta(&"navigation_free", true)
-	add_child(beat)
-	_capacity_commissioning_root = beat
-
-	var filed_color := Color("6ccfba")
-	var filed_material := StandardMaterial3D.new()
-	filed_material.albedo_color = filed_color.darkened(0.46)
-	filed_material.roughness = 0.42
-	filed_material.emission_enabled = true
-	filed_material.emission = filed_color
-	filed_material.emission_energy_multiplier = 1.7
-	for side_z in [-1.0, 1.0]:
-		var rail_z := _add_box(
-			beat,
-			"CommissioningRailZ",
-			Vector3(2.78, 0.035, 0.07),
-			Vector3(0.0, 0.052, side_z * 0.79),
-			filed_color,
-		)
-		rail_z.material_override = filed_material
-		rail_z.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for side_x in [-1.0, 1.0]:
-		var rail_x := _add_box(
-			beat,
-			"CommissioningRailX",
-			Vector3(0.07, 0.035, 1.58),
-			Vector3(side_x * 1.39, 0.052, 0.0),
-			filed_color,
-		)
-		rail_x.material_override = filed_material
-		rail_x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	var filed_label := Label3D.new()
-	filed_label.name = "CapacityCommissioningLabel"
-	filed_label.text = "PERCH %d  /  COMMISSIONED\n$%.2f FILED  •  +$%.2f / SHIFT" % [
-		capacity,
-		float(cost_cents) / 100.0,
-		float(daily_cents) / 100.0,
-	]
-	filed_label.position = Vector3(0.0, 2.52, 0.72)
-	filed_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	filed_label.fixed_size = false
-	filed_label.pixel_size = 0.012
-	filed_label.font_size = 24
-	filed_label.outline_size = 5
-	filed_label.modulate = Color("e9f5df")
-	filed_label.outline_modulate = Color("173138")
-	filed_label.no_depth_test = true
-	beat.add_child(filed_label)
-
-	beat.scale = Vector3.ONE if reduced_motion else Vector3(0.84, 0.84, 0.84)
-	_capacity_commissioning_tween = _presentation_tween(beat)
-	if not reduced_motion:
-		_capacity_commissioning_tween.tween_property(
-			beat,
-			"scale",
-			Vector3.ONE,
-			CAPACITY_COMMISSIONING_REVEAL_SECONDS,
-		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_capacity_commissioning_tween.tween_interval(CAPACITY_COMMISSIONING_HOLD_SECONDS)
-	if not reduced_motion:
-		_capacity_commissioning_tween.tween_property(
-			beat,
-			"scale",
-			Vector3(1.035, 0.90, 1.035),
-			CAPACITY_COMMISSIONING_SETTLE_SECONDS,
-		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_capacity_commissioning_tween.tween_callback(_complete_capacity_commissioning_beat)
-	_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _complete_capacity_commissioning_beat() -> void:
-	_capacity_commissioning_state["active"] = false
-	_capacity_commissioning_state["phase"] = &"complete"
-	if _capacity_commissioning_root != null and is_instance_valid(_capacity_commissioning_root):
-		_capacity_commissioning_root.queue_free()
-	_capacity_commissioning_root = null
-	_capacity_commissioning_tween = null
-	_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _stop_capacity_commissioning_beat() -> void:
-	if _capacity_commissioning_tween != null:
-		_capacity_commissioning_tween.kill()
-	_capacity_commissioning_tween = null
-	if _capacity_commissioning_root != null and is_instance_valid(_capacity_commissioning_root):
-		_capacity_commissioning_root.free()
-	_capacity_commissioning_root = null
-	if bool(_capacity_commissioning_state.get("active", false)):
-		_capacity_commissioning_state["active"] = false
-		_capacity_commissioning_state["phase"] = &"interrupted"
-
-
-func _capacity_marker_should_be_visible(capacity: int, index: int) -> bool:
-	if capacity >= MAXIMUM_OFFICE_CAPACITY or index != capacity:
-		return false
-	if _first_clutch_tracking_active():
-		return false
-	return _capacity_marker_context_revealed
+	_capacity_presenter._begin_capacity_commissioning_beat(result)
 
 
 func _set_capacity_marker_context_revealed(revealed: bool) -> void:
-	if revealed and _first_clutch_tracking_active():
-		revealed = false
-	if _capacity_marker_context_revealed == revealed or _simulation == null:
-		return
-	_capacity_marker_context_revealed = revealed
-	_apply_office_capacity_visibility(
-		_office_capacity_from_snapshot(_simulation.snapshot()),
-		false,
-	)
+	_capacity_presenter._set_capacity_marker_context_revealed(revealed)
 
 
 func _reveal_capacity_marker_context() -> void:
-	_set_capacity_marker_context_revealed(true)
+	_capacity_presenter._reveal_capacity_marker_context()
 
 
 func _refresh_workstation_nameplates(snapshot: Dictionary) -> void:
