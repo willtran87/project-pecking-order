@@ -18,6 +18,9 @@ is [progress.md](progress.md); older detail is in
 - HUD fixes: one notification lane, larger effect-chip text, cleaner speed and
   settings labels, rule picker no longer looks pre-selected.
 - A "Preparing the office" loading screen with real progress.
+- Fixes: delivery receipts show money and the restored Peck together; hens at
+  the feed party now lean into the trough; the probation report fits phones
+  at large text; compact-sponsor hens keep their marker.
 
 ### Contributors
 - `tools/run_tests.ps1`: parallel, tag-aware test runner with a burn-down
