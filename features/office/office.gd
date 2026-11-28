@@ -18520,7 +18520,7 @@ func _on_feed_party_funded() -> void:
 	if _feed_party_active:
 		return
 	_build_feed_party_station()
-	_play_fund_debit_feedback(2000, &"feed_party", &"feed_party", _feed_button)
+	_play_fund_debit_feedback(int(DepartmentSimulation.FEED_PARTY_TUNING["cost_cents"]), &"feed_party", &"feed_party", _feed_button)
 	_feed_party_active = true
 	# The event temporarily owns the clock but never owns the player's pause
 	# intent. Preserve the exact authored speed index, including 0x, so funding a
