@@ -24,3 +24,9 @@ Thumbs.db
 
 # Windows atomic-save temp files (Godot export / Office)
 *~RF*.TMP
+
+# Web export: built locally, published as a web-* GitHub Release and
+# deployed to Pages by .github/workflows/pages.yml. CI downloads the
+# latest release into docs/ (tools/fetch_web_build.ps1).
+/docs/*
+!/docs/.gdignore
