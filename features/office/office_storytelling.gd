@@ -4296,9 +4296,15 @@ func _build_zone_markers() -> void:
 	zone_markers_root = Node3D.new()
 	zone_markers_root.name = "FarmBureauZoneMarkers"
 	add_child(zone_markers_root)
-	# The opening flock occupies the commissioned center/east pod. The former
-	# 17.8 m outline made the dormant west carpet look complete on Day 1.
-	_build_zone("MainLayingFloor", Vector3(3.25, 0.0, -0.05), Vector2(13.1, 12.35), Color("719a8e"))
+	# Give each of the four opening perches the exact same 5.15 x 5.10 individual
+	# zone outline as WestPerch04 and WestPerch05 so all six plots match identically.
+	for opening_pair in [
+		["OpeningPerch00", Vector3(0.0, 0.0, -2.8)],
+		["OpeningPerch01", Vector3(6.0, 0.0, -2.8)],
+		["OpeningPerch02", Vector3(0.0, 0.0, 3.0)],
+		["OpeningPerch03", Vector3(6.0, 0.0, 3.0)],
+	]:
+		_build_zone(String(opening_pair[0]), opening_pair[1] as Vector3, Vector2(5.15, 5.10), Color("719a8e"))
 	_west_perch_04_zone = _build_zone(
 		"WestPerch04",
 		WEST_PERCH_04_POSITION,

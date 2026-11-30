@@ -164,7 +164,7 @@ func _focus_guidance_hen() -> void:
 		return
 	var worker_id := office._routing_ui.focused_worker_id() if office._routing_ui != null else -1
 	if worker_id >= 0:
-		office._camera_controller.focus_worker(worker_id)
+		office._camera_controller.select_worker(worker_id, false)
 	else:
 		office._camera_controller.cycle_worker(1)
 

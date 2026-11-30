@@ -22,9 +22,11 @@ const OFFICE_PARTICLE_BOUNDS := AABB(Vector3(-12.2, -0.5, -9.2), Vector3(24.4, 4
 const EVENT_PARTICLE_BOUNDS := AABB(Vector3(-2.2, -1.0, -2.2), Vector3(4.4, 4.5, 4.4))
 const EVENT_BURST_POOL_SIZE := 8
 
-@export_range(8, 64, 1) var dust_mote_count: int = 32
-@export_range(4, 24, 1) var feather_count: int = 10
+@export_range(8, 64, 1) var dust_mote_count: int = 20
+@export_range(4, 24, 1) var feather_count: int = 6
 @export_range(0.0, 1.0, 0.01) var atmosphere_strength: float = 1.0
+
+static var _shared_burst_fade_ramp: GradientTexture1D
 
 var _dust_motes: GPUParticles3D
 var _drifting_feathers: GPUParticles3D
@@ -332,7 +334,7 @@ func _build_ambient_particles() -> void:
 	_dust_motes.amount = dust_mote_count
 	_dust_motes.lifetime = 9.0
 	_dust_motes.randomness = 0.72
-	_dust_motes.preprocess = 4.0
+	_dust_motes.preprocess = 0.0
 	_dust_motes.local_coords = true
 	_dust_motes.visibility_aabb = OFFICE_PARTICLE_BOUNDS
 	_dust_motes.draw_order = GPUParticles3D.DRAW_ORDER_LIFETIME
@@ -345,7 +347,7 @@ func _build_ambient_particles() -> void:
 	_drifting_feathers.amount = feather_count
 	_drifting_feathers.lifetime = 12.0
 	_drifting_feathers.randomness = 0.84
-	_drifting_feathers.preprocess = 5.0
+	_drifting_feathers.preprocess = 0.0
 	_drifting_feathers.local_coords = true
 	_drifting_feathers.visibility_aabb = OFFICE_PARTICLE_BOUNDS
 	_drifting_feathers.draw_order = GPUParticles3D.DRAW_ORDER_LIFETIME
@@ -565,10 +567,15 @@ func _spawn_event_burst(
 
 
 func _build_event_burst_pool() -> void:
+	if _shared_burst_fade_ramp == null:
+		_shared_burst_fade_ramp = _make_fade_gradient(
+			Color(1.0, 1.0, 1.0, 0.0),
+			Color(1.0, 1.0, 1.0, 0.86),
+		)
 	for pool_index in EVENT_BURST_POOL_SIZE:
 		var burst := GPUParticles3D.new()
 		burst.name = "EventBurstPool_%02d" % pool_index
-		burst.amount = 18
+		burst.amount = 2 if pool_index == 0 else 8
 		burst.lifetime = 0.72
 		burst.one_shot = true
 		burst.explosiveness = 0.88
@@ -586,10 +593,7 @@ func _build_event_burst_pool() -> void:
 		process_material.gravity = Vector3(0.0, -0.72, 0.0)
 		process_material.scale_min = 0.55
 		process_material.scale_max = 1.25
-		process_material.color_ramp = _make_fade_gradient(
-			Color(1.0, 1.0, 1.0, 0.0),
-			Color(1.0, 1.0, 1.0, 0.86),
-		)
+		process_material.color_ramp = _shared_burst_fade_ramp
 		burst.process_material = process_material
 		burst.draw_pass_1 = _make_particle_quad(
 			Vector2(0.055, 0.055),
@@ -601,16 +605,18 @@ func _build_event_burst_pool() -> void:
 		burst.finished.connect(_on_event_burst_finished.bind(burst))
 		_event_bursts.add_child(burst)
 		_event_burst_pool.append(burst)
-		# Run the exact sphere-emission particle shader during the title screen.
-		# Keep it in the opening camera frustum so the renderer cannot cull the
-		# shader warm-up; a zero-alpha draw material keeps it invisible.
 		var warmup_quad := burst.draw_pass_1 as QuadMesh
 		var warmup_material := warmup_quad.material as StandardMaterial3D if warmup_quad != null else null
 		if warmup_material != null:
 			warmup_material.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
 		burst.global_position = Vector3(4.75, 0.65, -0.65)
-		burst.restart()
-		burst.emitting = true
+		# Warm the sphere-emission particle shader once using slot 0 instead of
+		# running 8 concurrent transform-feedback bursts on cold boot.
+		if pool_index == 0:
+			burst.restart()
+			burst.emitting = true
+		else:
+			burst.emitting = false
 
 
 func _on_event_burst_finished(burst: GPUParticles3D) -> void:

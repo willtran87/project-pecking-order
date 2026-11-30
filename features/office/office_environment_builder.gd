@@ -35,9 +35,9 @@ func _build_environment() -> void:
 	office._office_sun.light_energy = 1.05
 	office._office_sun.shadow_enabled = true
 	office._office_sun.shadow_opacity = 0.42
-	office._office_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	office._office_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	office._office_sun.directional_shadow_max_distance = 60.0
-	office._office_sun.directional_shadow_blend_splits = true
+	office._office_sun.directional_shadow_blend_splits = false
 	office._office_sun.shadow_bias = 0.07
 	office._office_sun.shadow_normal_bias = 1.1
 	office.add_child(office._office_sun)
@@ -94,15 +94,16 @@ func _build_physical_presentation_roots() -> void:
 	office._intake_presentation = _physical_presentation_root("IntakePresentation", true)
 	_build_west_lease_partition()
 
-	# Thin, collision-free floor insets make the generous safe desk clearances read
-	# as deliberate commissioned neighborhoods instead of one vacant carpet sea.
-	_build_commissioned_floor_inset(
-		office._core_office_presentation,
-		"OpeningPodFloorInset",
-		Vector3(3.25, 0.0, -0.05),
-		Vector2(13.10, 12.35),
-		Color("465d63"),
-	)
+	# Thin, collision-free floor insets give every perch the exact same 5.15 x 5.10
+	# individual architectural bay footprint across all six plots.
+	for opening_index in 4:
+		_build_commissioned_floor_inset(
+			office._core_office_presentation,
+			"OpeningPerch%02dFloorInset" % opening_index,
+			office.desk_position(opening_index),
+			Vector2(5.15, 5.10),
+			Color("455b61"),
+		)
 	_build_commissioned_floor_inset(
 		office._west_perch_04_presentation,
 		"WestPerch04FloorInset",
@@ -689,6 +690,7 @@ func _build_office() -> void:
 
 	office._management_presence = Office.ManagementPresenceScript.new() as ManagementPresence
 	office.add_child(office._management_presence)
+	office._management_presence.bind_worker_views(office._worker_views)
 	office._management_presence.review_finished.connect(office._on_farmer_review_finished)
 
 	office._camera_controller = Office.ManagementCameraControllerScript.new() as ManagementCameraController

@@ -112,8 +112,18 @@ class StationVisual extends RefCounted:
 	var install_tweens: Dictionary = {}
 	var install_generations: Dictionary = {}
 	var chair_root: Node3D
+	var chair_rest_position := Vector3.ZERO
 	var chair_rest_rotation := Vector3.ZERO
+	var chair_swivel_angle := 0.0
+	var chair_cushion_dip := 0.0
 	var chair_occupied: bool = false
+	var phone_rest_positions: Array[Vector3] = []
+	var phone_rest_rotations: Array[Vector3] = []
+	var monitor_root: Node3D
+	var monitor_rest_rotation := Vector3.ZERO
+	var keyboard_root: Node3D
+	var keyboard_rest_position := Vector3.ZERO
+	var keyboard_rest_rotation := Vector3.ZERO
 	var screen_material: StandardMaterial3D
 	var header_material: StandardMaterial3D
 	var line_active_material: StandardMaterial3D
@@ -1816,9 +1826,20 @@ func _build_station(workstation: Node3D) -> StationVisual:
 	station.lines = _meshes_with_prefix(workstation, "ScreenLine_")
 	station.alerts = _meshes_named(workstation, &"ScreenAlert")
 	station.phones = _meshes_named(workstation, &"PhoneReceiver")
+	for phone_mesh in station.phones:
+		station.phone_rest_positions.append(phone_mesh.position)
+		station.phone_rest_rotations.append(phone_mesh.rotation)
 	station.claim_trays = _meshes_named(workstation, &"ClaimTray")
+	station.monitor_root = workstation.find_child("Monitor", true, false) as Node3D
+	if station.monitor_root != null:
+		station.monitor_rest_rotation = station.monitor_root.rotation
+	station.keyboard_root = workstation.find_child("Keyboard", true, false) as Node3D
+	if station.keyboard_root != null:
+		station.keyboard_rest_position = station.keyboard_root.position
+		station.keyboard_rest_rotation = station.keyboard_root.rotation
 	station.chair_root = workstation.find_child("TaskChair", true, false) as Node3D
 	if station.chair_root != null:
+		station.chair_rest_position = station.chair_root.position
 		station.chair_rest_rotation = station.chair_root.rotation
 	_build_activity_props(station)
 	_build_core_loop_props(station)
@@ -2548,13 +2569,86 @@ func _animate_station(station: StationVisual) -> void:
 	if station.golden_file_seal != null and station.golden_file_seal.visible:
 		var seal_pulse := 1.0 if _reduced_motion else 1.0 + maxf(0.0, sin(_phase * 3.2 + station.phase_offset)) * 0.10
 		station.golden_file_seal.scale = Vector3.ONE * seal_pulse
-		station.golden_file_seal_material.emission_energy_multiplier = (
-			1.05 if _reduced_motion else 1.05 + maxf(0.0, sin(_phase * 3.2 + station.phase_offset)) * 0.55
-		)
+		if station.golden_file_seal_material != null:
+			station.golden_file_seal_material.emission_energy_multiplier = (
+				1.05 if _reduced_motion else 1.05 + maxf(0.0, sin(_phase * 3.2 + station.phase_offset)) * 0.55
+			)
+
+	# Multi-part physical furniture & hardware actuation (swiveling pneumatic chair,
+	# ringing telephone handset on deadline/stress, tactile mechanical keyboard depression,
+	# and monitor micro-recoil).
 	if station.chair_root != null:
-		var unattended_swivel := sin(_phase * 0.42 + station.phase_offset) * 0.075
-		var target_y := station.chair_rest_rotation.y if station.chair_occupied else station.chair_rest_rotation.y + unattended_swivel
-		station.chair_root.rotation.y = lerp_angle(station.chair_root.rotation.y, target_y, 0.16)
+		if _reduced_motion:
+			station.chair_swivel_angle = 0.0
+			station.chair_cushion_dip = 0.0
+			station.chair_root.position = station.chair_rest_position
+			station.chair_root.rotation = station.chair_rest_rotation
+		else:
+			var target_swivel := 0.0
+			var target_dip := 0.0
+			if station.chair_occupied:
+				target_dip = -0.012 - clampf(station.contact_boost, 0.0, 1.0) * 0.010
+				if station.state == STATE_WORKING:
+					target_swivel = (
+						sin(_phase * 1.18 + station.phase_offset * 1.3) * 0.068
+						+ sin(_phase * 2.65 + station.phase_offset) * 0.024
+					)
+				elif station.state == STATE_LAYING:
+					target_swivel = sin(_phase * 6.2 + station.phase_offset) * 0.026
+					target_dip = -0.018
+				else:
+					target_swivel = sin(_phase * 0.65 + station.phase_offset) * 0.036
+			else:
+				target_swivel = (0.21 if station.index % 2 == 0 else -0.19) + sin(_phase * 0.42 + station.phase_offset) * 0.055
+			station.chair_swivel_angle = lerpf(station.chair_swivel_angle, target_swivel, 0.16)
+			station.chair_cushion_dip = lerpf(station.chair_cushion_dip, target_dip, 0.22)
+			var col_pivot := Vector3(0.0, 0.0, -1.03)
+			station.chair_root.rotation = station.chair_rest_rotation + Vector3(0.0, station.chair_swivel_angle, 0.0)
+			station.chair_root.position = (
+				station.chair_rest_position
+				+ col_pivot
+				- Basis(Vector3.UP, station.chair_swivel_angle) * col_pivot
+				+ Vector3(0.0, station.chair_cushion_dip, 0.0)
+			)
+
+	for p_idx in station.phones.size():
+		var phone_mesh := station.phones[p_idx]
+		if phone_mesh == null:
+			continue
+		var p_pos := station.phone_rest_positions[p_idx]
+		var p_rot := station.phone_rest_rotations[p_idx]
+		var phone_urgent := (
+			not _reduced_motion
+			and (station.claim_overdue or station.work_progress_status == &"deadline_risk" or station.stress >= 74.0)
+		)
+		if phone_urgent:
+			var ring_cycle := fposmod(_phase + station.phase_offset * 0.55, 2.5)
+			if ring_cycle < 1.10:
+				var rattle := sin(_phase * 34.0 + station.phase_offset)
+				phone_mesh.position = p_pos + Vector3(0.0, 0.012 + absf(rattle) * 0.008, 0.0)
+				phone_mesh.rotation = p_rot + Vector3(cos(_phase * 28.0) * 0.032, 0.0, rattle * 0.072)
+			else:
+				phone_mesh.position = p_pos
+				phone_mesh.rotation = p_rot
+		else:
+			phone_mesh.position = p_pos
+			phone_mesh.rotation = p_rot
+
+	if station.keyboard_root != null:
+		if _reduced_motion:
+			station.keyboard_root.position = station.keyboard_rest_position
+			station.keyboard_root.rotation = station.keyboard_rest_rotation
+		else:
+			var kb_press := clampf(station.contact_boost, 0.0, 1.0)
+			station.keyboard_root.position = station.keyboard_rest_position + Vector3(0.0, -kb_press * 0.009, 0.0)
+			station.keyboard_root.rotation = station.keyboard_rest_rotation + Vector3(kb_press * 0.016, 0.0, 0.0)
+
+	if station.monitor_root != null:
+		if _reduced_motion:
+			station.monitor_root.rotation = station.monitor_rest_rotation
+		else:
+			var mon_recoil := clampf(station.contact_boost, 0.0, 1.0) * 0.011
+			station.monitor_root.rotation = station.monitor_rest_rotation + Vector3(-mon_recoil, 0.0, 0.0)
 
 
 func _build_activity_props(station: StationVisual) -> void:

@@ -127,16 +127,18 @@ func _run() -> void:
 		failures,
 	)
 
-	_stage = "left-mouse and right-mouse drag pan"
+	_stage = "left-mouse click isolation and right-mouse drag pan"
 	controller.show_overview()
 	await _send_mouse_button(MOUSE_BUTTON_LEFT, true, Vector2(640.0, 360.0))
 	await _send_mouse_motion(Vector2(110.0, -40.0), Vector2(750.0, 320.0))
 	await _send_mouse_button(MOUSE_BUTTON_LEFT, false, Vector2(750.0, 320.0))
 	var left_drag_state := controller.navigation_state()
 	_check(
-		String(left_drag_state.get("mode", "")) == "free_overview"
-		and _target_inside_bounds(left_drag_state.get("view_target", Vector3.ZERO) as Vector3, commissioned_bounds),
-		"left-mouse drag on the floor should pan into free overview inside commissioned bounds",
+		String(left_drag_state.get("mode", "")) == "home"
+		and (left_drag_state.get("view_target", Vector3.INF) as Vector3).is_equal_approx(
+			home_state.get("home_target", Vector3.ZERO) as Vector3
+		),
+		"left-mouse drag must stay reserved for floor interactions rather than panning the camera",
 		failures,
 	)
 	controller.show_overview()
@@ -463,14 +465,34 @@ func _run() -> void:
 		and hover_events.size() == hover_event_count_before_click + 1
 		and not bool(hover_events[hover_events.size() - 1].get("hovered", true))
 		and controller.active_selection_context() == &""
-		and int(controller.navigation_state().get("focused_worker_id", -1)) == 7,
-		"clicking the projected physical rail should scope its context to one focus handoff [events=%s focus_contexts=%s active=%s focused=%d target=%s]" % [
+		and int(controller.navigation_state().get("focused_worker_id", -1)) == 7
+		and controller.camera_mode() == "home"
+		and is_equal_approx(
+			float(controller.navigation_state().get("desired_size", 0.0)),
+			float(home_state.get("home_size", -1.0)),
+		),
+		"single-clicking the projected physical rail should select the worker without auto-zooming [events=%s focus_contexts=%s active=%s focused=%d mode=%s target=%s]" % [
 			str(context_events),
 			str(focus_contexts),
 			String(controller.active_selection_context()),
 			int(controller.navigation_state().get("focused_worker_id", -1)),
+			controller.camera_mode(),
 			str(controller.navigation_state().get("context_points", [])),
 		],
+		failures,
+	)
+	var dbl_press := InputEventMouseButton.new()
+	dbl_press.button_index = MOUSE_BUTTON_LEFT
+	dbl_press.position = context_screen
+	dbl_press.pressed = true
+	dbl_press.double_click = true
+	controller.call("_unhandled_input", dbl_press)
+	await process_frame
+	await _send_controller_mouse_button(controller, MOUSE_BUTTON_LEFT, false, context_screen)
+	_check(
+		controller.camera_mode() == "worker_focus"
+		and float(controller.navigation_state().get("desired_size", INF)) < float(home_state.get("home_size", 0.0)),
+		"double-clicking a hen target should explicitly zoom into worker_focus",
 		failures,
 	)
 	controller.show_overview()
