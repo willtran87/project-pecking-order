@@ -7,15 +7,27 @@ extends Node3D
 
 signal victim_carried_away(worker_id: int)
 signal victim_captured(worker_id: int, threat_origin: Vector3)
+signal raid_shooed(world_position: Vector3)
+signal raid_succeeded(world_position: Vector3)
 
 const FOX_MODEL := preload("res://assets/models/predator_fox.glb")
 const APPROACH_SPEED := 3.8
 const EXIT_SPEED := 4.6
+const RAID_APPROACH_SPEED := 1.65
+const RAID_FLEE_SPEED := 5.8
 const CONTACT_DISTANCE := 0.30
 
 enum Phase { INACTIVE, APPROACH, CLAMP, GRAB_SEQUENCE, EXIT }
+enum RaidMode { NONE, APPROACHING_BASKET, FLEEING }
 
 var _phase := Phase.INACTIVE
+var _raid_mode := RaidMode.NONE
+var _raid_waypoints: Array[Vector3] = []
+var _raid_flee_waypoints: Array[Vector3] = []
+var _raid_waypoint_index := 0
+var _raid_hits_remaining := 3
+var _raid_flinch_timer := 0.0
+var _raid_badge: Label3D
 var _fox_root: Node3D
 var _fox_model: Node3D
 var _fox_animation: AnimationPlayer
@@ -40,7 +52,7 @@ var _jaw_held_chicken_position := Vector3.ZERO
 
 
 func play(victim: ChickenView, entry_point: Vector3, approach_route: Array[Vector3], exit_route: Array[Vector3]) -> bool:
-	if _phase != Phase.INACTIVE or victim == null or not is_instance_valid(victim):
+	if _phase != Phase.INACTIVE or _raid_mode != RaidMode.NONE or victim == null or not is_instance_valid(victim):
 		return false
 	_victim = victim
 	_build_fox()
@@ -54,6 +66,68 @@ func play(victim: ChickenView, entry_point: Vector3, approach_route: Array[Vecto
 	return true
 
 
+func is_raid_active() -> bool:
+	return _raid_mode == RaidMode.APPROACHING_BASKET
+
+
+func raid_world_position() -> Vector3:
+	if _fox_root != null and is_instance_valid(_fox_root):
+		return _fox_root.global_position + Vector3(0.0, 0.72, 0.0)
+	return Vector3(INF, INF, INF)
+
+
+func start_basket_raid(entry_point: Vector3, route: Array[Vector3], hits_required: int = 3) -> bool:
+	if _phase != Phase.INACTIVE or _raid_mode != RaidMode.NONE or route.is_empty():
+		return false
+	_build_fox()
+	if _fox_root == null:
+		return false
+	_raid_waypoints = route.duplicate()
+	_raid_flee_waypoints = [Vector3(1.5, 0.0, 3.65), entry_point]
+	_raid_waypoint_index = 0
+	_raid_hits_remaining = maxi(1, hits_required)
+	_raid_flinch_timer = 0.0
+	_fox_root.global_position = entry_point
+	_face_point(_raid_waypoints[0])
+	_raid_badge = Label3D.new()
+	_raid_badge.name = "FoxRaidShooBadge"
+	_raid_badge.position = Vector3(0.0, 1.38, 0.0)
+	_raid_badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_raid_badge.font_size = 40
+	_raid_badge.pixel_size = 0.0055
+	_raid_badge.outline_size = 11
+	_raid_badge.modulate = Color("ffd97d")
+	_raid_badge.outline_modulate = Color("281814")
+	_raid_badge.text = "CLICK FOX TO SHOO! (%d)" % _raid_hits_remaining
+	_fox_root.add_child(_raid_badge)
+	_raid_mode = RaidMode.APPROACHING_BASKET
+	return true
+
+
+func shoo_hit(instant_banish: bool = false) -> Dictionary:
+	if _raid_mode != RaidMode.APPROACHING_BASKET or _fox_root == null or not is_instance_valid(_fox_root):
+		return {"hit": false}
+	_raid_hits_remaining = 0 if instant_banish else maxi(0, _raid_hits_remaining - 1)
+	_raid_flinch_timer = 0.22
+	_fox_root.global_position -= _fox_root.global_transform.basis.z * 0.42
+	if _raid_hits_remaining <= 0:
+		if _raid_badge != null:
+			_raid_badge.text = "YIPE!!"
+			_raid_badge.modulate = Color("9be3c2")
+		_raid_mode = RaidMode.FLEEING
+		_raid_waypoint_index = 0
+		raid_shooed.emit(raid_world_position())
+		return {"hit": true, "banished": true, "remaining": 0}
+	if _raid_badge != null:
+		_raid_badge.text = "SHOO! (%d)" % _raid_hits_remaining
+	return {"hit": true, "banished": false, "remaining": _raid_hits_remaining}
+
+
+func cancel_raid() -> void:
+	if _raid_mode != RaidMode.NONE:
+		_finish()
+
+
 func focus_point() -> Vector3:
 	if _fox_root != null and is_instance_valid(_fox_root):
 		return _fox_root.global_position + Vector3(0.0, 0.95, 0.0)
@@ -61,6 +135,9 @@ func focus_point() -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if _raid_mode != RaidMode.NONE:
+		_process_raid(delta)
+		return
 	if _phase == Phase.INACTIVE:
 		return
 	if _victim == null or not is_instance_valid(_victim):
@@ -238,8 +315,60 @@ func _face_point(point: Vector3) -> void:
 		_fox_root.rotation.y = atan2(direction.x, direction.z)
 
 
+func _process_raid(delta: float) -> void:
+	if _fox_root == null or not is_instance_valid(_fox_root):
+		_finish()
+		return
+	if _raid_flinch_timer > 0.0:
+		_raid_flinch_timer = maxf(0.0, _raid_flinch_timer - delta)
+		if _fox_model != null:
+			var squash := 1.10 + sin(_raid_flinch_timer * 36.0) * 0.14
+			_fox_model.scale = Vector3(squash, 2.20 - squash, squash)
+	elif _fox_model != null:
+		_fox_model.scale = Vector3.ONE * 1.10
+	if _raid_mode == RaidMode.APPROACHING_BASKET:
+		var target := _raid_waypoints[_raid_waypoint_index]
+		var offset := target - _fox_root.global_position
+		offset.y = 0.0
+		if offset.length() <= 0.25:
+			_raid_waypoint_index += 1
+			if _raid_waypoint_index >= _raid_waypoints.size():
+				if _raid_badge != null:
+					_raid_badge.text = "STOLE EGGS!"
+					_raid_badge.modulate = Color("f28472")
+				_raid_mode = RaidMode.FLEEING
+				_raid_waypoint_index = 0
+				raid_succeeded.emit(raid_world_position())
+				return
+			target = _raid_waypoints[_raid_waypoint_index]
+			offset = target - _fox_root.global_position
+			offset.y = 0.0
+		if offset.length() > 0.001:
+			_fox_root.global_position += offset.normalized() * minf(RAID_APPROACH_SPEED * delta, offset.length())
+			_face_point(target)
+		_play_fox_animation(&"Fox_CarryWalk")
+	elif _raid_mode == RaidMode.FLEEING:
+		var exit_pt := _raid_flee_waypoints[_raid_waypoint_index]
+		var out_offset := exit_pt - _fox_root.global_position
+		out_offset.y = 0.0
+		if out_offset.length() <= 0.28:
+			_raid_waypoint_index += 1
+			if _raid_waypoint_index >= _raid_flee_waypoints.size():
+				_finish()
+				return
+			exit_pt = _raid_flee_waypoints[_raid_waypoint_index]
+			out_offset = exit_pt - _fox_root.global_position
+			out_offset.y = 0.0
+		if out_offset.length() > 0.001:
+			_fox_root.global_position += out_offset.normalized() * minf(RAID_FLEE_SPEED * delta, out_offset.length())
+			_face_point(exit_pt)
+		_play_fox_animation(&"Fox_CarryWalk")
+
+
 func _finish() -> void:
 	_phase = Phase.INACTIVE
+	_raid_mode = RaidMode.NONE
+	_raid_badge = null
 	if _fox_root != null and is_instance_valid(_fox_root):
 		_fox_root.queue_free()
 	_fox_root = null

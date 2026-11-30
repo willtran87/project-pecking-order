@@ -11,6 +11,7 @@ extends Node
 signal focus_changed(label: String, worker_id: int)
 signal context_action_selected(worker_id: int, context_id: StringName)
 signal context_hover_changed(worker_id: int, context_id: StringName, hovered: bool)
+signal floor_cancel_requested
 
 @export_range(30.0, 80.0, 1.0) var click_radius_pixels: float = 50.0
 @export_range(20.0, 64.0, 1.0) var minimum_touch_radius_window_pixels: float = 30.0
@@ -30,6 +31,7 @@ signal context_hover_changed(worker_id: int, context_id: StringName, hovered: bo
 @export_range(100.0, 1200.0, 10.0) var controller_pan_pixels_per_second: float = 500.0
 @export_range(0.2, 3.0, 0.05) var controller_zoom_exponent_per_second: float = 1.15
 @export_range(0.05, 0.6, 0.01) var controller_deadzone: float = 0.22
+@export_range(3.0, 24.0, 1.0) var mouse_drag_threshold_pixels: float = 8.0
 @export_range(4.0, 32.0, 1.0) var touch_drag_threshold_pixels: float = 12.0
 
 const WORKER_FOCUS_HEIGHT := 1.10
@@ -69,6 +71,8 @@ const CAMERA_MODE_NAMES := {
 }
 
 var current_focus_label: String = ""
+var cancel_intercept: Callable
+var click_zoom_enabled: bool = true
 
 var _camera: Camera3D
 var _worker_views: Dictionary[int, ChickenView] = {}
@@ -114,6 +118,9 @@ var _pressed_pan_buttons: Dictionary[int, Vector2] = {}
 var _joy_pan := Vector2.ZERO
 var _joy_zoom: float = 0.0
 var _mouse_pan_active: bool = false
+var _mouse_drag_button: int = 0
+var _mouse_drag_start_position := Vector2.ZERO
+var _mouse_drag_max_travel: float = 0.0
 var _active_touches: Dictionary[int, Vector2] = {}
 var _touch_start_positions: Dictionary[int, Vector2] = {}
 var _touch_max_travel: Dictionary[int, float] = {}
@@ -452,6 +459,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _mouse_pan_active:
 			clear_context_hover()
 			_pan_by_screen_delta(motion.relative)
+			DisplayServer.cursor_set_shape(DisplayServer.CURSOR_DRAG)
+			get_viewport().set_input_as_handled()
+			return
+		if _mouse_drag_button != 0:
+			_mouse_drag_max_travel = maxf(
+				_mouse_drag_max_travel,
+				_mouse_drag_start_position.distance_to(motion.position),
+			)
+			if _mouse_drag_max_travel > mouse_drag_threshold_pixels:
+				_mouse_pan_active = true
+				clear_context_hover()
+				var initial_delta := (
+					motion.relative
+					if not motion.relative.is_zero_approx() else
+					motion.position - _mouse_drag_start_position
+				)
+				_pan_by_screen_delta(initial_delta)
+				DisplayServer.cursor_set_shape(DisplayServer.CURSOR_DRAG)
 			get_viewport().set_input_as_handled()
 			return
 		_last_pointer_position = motion.position
@@ -494,16 +519,50 @@ func _unhandled_input(event: InputEvent) -> void:
 	match mouse_event.button_index:
 		MOUSE_BUTTON_MIDDLE:
 			clear_context_hover()
+			_mouse_drag_button = 0
+			_mouse_drag_max_travel = 0.0
 			_mouse_pan_active = mouse_event.pressed
+			if not mouse_event.pressed:
+				_last_pointer_position = mouse_event.position
+				refresh_context_hover()
 			get_viewport().set_input_as_handled()
 		MOUSE_BUTTON_LEFT:
 			if mouse_event.pressed:
-				var target := _nearest_projected_target(mouse_event.position, false)
-				if _select_projected_target(target):
-					get_viewport().set_input_as_handled()
+				_mouse_drag_button = MOUSE_BUTTON_LEFT
+				_mouse_drag_start_position = mouse_event.position
+				_mouse_drag_max_travel = 0.0
+				_mouse_pan_active = false
+				get_viewport().set_input_as_handled()
+			elif _mouse_drag_button == MOUSE_BUTTON_LEFT:
+				var was_pan := _mouse_pan_active or _mouse_drag_max_travel > mouse_drag_threshold_pixels
+				_mouse_drag_button = 0
+				_mouse_pan_active = false
+				_mouse_drag_max_travel = 0.0
+				_last_pointer_position = mouse_event.position
+				refresh_context_hover()
+				if not was_pan and click_zoom_enabled:
+					var target := _resolve_click_target(mouse_event.position)
+					_select_projected_target(target)
+				get_viewport().set_input_as_handled()
 		MOUSE_BUTTON_RIGHT:
-			if mouse_event.pressed and _mode != CameraMode.HOME:
-				show_overview()
+			if mouse_event.pressed:
+				_mouse_drag_button = MOUSE_BUTTON_RIGHT
+				_mouse_drag_start_position = mouse_event.position
+				_mouse_drag_max_travel = 0.0
+				_mouse_pan_active = false
+				get_viewport().set_input_as_handled()
+			elif _mouse_drag_button == MOUSE_BUTTON_RIGHT:
+				var was_pan := _mouse_pan_active or _mouse_drag_max_travel > mouse_drag_threshold_pixels
+				_mouse_drag_button = 0
+				_mouse_pan_active = false
+				_mouse_drag_max_travel = 0.0
+				_last_pointer_position = mouse_event.position
+				refresh_context_hover()
+				if not was_pan:
+					floor_cancel_requested.emit()
+					var intercepted := cancel_intercept.is_valid() and bool(cancel_intercept.call())
+					if not intercepted and _mode != CameraMode.HOME:
+						show_overview()
 				get_viewport().set_input_as_handled()
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 			if not mouse_event.pressed:
@@ -1057,6 +1116,8 @@ func _clear_navigation_inputs() -> void:
 	_joy_pan = Vector2.ZERO
 	_joy_zoom = 0.0
 	_mouse_pan_active = false
+	_mouse_drag_button = 0
+	_mouse_drag_max_travel = 0.0
 	_active_touches.clear()
 	_touch_start_positions.clear()
 	_touch_max_travel.clear()
@@ -1279,6 +1340,33 @@ func selection_radius_pixels(for_touch: bool = false) -> float:
 		click_radius_pixels,
 		minimum_touch_radius_window_pixels * maxf(viewport_per_window_pixel, 1.0),
 	)
+
+
+func _resolve_click_target(mouse_position: Vector2) -> Dictionary:
+	var target := _nearest_projected_target(mouse_position, false)
+	if int(target.get("worker_id", -1)) >= 0:
+		return target
+	if _camera == null or not is_instance_valid(_camera) or _camera.get_world_3d() == null:
+		return target
+	var space_state := _camera.get_world_3d().direct_space_state
+	if space_state == null:
+		return target
+	var ray_from := _camera.project_ray_origin(mouse_position)
+	var ray_to := ray_from + _camera.project_ray_normal(mouse_position) * 1000.0
+	var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to, 1 << 19)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hit := space_state.intersect_ray(query)
+	var collider := hit.get("collider") as Node
+	if collider != null and collider.get_parent() is ChickenView:
+		var view := collider.get_parent() as ChickenView
+		if _get_valid_worker(view.worker_id) != null:
+			return {
+				"worker_id": view.worker_id,
+				"context_id": &"",
+				"distance_pixels": 0.0,
+			}
+	return target
 
 
 func _nearest_projected_target(

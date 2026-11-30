@@ -28,15 +28,23 @@ func _run() -> void:
 			"%s must be introduced by the final probation shift" % feature,
 			failures,
 		)
+	for retired_feature: StringName in FeatureIntroductionScript.RETIRED:
+		_check(
+			not FeatureIntroductionScript.introduced(retired_feature, 5)
+			and not FeatureIntroductionScript.introduced(retired_feature, 5, false),
+			"%s is retired and must remain disabled across all modes" % retired_feature,
+			failures,
+		)
 	_check(
-		FeatureIntroductionScript.introduced(&"plan_menu", 2)
-		and not FeatureIntroductionScript.introduced(&"career_workshop", 2),
-		"shift 2 should add PLAN without also adding the Career Workshop",
+		FeatureIntroductionScript.introduced(&"feed_party", 2)
+		and FeatureIntroductionScript.introduced(&"overtime", 2)
+		and not FeatureIntroductionScript.introduced(&"flock_ties", 2),
+		"shift 2 should introduce Feed Party and Overtime while holding Shift 3 tools",
 		failures,
 	)
 	_check(
 		FeatureIntroductionScript.introduced(&"unscheduled_core_loop", 1),
-		"anything not on the schedule is core and always visible",
+		"anything not on the schedule or retired list is core and always visible",
 		failures,
 	)
 	for shift in range(1, 6):
@@ -47,7 +55,7 @@ func _run() -> void:
 		)
 	_check(
 		FeatureIntroductionScript.briefing_line(1).is_empty()
-		and FeatureIntroductionScript.briefing_line(2).begins_with("NEW THIS SHIFT: PLAN"),
+		and FeatureIntroductionScript.briefing_line(2).begins_with("NEW THIS SHIFT: FEED PARTY"),
 		"only shifts that add layers should produce a briefing line",
 		failures,
 	)

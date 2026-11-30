@@ -170,6 +170,36 @@ func _run() -> void:
 			"manager accessory %s should have its authored executive visibility" % accessory_name,
 			failures,
 		)
+	_check(bool(manager_bindings.get("gate_built", false)), "manager perch should build a physical swinging gate", failures)
+	_check(bool(manager_bindings.get("gait_pivots_cached", false)), "manager should cache leg pivots for articulated strutting gait", failures)
+
+	# Verify active hen wing actuation during seated pecking & boost.
+	var chicken_skel := chicken.find_child("Skeleton3D", true, false) as Skeleton3D
+	var wing_l_idx := chicken_skel.find_bone("wing_L") if chicken_skel != null else -1
+	var rest_wing_rot := chicken_skel.get_bone_pose_rotation(wing_l_idx) if wing_l_idx >= 0 else Quaternion.IDENTITY
+	chicken.play_peck_assist_feedback(&"perfect")
+	var max_wing_swing := 0.0
+	for _f in 24:
+		await physics_frame
+		if chicken_skel != null and wing_l_idx >= 0:
+			max_wing_swing = maxf(max_wing_swing, rest_wing_rot.angle_to(chicken_skel.get_bone_pose_rotation(wing_l_idx)))
+	_check(max_wing_swing > 0.25, "chicken wings should visibly actuate during pecking/boost (swing=%.3f)" % max_wing_swing, failures)
+
+	# Verify manager gait leg actuation and physical gate opening on floor visit.
+	var manager_model := presence.find_child("ManagerModel", true, false) as Node3D
+	var mgr_leg_l := manager_model.find_child("LegLeftPivot", true, false) as Node3D if manager_model != null else null
+	var gate_hinge := presence.find_child("ManagerPerchGateHinge", true, false) as Node3D
+	presence.dispatch_rooster_visit(Vector3(0.4, 0.0, -3.55), 0.8)
+	var max_leg_stride := 0.0
+	var max_gate_angle := 0.0
+	for _f in 40:
+		await process_frame
+		if mgr_leg_l != null:
+			max_leg_stride = maxf(max_leg_stride, absf(mgr_leg_l.rotation.x))
+		if gate_hinge != null:
+			max_gate_angle = maxf(max_gate_angle, absf(gate_hinge.rotation_degrees.y))
+	_check(max_leg_stride > 0.15, "manager rooster should walk with an articulated leg gait (stride=%.3f)" % max_leg_stride, failures)
+	_check(max_gate_angle > 25.0, "manager perch gate should swing open when exiting onto the coop floor (angle=%.1f)" % max_gate_angle, failures)
 
 	chicken.queue_free()
 	presence.queue_free()

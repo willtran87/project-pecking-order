@@ -560,6 +560,7 @@ signal assignment_requested(worker_id: int, lane: StringName)
 signal assignment_undo_requested(worker_id: int)
 signal dispatch_lane_requested(lane: StringName)
 signal dispatch_drag_started(lane: StringName)
+signal dispatch_drag_moved(lane: StringName, viewport_position: Vector2)
 signal dispatch_drag_released(lane: StringName, viewport_position: Vector2)
 signal dispatch_drag_canceled(lane: StringName)
 signal claim_resolution_requested(worker_id: int, path_id: StringName)
@@ -740,6 +741,9 @@ var _dispatch_dragging := false
 var _dispatch_drag_release_consumed := false
 var _dispatch_drag_ghost: PanelContainer
 var _dispatch_drag_ghost_label: Label
+var _world_intake_drag_lane: StringName = &""
+var _world_intake_drag_origin := Vector2.ZERO
+var _world_intake_dragging := false
 var _routing_best_chain := 0
 var _routing_next_milestone := 0
 var _routing_next_reward := ""
@@ -2533,7 +2537,7 @@ func _build_queue_strip() -> void:
 		tray_button.focus_mode = Control.FOCUS_ALL
 		tray_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		tray_button.theme_type_variation = &"DecisionChoiceButton"
-		tray_button.tooltip_text = "Dispatch the next %s file. Then choose a hen; the gold star marks the best fit." % _lane_name(lane)
+		tray_button.tooltip_text = "Drag onto a hen or desk (or click to pick). The gold star marks the best fit for %s." % _lane_name(lane)
 		tray_button.pressed.connect(_on_dispatch_tray_pressed.bind(lane))
 		tray_button.gui_input.connect(_on_dispatch_tray_gui_input.bind(lane))
 		_queue_row.add_child(tray_button)
@@ -2652,12 +2656,101 @@ func _show_dispatch_drag_ghost(lane: StringName, viewport_position: Vector2) -> 
 	if _dispatch_drag_ghost == null:
 		return
 	_dispatch_drag_ghost.visible = true
-	var file_label := String(_dispatch_file_preview.get("label", _lane_name(lane))).to_upper()
-	var file_symbol := String(_dispatch_file_preview.get("symbol", ""))
-	_dispatch_drag_ghost_label.text = "%s %s  →  ★  ✓  △" % [file_symbol, file_label]
+	set_dispatch_drag_hover_target("", &"", false, lane)
 	_dispatch_drag_ghost.set_meta("lane", String(lane))
 	_dispatch_drag_ghost.set_meta("state", &"carrying")
 	_update_dispatch_drag_ghost(viewport_position)
+
+
+func set_dispatch_drag_hover_target(
+	worker_name: String,
+	fit_tier: StringName = &"",
+	recommended: bool = false,
+	fallback_lane: StringName = &"",
+) -> void:
+	if _dispatch_drag_ghost == null or _dispatch_drag_ghost_label == null:
+		return
+	var active_lane := _active_dispatch_lane if _active_dispatch_lane != &"" else fallback_lane
+	if worker_name.strip_edges().is_empty():
+		var file_label := String(_dispatch_file_preview.get("label", _lane_name(active_lane))).to_upper()
+		var file_symbol := String(_dispatch_file_preview.get("symbol", "")).strip_edges()
+		var prefix := "%s %s" % [file_symbol, file_label] if not file_symbol.is_empty() else file_label
+		_dispatch_drag_ghost_label.text = "%s  →  DROP ON HEN / DESK" % prefix
+		_dispatch_drag_ghost_label.add_theme_color_override("font_color", Color("fff0bd"))
+		_dispatch_drag_ghost.add_theme_stylebox_override(
+			"panel",
+			_panel_style(Color("192832"), 0.97, Color("f2ca68"), 7, 2),
+		)
+		return
+	var badge := "★" if recommended or fit_tier == &"specialty" else ("✓" if fit_tier == &"safe" else "△")
+	var fit_label := (
+		"BEST FIT"
+		if recommended or fit_tier == &"specialty" else
+		"SAFE FIT" if fit_tier == &"safe" else "RISKY FIT"
+	)
+	var accent := (
+		Color("f2ca68")
+		if recommended or fit_tier == &"specialty" else
+		Color("8fc9b8") if fit_tier == &"safe" else Color("e69a5c")
+	)
+	_dispatch_drag_ghost_label.text = "%s  %s  ·  %s" % [badge, worker_name.to_upper(), fit_label]
+	_dispatch_drag_ghost_label.add_theme_color_override("font_color", accent.lightened(0.22))
+	_dispatch_drag_ghost.add_theme_stylebox_override(
+		"panel",
+		_panel_style(Color("192832"), 0.98, accent, 7, 2),
+	)
+
+
+static func resolve_world_drop_worker(
+	camera: Camera3D,
+	worker_views: Dictionary,
+	candidates: Array,
+	viewport_position: Vector2,
+	magnetic_radius_pixels: float = 96.0,
+) -> int:
+	if camera == null or not is_instance_valid(camera) or candidates.is_empty():
+		return -1
+	var valid_ids: Dictionary = {}
+	for entry in candidates:
+		var cand := entry as Dictionary
+		var wid := int(cand.get("worker_id", -1))
+		if wid >= 0:
+			valid_ids[wid] = true
+	if valid_ids.is_empty():
+		return -1
+	if camera.get_world_3d() != null and camera.get_world_3d().direct_space_state != null:
+		var ray_from := camera.project_ray_origin(viewport_position)
+		var ray_to := ray_from + camera.project_ray_normal(viewport_position) * 1000.0
+		var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to, 1 << 19)
+		query.collide_with_areas = true
+		query.collide_with_bodies = false
+		var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
+		var collider := hit.get("collider") as Node
+		if collider != null and collider.get_parent() is ChickenView:
+			var direct_id := (collider.get_parent() as ChickenView).worker_id
+			if valid_ids.has(direct_id):
+				return direct_id
+	var best_id := -1
+	var best_dist_sq := magnetic_radius_pixels * magnetic_radius_pixels
+	for wid_variant in valid_ids.keys():
+		var wid := int(wid_variant)
+		var view := worker_views.get(wid) as ChickenView
+		if view == null or not is_instance_valid(view) or not view.is_inside_tree():
+			continue
+		var anchors: Array[Vector3] = [
+			view.global_position + Vector3.UP * 1.0,
+			view.home_world_position() + Vector3(0.0, 0.95, -0.32),
+			view.home_world_position() + Vector3.UP * 0.55,
+		]
+		for anchor in anchors:
+			if camera.is_position_behind(anchor):
+				continue
+			var screen_pos := camera.unproject_position(anchor)
+			var dist_sq := viewport_position.distance_squared_to(screen_pos)
+			if dist_sq <= best_dist_sq:
+				best_dist_sq = dist_sq
+				best_id = wid
+	return best_id
 
 
 func _update_dispatch_drag_ghost(viewport_position: Vector2) -> void:
@@ -3735,7 +3828,7 @@ func _refresh() -> void:
 				"%s TRAY  //  %d WAITING  //  %d OVERDUE\n" % [
 					_lane_name(lane), count, lane_overdue,
 				]
-				+ "Dispatch the next file, then choose a hen; the gold star marks the best fit."
+				+ "Drag onto a hen or desk (or click to pick); the gold star marks the best fit."
 			)
 	var overdue := int(routing.get("overdue_total", _snapshot.get("overdue_claims", 0)))
 	_queue_labels[&"overdue"].text = str(overdue)
@@ -5389,7 +5482,7 @@ func _apply_dossier_disclosure() -> void:
 	var panel_width := minf(
 		available_width - 36.0,
 		(690.0 if small_canvas else 620.0) if compact_play else
-		available_width - 36.0 if small_canvas else 980.0,
+		available_width - 36.0 if small_canvas else 1100.0,
 	)
 	_focus_panel.offset_right = -(available_width - 18.0 - panel_width)
 	_apply_dossier_readability()
@@ -5512,6 +5605,8 @@ func _dossier_readable_scale() -> float:
 func _measure_dossier_canvas() -> void:
 	var viewport_size := get_viewport_rect().size
 	var physical_size := Vector2(DisplayServer.window_get_size())
+	if physical_size.x <= 1.0 or physical_size.y <= 1.0:
+		physical_size = viewport_size
 	if OS.has_feature("web"):
 		# The wrapper can CSS-scale the canvas without changing Godot's backing
 		# resolution. Measure at 2 Hz, not every render or simulation snapshot.
@@ -5560,8 +5655,9 @@ func _apply_dossier_readability() -> void:
 			control.custom_minimum_size.y = 44.0 * readable_scale
 	var identity := _dossier_identity_control
 	if identity != null:
-		identity.custom_minimum_size.x = 384.0 if readable_scale > 1.15 else 281.0
-	_hen_intent_button.custom_minimum_size.x = 190.0 if readable_scale > 1.15 else 142.0
+		identity.custom_minimum_size.x = 320.0 if readable_scale > 1.15 else 281.0
+	_hen_intent_button.custom_minimum_size.x = 148.0 if readable_scale > 1.15 else 142.0
+	_current_claim_label.custom_minimum_size.x = 160.0 if readable_scale > 1.15 else 210.0
 	_worker_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	# Reserve the badge's line before a contracted claim arrives, so revealing
 	# its padded label never changes the dossier footprint or pointer targets.
@@ -6030,16 +6126,123 @@ func _on_dispatch_tray_gui_input(event: InputEvent, lane: StringName) -> void:
 	if (
 		(event is InputEventMouseMotion or event is InputEventScreenDrag)
 		and _dispatch_drag_lane == lane
-		and pointer_position.distance_to(_dispatch_drag_origin) >= 10.0
+		and pointer_position.distance_to(_dispatch_drag_origin) >= 6.0
 	):
 		if not _dispatch_dragging:
 			_dispatch_dragging = true
 			_finish_dispatch_tray_arrival()
-			_show_dispatch_drag_ghost(lane, pointer_position)
 			dispatch_drag_started.emit(lane)
+			_show_dispatch_drag_ghost(lane, pointer_position)
+			dispatch_drag_moved.emit(lane, pointer_position)
 		else:
 			_update_dispatch_drag_ghost(pointer_position)
+			dispatch_drag_moved.emit(lane, pointer_position)
 		accept_event()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _interaction_enabled or not is_visible_in_tree() or _queue_panel == null or not _queue_panel.visible:
+		_cancel_world_intake_drag()
+		return
+	if int(_snapshot.get("shift_phase", 1)) != 1:
+		_cancel_world_intake_drag()
+		return
+	var pointer_position := get_viewport().get_mouse_position()
+	if event is InputEventMouseButton or event is InputEventMouseMotion:
+		pointer_position = event.position
+	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
+		pointer_position = event.position
+	if (
+		(event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)
+		or event is InputEventScreenTouch
+	):
+		if event.pressed:
+			if get_viewport().gui_get_hovered_control() != null:
+				return
+			var intake_lane := _pick_world_intake_lane_at(pointer_position)
+			if intake_lane == &"":
+				return
+			_world_intake_drag_lane = intake_lane
+			_world_intake_drag_origin = pointer_position
+			_world_intake_dragging = false
+			get_viewport().set_input_as_handled()
+			return
+		if _world_intake_drag_lane == &"":
+			return
+		var finished_lane := _world_intake_drag_lane
+		var was_dragging := _world_intake_dragging
+		_world_intake_drag_lane = &""
+		_world_intake_dragging = false
+		_dispatch_dragging = false
+		if was_dragging:
+			_hide_dispatch_drag_ghost(&"dropped")
+			dispatch_drag_released.emit(finished_lane, pointer_position)
+		else:
+			_hide_dispatch_drag_ghost(&"click")
+			dispatch_lane_requested.emit(finished_lane)
+		get_viewport().set_input_as_handled()
+		return
+	if (
+		(event is InputEventMouseMotion or event is InputEventScreenDrag)
+		and _world_intake_drag_lane != &""
+	):
+		if not _world_intake_dragging and pointer_position.distance_to(_world_intake_drag_origin) >= 6.0:
+			_world_intake_dragging = true
+			_dispatch_dragging = true
+			_finish_dispatch_tray_arrival()
+			dispatch_drag_started.emit(_world_intake_drag_lane)
+			_show_dispatch_drag_ghost(_world_intake_drag_lane, pointer_position)
+			dispatch_drag_moved.emit(_world_intake_drag_lane, pointer_position)
+		elif _world_intake_dragging:
+			_update_dispatch_drag_ghost(pointer_position)
+			dispatch_drag_moved.emit(_world_intake_drag_lane, pointer_position)
+		get_viewport().set_input_as_handled()
+
+
+func _cancel_world_intake_drag() -> void:
+	if _world_intake_drag_lane == &"":
+		return
+	_world_intake_drag_lane = &""
+	_world_intake_dragging = false
+	_dispatch_dragging = false
+	_hide_dispatch_drag_ghost(&"idle")
+
+
+func _pick_world_intake_lane_at(viewport_position: Vector2) -> StringName:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not is_instance_valid(camera):
+		return &""
+	var office_root := get_parent().get_parent() if get_parent() != null else null
+	if office_root == null:
+		return &""
+	var claim_intake := office_root.find_child("ClaimIntake", true, false) as Node3D
+	if claim_intake == null or not claim_intake.is_visible_in_tree():
+		return &""
+	var intake_world := claim_intake.to_global(Vector3(9.50, 1.25, 5.25))
+	if camera.is_position_behind(intake_world):
+		return &""
+	if viewport_position.distance_to(camera.unproject_position(intake_world)) > 52.0:
+		return &""
+	var routing: Dictionary = _snapshot.get("routing", {}) as Dictionary
+	var queue_counts: Dictionary = routing.get("queue_counts", _snapshot.get("claim_queue_counts", {})) as Dictionary
+	var overdue_counts: Dictionary = routing.get("overdue_by_lane", _snapshot.get("claim_queue_overdue_counts", {})) as Dictionary
+	if bool(_first_clutch.get("visible", false)) and _first_clutch_disclosure_stage() == &"specialty_route":
+		var target_worker := _worker_snapshot(int(_first_clutch.get("target_worker_id", -1)))
+		var target_spec := StringName(target_worker.get("specialty", &""))
+		if target_spec in LANE_ORDER and int(queue_counts.get(target_spec, queue_counts.get(String(target_spec), 0))) > 0:
+			return target_spec
+	var best_lane: StringName = &""
+	var best_score := -1
+	for lane in LANE_ORDER:
+		var count := int(queue_counts.get(lane, queue_counts.get(String(lane), 0)))
+		if count <= 0:
+			continue
+		var lane_overdue := int(overdue_counts.get(lane, overdue_counts.get(String(lane), 0)))
+		var score := lane_overdue * 1000 + count
+		if score > best_score:
+			best_score = score
+			best_lane = lane
+	return best_lane
 
 
 func _clear_dispatch_drag_release_guard() -> void:

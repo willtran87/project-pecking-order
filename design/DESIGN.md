@@ -45,10 +45,12 @@ switch the schedule off see everything.
 | Shift | New this shift |
 |---|---|
 | 1 | Route, Priority Peck, eggs, incidents (nothing else) |
-| 2 | Plans (Fast / Safe / Flock), manager intervention |
-| 3 | Playbook extras, career workshop, flock ties, feed party, overtime, Flockwatch operations & records |
+| 2 | Feed Party, overtime, specialization milestone |
+| 3 | Flock ties, Flockwatch operations & records |
 | 4 | Capital: facilities, treasury terms, campus, middle managers |
 | 5 | (nothing new: the ending is about what you did) |
+
+Character banter defaults to ambient side-notes (`pause_for_asides = false`) so reactions never freeze the shift clock unless the player opts into pausing in Comfort & Controls. Unclicked Priority Peck windows close quietly without breaking best-fit routing momentum or the peck streak.
 
 Decision cards and the first purchase describe effects in words (FASTER, LESS STRAIN, FEWER CRACKS); the exact percentage stays in the tooltip, and **Exact figures** in Comfort & Controls shows the numbers on the cards.
 

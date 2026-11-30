@@ -255,24 +255,16 @@ func _run() -> void:
 	await process_frame
 
 	_check(not decision_host.visible, "authorized directive should close the management card", failures)
-	var character_dialogue_state := (
-		character_dialogue.diagnostic_state() as Dictionary
-		if character_dialogue != null else
-		{}
-	)
 	_check(
-		bool(character_dialogue_state.get("visible", false))
-		and String(character_dialogue_state.get("speaker_name", "")) == "Mabel"
-		and "speed is a value" in String(character_dialogue_state.get("text", "")),
-		"a real directive result should surface one short Mabel aside after the modal closes",
+		character_dialogue != null
+		and not character_dialogue.has_blocking_dialogue()
+		and (character_dialogue.is_presenting() or character_dialogue.queued_count() > 0),
+		"a real directive result should queue or present a non-blocking ambient Mabel aside after the modal closes",
 		failures,
 	)
 	decision_diagnostic = office.call("_pending_decision_diagnostic_state") as Dictionary
 	_check(not bool(decision_diagnostic.get("visible", true)), "closed decisions should not leak stale choice text", failures)
-	_check(clock.speed_index == 0, "the directive result aside should pause the running shift while it is visible", failures)
-	_press(character_dialogue_dismiss)
-	await process_frame
-	_check(clock.speed_index == 1, "authorized morning directive should begin the shift at 1x", failures)
+	_check(clock.speed_index == 1, "authorized morning directive should begin the shift at 1x immediately without pausing for banter", failures)
 	_check(simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING, "directive authorization should enter the running phase", failures)
 	_check(directive_badge != null and "HARVEST" in directive_badge.text, "top HUD should identify the active policy", failures)
 	_check(
@@ -489,11 +481,7 @@ func _run() -> void:
 	_press(confirm_button)
 	await process_frame
 	_check(not decision_host.visible, "resolve-and-resume should close the incident card", failures)
-	_check(clock.speed_index == 0, "the incident result aside should pause before restoring the running speed", failures)
-	if character_dialogue_panel != null and character_dialogue_panel.visible:
-		_press(character_dialogue_dismiss)
-		await process_frame
-	_check(clock.speed_index == 2, "resolve-and-resume should restore the pre-incident 3x speed", failures)
+	_check(clock.speed_index == 2, "resolve-and-resume should restore the pre-incident 3x speed immediately without pausing for banter", failures)
 	_check(simulation.incidents_resolved_today == 2, "both incident choices should be recorded for the farmer review", failures)
 	var incident_responses := simulation.incident_responses_for_day(1)
 	_check(

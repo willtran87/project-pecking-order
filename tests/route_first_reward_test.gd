@@ -151,22 +151,17 @@ func _run() -> void:
 		office.call("_on_guidance_action_pressed")
 		_check(clock.speed_index == 1 and not bool(office.get("_flockwatch_open")), "Resume guidance must immediately start production", failures)
 		office.call("_update_guidance", routine_snapshot.merged({"eggs_today": simulation.quota_target}, true))
-		_check(guidance.text.begins_with("TARGET MET"), "a met quota should outrank an unused optional check-in", failures)
+		_check(guidance.text.begins_with("QUOTA MET"), "a met quota should outrank an unused optional check-in", failures)
 		clock.set_speed(0)
 		office.call("_update_guidance", routine_snapshot)
 		office.call("_apply_readable_loop_hud", routine_snapshot, {"push_luck": {"open": true, "id": ""}})
 		_check(String(office.get("_guidance_action_id")) == "resume_shift", "HUD presentation must not replace Resume with Bank or Chase", failures)
 		clock.set_speed(1)
 		office.call("_refresh_gameplay_pulse", simulation.snapshot())
-		var lesson_id := -1
-		var menu_map: Dictionary = office.get("_active_playbook_menu_map")
-		for item_id in menu_map:
-			if menu_map[item_id].get("kind", "") == "learn_care":
-				lesson_id = int(item_id)
-		_check(lesson_id >= 0 and (office.get("_active_playbook_button") as MenuButton).visible, "the post-reward lesson must be reachable in the real plan menu", failures)
+		_check(not (office.get("_active_playbook_button") as MenuButton).visible, "retired plan menu remains hidden after first reward", failures)
 		var cash_before := simulation.revenue_cents
-		if lesson_id >= 0:
-			office.call("_on_active_playbook_item_pressed", lesson_id)
+		var routing := office.get("_routing_ui") as PeckworkRoutingUI
+		routing.begin_care_lesson()
 		_check(simulation.revenue_cents == cash_before, "opening the optional lesson must never purchase care", failures)
 	office.queue_free()
 	await process_frame

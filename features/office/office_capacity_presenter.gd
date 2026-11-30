@@ -63,7 +63,11 @@ func _apply_office_capacity_visibility(capacity: int, animate_reveal: bool = tru
 		# deferred until the current snapshot has also refreshed lighting and labels.
 		# This avoids a one-frame flash of the mature west wing before commissioning.
 		_animate_capacity_stage_handoff.call_deferred(previous_capacity, capacity)
-	if office._office_storytelling != null and previous_capacity != capacity:
+	if (
+		office._office_storytelling != null
+		and previous_capacity != capacity
+		and not (office._simulation != null and office._simulation.continuous_economy_mode)
+	):
 		# Rebuilding from the active prefix visually extends the collection rail as
 		# each capacity requisition is approved; hidden desks never leave floating
 		# trays behind.
@@ -76,8 +80,10 @@ func _apply_office_capacity_visibility(capacity: int, animate_reveal: bool = tru
 
 func _apply_office_physical_presentation(capacity: int) -> void:
 	capacity = clampi(capacity, 0, Office.MAXIMUM_OFFICE_CAPACITY)
+	var continuous_grid: bool = office._simulation != null and office._simulation.continuous_economy_mode
 	var dormant_visible := (
-		office._capacity_marker_context_revealed
+		not continuous_grid
+		and office._capacity_marker_context_revealed
 		and capacity < Office.MAXIMUM_OFFICE_CAPACITY
 		and not office._first_clutch_tracking_active()
 	)
@@ -86,32 +92,36 @@ func _apply_office_physical_presentation(capacity: int) -> void:
 	if office._core_office_presentation != null:
 		office._core_office_presentation.visible = true
 	if office._west_lease_partition != null:
-		office._west_lease_partition.visible = capacity < 5
+		office._west_lease_partition.visible = not continuous_grid and capacity < 5
 	if office._west_second_perch_flex_furnishings != null:
-		office._west_second_perch_flex_furnishings.visible = capacity < Office.MAXIMUM_OFFICE_CAPACITY
+		office._west_second_perch_flex_furnishings.visible = not continuous_grid and capacity < Office.MAXIMUM_OFFICE_CAPACITY
 	if office._dormant_west_presentation != null:
 		office._dormant_west_presentation.visible = dormant_visible
 	if office._west_perch_04_presentation != null:
-		office._west_perch_04_presentation.visible = capacity >= 5
+		office._west_perch_04_presentation.visible = continuous_grid or capacity >= 5
 	if office._west_perch_05_presentation != null:
-		office._west_perch_05_presentation.visible = capacity >= Office.MAXIMUM_OFFICE_CAPACITY
+		office._west_perch_05_presentation.visible = continuous_grid or capacity >= Office.MAXIMUM_OFFICE_CAPACITY
 	if office._archive_presentation != null:
-		office._archive_presentation.visible = capacity >= Office.MAXIMUM_OFFICE_CAPACITY
+		office._archive_presentation.visible = continuous_grid or capacity >= Office.MAXIMUM_OFFICE_CAPACITY
 	if office._intake_presentation != null:
 		office._intake_presentation.visible = true
-	_apply_office_fill_light_stage(capacity)
+	_apply_office_fill_light_stage(MAXIMUM_STAGE_LIGHT if continuous_grid else capacity)
 	if office._office_storytelling != null:
-		office._office_storytelling.set_office_physical_presentation(capacity, dormant_visible)
+		office._office_storytelling.set_office_physical_presentation(
+			Office.MAXIMUM_OFFICE_CAPACITY if continuous_grid else capacity,
+			dormant_visible,
+		)
 	office.set_meta(&"office_physical_presentation", _office_physical_presentation_state(capacity))
 
 
+const MAXIMUM_STAGE_LIGHT := 6
+
+
 func _apply_office_fill_light_stage(capacity: int) -> void:
-	# FluorescentFill_0 sits over the west wing. Its geometry remains authored,
-	# but an uncommissioned wing should not cast a mature pool of light. Visibility
-	# owns the capacity gate; _update_lighting() remains the sole energy/color owner.
 	if office._office_fill_lights.is_empty():
 		return
-	office._office_fill_lights[0].visible = capacity >= 5
+	var continuous_grid: bool = office._simulation != null and office._simulation.continuous_economy_mode
+	office._office_fill_lights[0].visible = continuous_grid or capacity >= 5
 
 
 func _office_physical_presentation_state(capacity: int) -> Dictionary:
@@ -140,6 +150,8 @@ func _office_physical_presentation_state(capacity: int) -> Dictionary:
 
 
 func _animate_capacity_stage_handoff(previous_capacity: int, capacity: int) -> void:
+	if office._simulation != null and office._simulation.continuous_economy_mode:
+		return
 	if previous_capacity < 0 or capacity <= previous_capacity or not office.is_inside_tree():
 		return
 	if office._capacity_stage_tween != null:
@@ -321,6 +333,8 @@ func _stop_capacity_commissioning_beat() -> void:
 
 
 func _capacity_marker_should_be_visible(capacity: int, index: int) -> bool:
+	if office._simulation != null and office._simulation.continuous_economy_mode:
+		return false
 	if capacity >= Office.MAXIMUM_OFFICE_CAPACITY or index != capacity:
 		return false
 	if office._first_clutch_tracking_active():

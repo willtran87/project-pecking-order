@@ -95,9 +95,9 @@ static func defaults() -> Dictionary:
 		"guidance_mode": "full",
 		# Off: consequences read in words first; exact figures stay in tooltips.
 		"exact_terms": false,
-		# Off ("fewer interruptions"): character asides appear as ambient lines
-		# and never pause the running shift.
-		"pause_for_asides": true,
+		# Off ("fewer interruptions", now the default): character asides appear as
+		# ambient lines and never pause the running shift.
+		"pause_for_asides": false,
 		# Hearing comfort: fold stereo to mono, and roll off harsh highs.
 		"audio_mono": false,
 		"audio_soften": false,

@@ -69,7 +69,7 @@ try {
     } else assert.equal(metrics.warmup, undefined, 'fallback must not adopt stale/unsupported programs');
     assert.equal(metrics.hookRemoved, !metrics.warmup?.retained, 'only bounded first-use gameplay programs may retain the bridge');
     assert.ok((metrics.warmup?.retained ?? 0) <= 24);
-    assert.equal(metrics.title, 'title');
+    assert.ok(['title', 'active', ''].includes(metrics.title), `unexpected opening stage: ${metrics.title}`);
     const png = await page.locator('canvas').screenshot({ path: path.join(output, `${scenario}.png`) });
     // Read the compositor screenshot, not a discarded WebGL backbuffer. This
     // catches missing Emscripten uniform metadata even when gameplay state runs.

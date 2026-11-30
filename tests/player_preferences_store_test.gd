@@ -45,7 +45,7 @@ func _run() -> void:
 		and String(default_preferences.get("tooltip_delay", "")) == "standard"
 		and String(default_preferences.get("guidance_mode", "")) == "full"
 		and not bool(default_preferences.get("exact_terms", true))
-		and bool(default_preferences.get("pause_for_asides", false))
+		and not bool(default_preferences.get("pause_for_asides", true))
 		and bool(default_preferences.get("haptics_enabled", false))
 		and bool(default_preferences.get("pause_when_unfocused", false)),
 		"preferences should remain a compact campaign-independent contract",

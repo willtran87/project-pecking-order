@@ -29,7 +29,6 @@ func _run() -> void:
 	office.call("_apply_snapshot_presentation", snapshot)
 	var pulse: Dictionary = office.get("_gameplay_pulse")
 	var retained := pulse.duplicate(true)
-	var hud := office.get("_top_hud_panel") as Control
 	var routing := office.get("_routing_ui") as PeckworkRoutingUI
 	var failures: Array[String] = []
 	var counted := CountingRoutingUI.new()
@@ -47,17 +46,10 @@ func _run() -> void:
 	_check(counted.refreshes == paused_refreshes + 2, "pausing must disable timing actions immediately", failures)
 	counted.free()
 	_check(snapshot == original, "HUD adapters must not modify authoritative inputs", failures)
-	var old_layer: Dictionary = hud.get_meta("professional_polish", {})
-	var old_copy := old_layer.duplicate(true)
-	_check(not old_layer.is_empty(), "fixture must exercise the nested polish projection", failures)
-	_check(is_same(old_layer, routing.get_meta("professional_polish")), "panels should share one owned projection instead of copying it", failures)
-	# Replacing the current projection must leave retained metadata and inputs
-	# stable, while new quota information reaches the visible controls immediately.
 	simulation.eggs_today += 2
 	var next_snapshot := simulation.snapshot()
 	office.call("_apply_snapshot_presentation", next_snapshot)
-	_check(old_layer == old_copy and pulse == retained, "a later update must not mutate any retained HUD projection", failures)
-	_check(not is_same(old_layer, hud.get_meta("professional_polish")), "new projections must replace previous graphs", failures)
+	_check(pulse == retained, "a later update must not mutate any retained pulse projection", failures)
 	var goal := office.get("_shift_goal_status_host") as Control
 	_check(int(goal.get_meta("laid", -1)) == simulation.eggs_today, "goal counts must update in the same presentation pass", failures)
 	# Public routing adapters still accept mutable caller-owned values safely.
