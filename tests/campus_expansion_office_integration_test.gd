@@ -46,12 +46,13 @@ func _run() -> void:
 	_check(portfolio != null and not portfolio.is_open(), "Campus Portfolio should remain hidden until the player opens it", failures)
 	_check(planner != null and not planner.is_open(), "Campus planner should remain hidden until the player opens it", failures)
 	_check(portal != null and portal.is_visible_in_tree(), "Capital Blueprint should expose North Meadow as a persistent planning route", failures)
+	var camera_mode_before := camera.camera_mode() if camera != null else ""
 	if portal != null:
 		portal.pressed.emit()
 	await process_frame
 	await process_frame
 	_check(portfolio != null and portfolio.is_open() and blueprint != null and not blueprint.is_open(), "Campus route should replace the Blueprint with the three-parcel portfolio", failures)
-	_check(camera != null and camera.current_focus_label == "CAMPUS PORTFOLIO", "opening the portfolio should focus the expanded campus", failures)
+	_check(camera != null and camera.camera_mode() == camera_mode_before, "opening the portfolio modal should not auto-zoom the camera behind the modal", failures)
 	var details_button := office.find_child("CampusPortfolioNorthMeadowDetailsButton", true, false) as Button
 	_check(details_button != null and details_button.is_visible_in_tree(), "North Meadow card should expose its detailed utilities and placement file", failures)
 	if details_button != null:
@@ -59,7 +60,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(planner != null and planner.is_open() and portfolio != null and not portfolio.is_open(), "North Meadow details should replace the portfolio with the authored utility planner", failures)
-	_check(camera != null and camera.current_focus_label == "NORTH MEADOW", "opening North Meadow details should focus the physical expansion parcel", failures)
+	_check(camera != null and camera.camera_mode() == camera_mode_before, "opening North Meadow details should keep the background camera steady", failures)
 
 	_stage = "purchasing parcel"
 	var parcel_button := office.find_child("CampusExpansionPurchaseParcelButton", true, false) as Button

@@ -201,6 +201,31 @@ func _run() -> void:
 	_check(max_leg_stride > 0.15, "manager rooster should walk with an articulated leg gait (stride=%.3f)" % max_leg_stride, failures)
 	_check(max_gate_angle > 25.0, "manager perch gate should swing open when exiting onto the coop floor (angle=%.1f)" % max_gate_angle, failures)
 
+	# Verify chest-bone attached 360-degree waistcoat and over-the-shoulder micro-management.
+	var waistcoat := manager_model.find_child("RoosterWaistcoatMesh", true, false) as MeshInstance3D if manager_model != null else null
+	_check(
+		waistcoat != null and waistcoat.get_parent() is BoneAttachment3D and waistcoat.mesh != null and waistcoat.mesh.get_surface_count() >= 5,
+		"manager waistcoat should be a multi-surface 360-degree garment attached to the chest BoneAttachment3D",
+		failures,
+	)
+	presence.bind_worker_views({0: chicken})
+	presence.set_animation_speed_multiplier(2.0)
+	_check(presence.dispatch_micromanage_round(0), "manager should dispatch an over-the-shoulder micro-management round to desk 0", failures)
+	var observed_hover := false
+	var observed_hen_reaction := false
+	for _f in 140:
+		await physics_frame
+		await process_frame
+		var mm := presence.micromanage_snapshot()
+		if bool(mm.get("hovering", false)) and float(mm.get("lean_amount", 0.0)) > 0.45:
+			observed_hover = true
+		if chicken.is_micromanaged():
+			observed_hen_reaction = true
+		if observed_hover and observed_hen_reaction:
+			break
+	_check(observed_hover, "manager rooster should stand behind the employee chair and lean over her shoulder", failures)
+	_check(observed_hen_reaction, "seated chicken should visibly react when micro-managed over her shoulder", failures)
+
 	chicken.queue_free()
 	presence.queue_free()
 	await process_frame

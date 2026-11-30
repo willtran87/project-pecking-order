@@ -18,6 +18,8 @@ var breath := 1.0
 var sparkle := 0.0
 var strain := 0.0
 var checking := 0.0
+var ruffle := 0.0
+var vocal := 0.0
 
 
 func play(kind: StringName, event_key: String = "") -> bool:
@@ -69,15 +71,26 @@ func sample(phase: float, worker: int, stress: float, fatigue: float, working: b
 	wings = 0.0
 	eyes = 1.0
 	sparkle = 0.0
+	ruffle = 0.0
+	vocal = 0.0
 	strain = smoothstep(48.0, 85.0, stress)
 	checking = work_check(phase, worker) if working and not reduced else 0.0
 	var tired := smoothstep(45.0, 90.0, fatigue)
 	var motion := 0.0 if reduced else 1.0
 	var personality_phase := phase + worker * 0.73
-	# A quick read/check beat breaks up the mechanical endless peck loop.
-	head.y = checking * sin(personality_phase * 1.8) * 0.25
+	# A quick read/check beat + subtle avian gaze micro-saccade breaks up mechanical loops.
+	var saccade := sin(personality_phase * 5.7) * smoothstep(0.86, 0.99, cos(personality_phase * 2.1)) * 0.065 * motion * (1.0 - checking)
+	head.y = checking * sin(personality_phase * 1.8) * 0.25 + saccade
 	head.z = checking * (0.09 if worker % 2 == 0 else -0.09)
 	head.x = checking * 0.12 - tired * 0.10
+	# Sleepy avian micro-nod & crisp startle-awake blink when fatigue builds up.
+	if tired > 0.22 and motion > 0.0:
+		var nod_clock := fposmod(personality_phase * 0.82, 8.6)
+		var droop := smoothstep(5.4, 7.05, nod_clock) * (1.0 - smoothstep(7.05, 7.28, nod_clock))
+		var startle := smoothstep(7.05, 7.18, nod_clock) * (1.0 - smoothstep(7.28, 7.65, nod_clock))
+		head.x -= droop * tired * 0.22 - startle * tired * 0.09
+		eyes *= lerpf(1.0, 0.25, droop * tired)
+		eyes = minf(1.12, eyes + startle * tired * 0.25)
 	body.z = sin(personality_phase * 1.3) * 0.018 * motion
 	# Tension is held in the neck; occasional double-takes remain below panic.
 	var fidget := smoothstep(0.60, 0.95, sin(personality_phase * 1.5)) * motion
@@ -87,6 +100,17 @@ func sample(phase: float, worker: int, stress: float, fatigue: float, working: b
 	lift -= tired * 0.045
 	eyes = 1.0 - tired * 0.40 - strain * 0.12
 	breath = 1.0 + sin(personality_phase * lerpf(2.0, 4.4, strain)) * lerpf(0.008, 0.019, strain) * motion
+	# Unsynchronized periodic avian feather-ruffle & perch settle (~0.48s every 19-24s).
+	# Wing bones stay owned by the authored glTF clips unless an explicit reaction plays.
+	var ruffle_period := 19.2 + float(posmod(worker, 4)) * 1.55
+	var ruffle_clock := fposmod(phase + 11.5 + float(worker) * 4.73, ruffle_period)
+	var ruffle_env := smoothstep(0.0, 0.10, ruffle_clock) * (1.0 - smoothstep(0.34, 0.48, ruffle_clock)) * motion
+	ruffle = ruffle_env
+	if ruffle_env > 0.001:
+		body.z += ruffle_env * sin(phase * 38.0) * 0.052
+		body.x += ruffle_env * 0.034
+		lift += ruffle_env * 0.024
+		head.z += ruffle_env * cos(phase * 28.0) * 0.068
 	# Individual working signatures, distinct even before anyone speaks.
 	var signature := checking * motion * (1.0 - strain * 0.65)
 	match posmod(worker, 6):
@@ -122,6 +146,7 @@ func sample(phase: float, worker: int, stress: float, fatigue: float, working: b
 			wings = envelope * (0.62 if big else 0.42) * (0.72 + absf(nod) * 0.38) * motion
 			eyes = lerpf(eyes, 0.55, envelope)
 			sparkle = envelope
+			vocal = envelope * (0.45 + 0.55 * absf(sin(t * TAU * (5.0 if big else 3.5)))) * motion
 			var flourish := [1.15, 0.78, 0.90, 1.22, 0.82, 0.96][posmod(worker, 6)] as float
 			wings *= flourish
 		&"relief":
@@ -130,6 +155,7 @@ func sample(phase: float, worker: int, stress: float, fatigue: float, working: b
 			breath += sin(t * PI) * 0.035 * motion
 			wings = envelope * 0.28 * absf(sin(t * PI * 2.0)) * motion
 			eyes = lerpf(eyes, 0.28, envelope)
+			vocal = envelope * sin(t * PI) * 0.42 * motion
 		&"disappointed":
 			head.y += sin(t * TAU * 2.0) * 0.24 * envelope * motion
 			head.x -= envelope * 0.19

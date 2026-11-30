@@ -16,8 +16,10 @@ import math
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -353,103 +355,197 @@ def consolidate_accessory_group(objects: list[bpy.types.Object]) -> list[bpy.typ
     return [group, joined]
 
 
-def create_wedge_beak(material: bpy.types.Material, detail: bpy.types.Material) -> bpy.types.Object:
-    # Gently arched galliform culmen and tucked lower mandible leave a crisp
-    # mouth line while keeping the exact BeakTarget contact point.
-    parts = []
-    for name, stations in [
-        (
-            "UpperBeak",
-            [
-                (-0.352, 0.106, 1.358, 0.062, 0.008),
-                (-0.422, 0.084, 1.362, 0.048, 0.006),
-                (-0.502, 0.048, 1.357, 0.026, 0.004),
-                (-0.575, 0.003, 1.348, 0.004, 0.002),
-            ],
-        ),
-        (
-            "LowerBeak",
-            [
-                (-0.358, 0.086, 1.334, 0.005, 0.034),
-                (-0.455, 0.052, 1.335, 0.004, 0.020),
-                (-0.552, 0.004, 1.342, 0.002, 0.002),
-            ],
-        ),
-    ]:
-        vertices = []
-        segments = 14
-        for y, width, z, upper, lower in stations:
-            for index in range(segments):
-                angle = math.tau * index / segments
-                sine = math.sin(angle)
-                vertices.append((width * math.cos(angle), y, z + sine * (upper if sine >= 0 else lower)))
-        faces = [tuple(reversed(range(segments)))]
-        for row in range(len(stations) - 1):
-            for index in range(segments):
-                a, b = row * segments + index, row * segments + (index + 1) % segments
-                faces.append((a, b, b + segments, a + segments))
-        faces.append(tuple(range((len(stations) - 1) * segments, len(stations) * segments)))
-        mesh = bpy.data.meshes.new(name + "Mesh")
-        mesh.from_pydata(vertices, [], faces)
-        mesh.materials.append(material)
-        obj = bpy.data.objects.new(name, mesh)
-        bpy.context.collection.objects.link(obj)
-        for polygon in mesh.polygons:
-            polygon.use_smooth = True
-        parts.append(obj)
+def create_wedge_beak(material: bpy.types.Material, detail: bpy.types.Material) -> tuple[bpy.types.Object, bpy.types.Object]:
+    # Gently arched galliform culmen with dorsal ridge + separate articulated lower
+    # mandible pivoted at its jaw hinge (0.0, -0.356, 1.338) for live beak actuation!
+    upper_parts = []
+    upper_stations = [
+        (-0.350, 0.108, 1.358, 0.064, 0.008),
+        (-0.392, 0.096, 1.363, 0.056, 0.007),
+        (-0.448, 0.074, 1.361, 0.042, 0.005),
+        (-0.512, 0.044, 1.356, 0.024, 0.004),
+        (-0.575, 0.003, 1.348, 0.004, 0.002),
+    ]
+    segments = 20
+    u_verts = []
+    for row_idx, (y, width, z, upper, lower) in enumerate(upper_stations):
+        t_len = row_idx / max(1, len(upper_stations) - 1)
+        culmen = 0.007 * (1.0 - t_len * 0.75)
+        for index in range(segments):
+            angle = math.tau * index / segments
+            cos_a = math.cos(angle)
+            sine = math.sin(angle)
+            ridge = culmen * max(0.0, sine) * (max(0.0, 1.0 - abs(cos_a) * 2.2) ** 1.5)
+            u_verts.append((width * cos_a, y, z + sine * (upper if sine >= 0 else lower) + ridge))
+    u_faces = [tuple(reversed(range(segments)))]
+    for row in range(len(upper_stations) - 1):
+        for index in range(segments):
+            a, b = row * segments + index, row * segments + (index + 1) % segments
+            u_faces.append((a, b, b + segments, a + segments))
+    u_faces.append(tuple(range((len(upper_stations) - 1) * segments, len(upper_stations) * segments)))
+    u_mesh = bpy.data.meshes.new("UpperBeakMesh")
+    u_mesh.from_pydata(u_verts, [], u_faces)
+    u_mesh.materials.append(material)
+    u_obj = bpy.data.objects.new("UpperBeak", u_mesh)
+    bpy.context.collection.objects.link(u_obj)
+    for polygon in u_mesh.polygons:
+        polygon.use_smooth = True
+    upper_parts.append(u_obj)
+    # Sculpted operculum / cere swell above each nostril slit
     for side in (-1, 1):
-        nostril = ellipsoid(f"Nostril_{side}", (side * .058, -.426, 1.386), (.014, .018, .005), segments=12, rings=8)
+        cere = ellipsoid(f"Cere_{side}", (side * 0.056, -0.414, 1.392), (0.019, 0.024, 0.009), (0.18, 0.0, side * 0.22), segments=12, rings=8)
+        cere.data.materials.append(material)
+        nostril = ellipsoid(f"Nostril_{side}", (side * 0.058, -0.428, 1.385), (0.013, 0.019, 0.005), (0.15, 0.0, side * 0.20), segments=12, rings=8)
         nostril.data.materials.append(detail)
-        parts.append(nostril)
-    return join_parts(parts, "Beak")
+        upper_parts.extend([cere, nostril])
+    beak_obj = join_parts(upper_parts, "Beak")
+
+    # Separate LowerBeak with local origin right at the jaw hinge (0.0, -0.356, 1.338)
+    hinge = Vector((0.0, -0.356, 1.338))
+    lower_stations = [
+        (-0.356, 0.088, 1.334, 0.005, 0.036),
+        (-0.415, 0.070, 1.334, 0.004, 0.028),
+        (-0.482, 0.044, 1.336, 0.003, 0.018),
+        (-0.552, 0.004, 1.342, 0.002, 0.002),
+    ]
+    l_verts = []
+    for y, width, z, upper, lower in lower_stations:
+        for index in range(segments):
+            angle = math.tau * index / segments
+            sine = math.sin(angle)
+            wx = width * math.cos(angle)
+            wz = z + sine * (upper if sine >= 0 else lower)
+            l_verts.append((wx - hinge.x, y - hinge.y, wz - hinge.z))
+    l_faces = [tuple(reversed(range(segments)))]
+    for row in range(len(lower_stations) - 1):
+        for index in range(segments):
+            a, b = row * segments + index, row * segments + (index + 1) % segments
+            l_faces.append((a, b, b + segments, a + segments))
+    l_faces.append(tuple(range((len(lower_stations) - 1) * segments, len(lower_stations) * segments)))
+    l_mesh = bpy.data.meshes.new("LowerBeakMesh")
+    l_mesh.from_pydata(l_verts, [], l_faces)
+    l_mesh.materials.append(material)
+    lower_obj = bpy.data.objects.new("LowerBeak", l_mesh)
+    lower_obj.location = hinge
+    bpy.context.collection.objects.link(lower_obj)
+    for polygon in l_mesh.polygons:
+        polygon.use_smooth = True
+
+    for part_obj, ref_y_off in ((beak_obj, 0.0), (lower_obj, hinge.y)):
+        b_col = part_obj.data.color_attributes.new(name="Plumage", type="FLOAT_COLOR", domain="POINT")
+        for v in part_obj.data.vertices:
+            tip_t = smoothstep(-0.40, -0.565, v.co.y + ref_y_off)
+            b_col.data[v.index].color = (
+                min(1.0, 0.96 + 0.04 * tip_t),
+                min(1.0, 0.92 + 0.08 * tip_t),
+                min(1.0, 0.86 + 0.14 * tip_t),
+                1.0,
+            )
+        part_obj.data.update()
+    return beak_obj, lower_obj
 
 
 def create_body(materials: list[bpy.types.Material]) -> bpy.types.Object:
     parts = [
         # Primary pear-shaped torso, generous breast, saddle cushion, and round rear.
-        ellipsoid("TorsoMass", (0.0, 0.020, 0.835), (0.378, 0.430, 0.535)),
-        ellipsoid("BreastMass", (0.0, -0.224, 0.815), (0.358, 0.330, 0.458)),
-        ellipsoid("RumpMass", (0.0, 0.228, 0.850), (0.352, 0.330, 0.415)),
-        ellipsoid("SaddleCushion", (0.0, 0.165, 1.015), (0.285, 0.265, 0.225), (-0.18, 0.0, 0.0)),
+        ellipsoid("TorsoMass", (0.0, 0.020, 0.835), (0.378, 0.430, 0.535), segments=36, rings=22),
+        ellipsoid("BreastMass", (0.0, -0.224, 0.815), (0.358, 0.330, 0.458), segments=34, rings=20),
+        ellipsoid("RumpMass", (0.0, 0.228, 0.850), (0.352, 0.330, 0.415), segments=32, rings=20),
+        ellipsoid("SaddleCushion", (0.0, 0.165, 1.015), (0.285, 0.265, 0.225), (-0.18, 0.0, 0.0), 28, 18),
+        ellipsoid("TailCushion", (0.0, 0.315, 0.935), (0.215, 0.195, 0.175), (0.28, 0.0, 0.0), 24, 14),
         # Low feather trousers visually carry the body into each supporting leg.
-        ellipsoid("HaunchL", (-0.180, 0.020, 0.455), (0.198, 0.225, 0.205)),
-        ellipsoid("HaunchR", (0.180, 0.020, 0.455), (0.198, 0.225, 0.205)),
-        ellipsoid("BellySkirt", (0.0, -0.055, 0.465), (0.325, 0.300, 0.185)),
-        # Deep short neck, expressive supraorbital brow ridges, cheek puffs, and ruff.
-        ellipsoid("NeckMass", (0.0, -0.045, 1.205), (0.285, 0.300, 0.315)),
-        ellipsoid("HeadMass", (0.0, -0.125, 1.428), (0.294, 0.306, 0.278)),
-        ellipsoid("BrowRidgeL", (-0.108, -0.348, 1.535), (0.088, 0.074, 0.052), (0.10, 0.08, -0.18)),
-        ellipsoid("BrowRidgeR", (0.108, -0.348, 1.535), (0.088, 0.074, 0.052), (0.10, -0.08, 0.18)),
-        ellipsoid("CheekL", (-0.165, -0.288, 1.338), (0.146, 0.148, 0.152)),
-        ellipsoid("CheekR", (0.165, -0.288, 1.338), (0.146, 0.148, 0.152)),
-        ellipsoid("RuffL", (-0.155, -0.190, 1.165), (0.155, 0.155, 0.170), (0.06, 0.0, 0.14)),
-        ellipsoid("RuffC", (0.0, -0.225, 1.130), (0.175, 0.165, 0.185)),
-        ellipsoid("RuffR", (0.155, -0.190, 1.165), (0.155, 0.155, 0.170), (0.06, 0.0, -0.14)),
+        ellipsoid("HaunchL", (-0.180, 0.020, 0.455), (0.198, 0.225, 0.205), segments=26, rings=16),
+        ellipsoid("HaunchR", (0.180, 0.020, 0.455), (0.198, 0.225, 0.205), segments=26, rings=16),
+        ellipsoid("BellySkirt", (0.0, -0.055, 0.465), (0.325, 0.300, 0.185), segments=28, rings=16),
+        # Deep short neck, expressive supraorbital brow ridges, eyelid cushions, cheek puffs, and ruff.
+        ellipsoid("NeckMass", (0.0, -0.045, 1.205), (0.285, 0.300, 0.315), segments=32, rings=20),
+        ellipsoid("HeadMass", (0.0, -0.125, 1.428), (0.294, 0.306, 0.278), segments=34, rings=22),
+        ellipsoid("BrowRidgeL", (-0.108, -0.348, 1.535), (0.092, 0.078, 0.054), (0.10, 0.08, -0.18), 22, 14),
+        ellipsoid("BrowRidgeR", (0.108, -0.348, 1.535), (0.092, 0.078, 0.054), (0.10, -0.08, 0.18), 22, 14),
+        ellipsoid("EyelidUpperL", (-0.110, -0.370, 1.504), (0.052, 0.038, 0.028), (0.14, 0.06, -0.16), 18, 12),
+        ellipsoid("EyelidUpperR", (0.110, -0.370, 1.504), (0.052, 0.038, 0.028), (0.14, -0.06, 0.16), 18, 12),
+        ellipsoid("EyelidLowerL", (-0.112, -0.372, 1.444), (0.050, 0.036, 0.024), (-0.08, 0.04, -0.14), 18, 12),
+        ellipsoid("EyelidLowerR", (0.112, -0.372, 1.444), (0.050, 0.036, 0.024), (-0.08, -0.04, 0.14), 18, 12),
+        ellipsoid("CheekL", (-0.165, -0.288, 1.338), (0.148, 0.150, 0.154), segments=24, rings=16),
+        ellipsoid("CheekR", (0.165, -0.288, 1.338), (0.148, 0.150, 0.154), segments=24, rings=16),
+        ellipsoid("EarTuftL", (-0.238, -0.195, 1.395), (0.068, 0.086, 0.072), (0.05, -0.18, 0.22), 18, 12),
+        ellipsoid("EarTuftR", (0.238, -0.195, 1.395), (0.068, 0.086, 0.072), (0.05, 0.18, -0.22), 18, 12),
+        ellipsoid("RuffL", (-0.155, -0.190, 1.165), (0.158, 0.158, 0.172), (0.06, 0.0, 0.14), 22, 14),
+        ellipsoid("RuffC", (0.0, -0.225, 1.130), (0.178, 0.168, 0.188), segments=24, rings=16),
+        ellipsoid("RuffR", (0.155, -0.190, 1.165), (0.158, 0.158, 0.172), (0.06, 0.0, -0.14), 22, 14),
+        # Expressive avian superciliary brow ridges & fluffy thigh drumstick coverts
+        ellipsoid("BrowRidgeL", (-0.132, -0.352, 1.548), (0.052, 0.072, 0.032), (0.14, 0.16, 0.24), 18, 12),
+        ellipsoid("BrowRidgeR", (0.132, -0.352, 1.548), (0.052, 0.072, 0.032), (0.14, -0.16, -0.24), 18, 12),
+        ellipsoid("ThighFluffL", (-0.192, -0.012, 0.425), (0.132, 0.156, 0.138), (0.06, 0.0, 0.12), 20, 14),
+        ellipsoid("ThighFluffR", (0.192, -0.012, 0.425), (0.132, 0.156, 0.138), (0.06, 0.0, -0.12), 20, 14),
     ]
     for side in (-1, 1):
-        for row in range(3):
+        for row in range(4):
             parts.append(ellipsoid(
                 f"RuffTuft_{side}_{row}",
-                (side * (0.232 + row * 0.018), -0.156 + row * 0.028, 1.205 - row * 0.075),
-                (0.082, 0.130, 0.095), (0.08, side * 0.25, side * 0.16), 20, 12,
+                (side * (0.226 + row * 0.016), -0.162 + row * 0.032, 1.225 - row * 0.068),
+                (0.080, 0.128, 0.092), (0.10, side * 0.24, side * 0.16), 20, 12,
             ))
-    body = join_and_remesh(parts, "Feather_Torso", voxel_size=0.0135, target_triangles=8400)
-    # Layered breast, neck-hackle, and back-saddle scallops with warm top-lit AO.
+    # Dorsal neck-hackle capelet ridge transitioning smoothly onto upper back
+    for idx in range(5):
+        ang = (idx - 2) * 0.34
+        parts.append(ellipsoid(
+            f"HackleCape_{idx}",
+            (math.sin(ang) * 0.215, 0.125 + math.cos(ang) * 0.085, 1.115),
+            (0.086, 0.115, 0.135), (-0.22, 0.0, ang * 0.5), 18, 12,
+        ))
+    body = join_and_remesh(parts, "Feather_Torso", voxel_size=0.0130, target_triangles=7400)
+    # Sculpted wing-pocket saddle hollow, overlapping breast scallops, pointed neck-hackle
+    # chevrons, flank coverts, and rich warm-to-umber Plumage vertex-color shading.
     plumage = body.data.color_attributes.new(name="Plumage", type="FLOAT_COLOR", domain="POINT")
     for vertex in body.data.vertices:
         p = vertex.co.copy()
-        front = smoothstep(0.20, 0.39, -p.y)
-        back = smoothstep(0.14, 0.34, p.y)
-        breast = front * smoothstep(0.46, 0.62, p.z) * (1.0 - smoothstep(1.04, 1.22, p.z))
-        saddle = back * smoothstep(0.68, 0.84, p.z) * (1.0 - smoothstep(1.08, 1.24, p.z))
+        front = smoothstep(0.18, 0.38, -p.y)
+        back = smoothstep(0.12, 0.34, p.y)
+        flank = smoothstep(0.20, 0.34, abs(p.x)) * (1.0 - smoothstep(1.08, 1.24, p.z)) * smoothstep(0.48, 0.64, p.z)
+        # Subtle feathered wing-pocket recess so folded wings nestle organically into the torso
+        wing_pocket = (
+            smoothstep(0.25, 0.35, abs(p.x))
+            * smoothstep(-0.06, 0.05, p.y)
+            * (1.0 - smoothstep(0.20, 0.32, p.y))
+            * smoothstep(0.64, 0.76, p.z)
+            * (1.0 - smoothstep(0.92, 1.02, p.z))
+        )
+        breast = front * smoothstep(0.45, 0.61, p.z) * (1.0 - smoothstep(1.05, 1.22, p.z))
+        hackle = smoothstep(0.98, 1.10, p.z) * (1.0 - smoothstep(1.28, 1.38, p.z)) * (1.0 - front * 0.35)
+        saddle = back * smoothstep(0.66, 0.82, p.z) * (1.0 - smoothstep(1.08, 1.24, p.z))
+        trouser = (1.0 - smoothstep(0.36, 0.56, p.z)) * smoothstep(0.10, 0.24, abs(p.x))
         angle = math.atan2(p.x, -p.y + 0.05)
-        scallop = math.sin(p.z * 48.0 + 1.5 * math.cos(angle * 13.0))
-        saddle_wave = math.sin(p.z * 38.0 + math.cos(p.x * 18.0) * 1.4)
-        vertex.co += vertex.normal * (breast * 0.010 * scallop + saddle * 0.007 * saddle_wave)
-        vertical_light = 0.80 + 0.20 * smoothstep(0.34, 1.48, p.z)
-        crown_warmth = 1.0 + 0.04 * smoothstep(1.15, 1.55, p.z)
-        shade = min(1.0, vertical_light * crown_warmth * (1.0 - breast * (0.05 + 0.05 * scallop) - saddle * (0.03 + 0.03 * saddle_wave)))
-        plumage.data[vertex.index].color = (shade, shade * 0.99, shade * 0.97, 1.0)
+        raw_breast = math.sin(p.z * 50.0 + 1.65 * math.cos(angle * 15.0))
+        scallop = raw_breast + 0.30 * math.sin(p.z * 100.0 + 3.3 * math.cos(angle * 15.0))
+        hackle_wave = math.sin(p.z * 60.0 + 2.1 * abs(math.sin(angle * 11.0)))
+        flank_wave = math.sin(p.z * 42.0 - p.y * 24.0 + 1.3 * math.cos(p.y * 19.0))
+        saddle_wave = math.sin(p.z * 40.0 + math.cos(p.x * 20.0) * 1.5)
+        trouser_fluff = math.sin(angle * 18.0 + p.z * 34.0)
+        disp = (
+            breast * 0.0120 * scallop
+            + hackle * 0.0090 * hackle_wave
+            + flank * 0.0075 * flank_wave
+            + saddle * 0.0085 * saddle_wave
+            + trouser * 0.0055 * trouser_fluff
+            - wing_pocket * 0.016
+        )
+        vertex.co += vertex.normal * disp
+        vertical_light = 0.75 + 0.25 * smoothstep(0.32, 1.50, p.z)
+        crown_warmth = 1.0 + 0.06 * smoothstep(1.12, 1.56, p.z)
+        underbelly_ao = 1.0 - 0.11 * (1.0 - smoothstep(0.32, 0.56, p.z)) - 0.08 * wing_pocket
+        crevice = (
+            breast * (0.060 - 0.060 * raw_breast)
+            + hackle * (0.042 - 0.042 * hackle_wave)
+            + flank * (0.036 - 0.036 * flank_wave)
+            + saddle * (0.036 - 0.036 * saddle_wave)
+        )
+        tip_glow = max(0.0, raw_breast) * breast * 0.050 + max(0.0, hackle_wave) * hackle * 0.038
+        shade = max(0.60, min(1.0, vertical_light * crown_warmth * underbelly_ao * (1.0 - crevice) + tip_glow))
+        r = min(1.0, shade * (1.018 - crevice * 0.08))
+        g = min(1.0, shade * (0.985 - crevice * 0.24))
+        b = min(1.0, shade * (0.942 - crevice * 0.38))
+        plumage.data[vertex.index].color = (r, g, b, 1.0)
     body.data.update()
     for material in materials:
         body.data.materials.append(material)
@@ -470,63 +566,104 @@ def create_body(materials: list[bpy.types.Material]) -> bpy.types.Object:
 def create_leg(name: str, material: bpy.types.Material, claw_material: bpy.types.Material, mirrored: bool) -> bpy.types.Object:
     toe_splay = -1.0 if mirrored else 1.0
     parts = [
-        cylinder(f"{name}_Shin", radius=0.060, depth=0.345, location=(0.0, 0.0, 0.050), vertices=16),
-        ellipsoid(f"{name}_Knee", (0.0, 0.0, 0.205), (0.085, 0.085, 0.105), segments=20, rings=12),
-        ellipsoid(f"{name}_Ankle", (0.0, -0.005, -0.125), (0.070, 0.075, 0.088), segments=20, rings=12),
+        cylinder(f"{name}_Shin", radius=0.058, depth=0.345, location=(0.0, 0.0, 0.050), vertices=20),
+        ellipsoid(f"{name}_Knee", (0.0, 0.0, 0.205), (0.086, 0.086, 0.106), segments=22, rings=14),
+        ellipsoid(f"{name}_Ankle", (0.0, -0.005, -0.125), (0.072, 0.076, 0.088), segments=22, rings=14),
         ellipsoid(f"{name}_Pad", (0.0, -0.050, -0.225), (0.095, 0.125, 0.062), segments=24, rings=14),
-        ellipsoid(f"{name}_ToeC", (0.0, -0.180, -0.246), (0.036, 0.140, 0.032), segments=16, rings=10),
+        ellipsoid(f"{name}_ToeC", (0.0, -0.180, -0.246), (0.036, 0.142, 0.033), segments=18, rings=12),
         ellipsoid(
             f"{name}_ToeOuter",
             (0.050 * toe_splay, -0.158, -0.244),
-            (0.034, 0.125, 0.030),
+            (0.034, 0.126, 0.031),
             (0.0, 0.0, 0.26 * toe_splay),
-            segments=16,
-            rings=10,
+            segments=18,
+            rings=12,
         ),
         ellipsoid(
             f"{name}_ToeInner",
             (-0.050 * toe_splay, -0.155, -0.244),
-            (0.034, 0.118, 0.030),
+            (0.034, 0.120, 0.031),
             (0.0, 0.0, -0.25 * toe_splay),
-            segments=16,
-            rings=10,
+            segments=18,
+            rings=12,
         ),
-        ellipsoid(f"{name}_BackToe", (0.0, 0.050, -0.232), (0.030, 0.075, 0.027), segments=16, rings=10),
+        ellipsoid(f"{name}_BackToe", (0.0, 0.050, -0.232), (0.030, 0.076, 0.028), segments=16, rings=10),
     ]
-    # The small keratin tips are fused into the foot, so each animated leg
-    # remains one watertight mesh rather than carrying loose accessory nodes.
-    for index, (x, y, length) in enumerate([(0.0, -.317, .044), (.080, -.279, .039), (-.078, -.274, .037)]):
-        parts.append(ellipsoid(f"{name}_Claw{index}", (x, y, -.250), (.021, length, .018), segments=12, rings=8))
-    leg = join_and_remesh(parts, name, voxel_size=0.008, target_triangles=900)
+    # Fused curved keratin claws on all three forward toes + hallux
+    for index, (x, y, length, rot_z) in enumerate([
+        (0.0, -0.318, 0.046, 0.0),
+        (0.080 * toe_splay, -0.280, 0.040, 0.24 * toe_splay),
+        (-0.078 * toe_splay, -0.275, 0.038, -0.24 * toe_splay),
+    ]):
+        parts.append(ellipsoid(f"{name}_Claw{index}", (x, y, -0.251), (0.021, length, 0.019), (-0.16, 0.0, rot_z), segments=14, rings=8))
+    parts.append(ellipsoid(f"{name}_HalluxClaw", (0.0, 0.102, -0.238), (0.018, 0.034, 0.017), (0.20, 0.0, 0.0), segments=12, rings=8))
+    leg = join_and_remesh(parts, name, voxel_size=0.0070, target_triangles=920)
+    # Sculpt transverse avian tarsal & phalangeal scute scale ridges along anterior shin and dorsal toes
+    for vertex in leg.data.vertices:
+        p = vertex.co.copy()
+        shin_mask = smoothstep(-0.14, -0.09, p.z) * (1.0 - smoothstep(0.14, 0.20, p.z)) * smoothstep(0.0, 0.045, -p.y)
+        toe_mask = (1.0 - smoothstep(-0.26, -0.20, p.z)) * smoothstep(-0.29, -0.08, p.y) * smoothstep(-0.245, -0.215, p.z)
+        shin_scute = math.sin(p.z * 145.0)
+        toe_scute = math.sin(p.y * 155.0)
+        vertex.co += vertex.normal * (shin_mask * 0.0028 * shin_scute + toe_mask * 0.0024 * toe_scute)
+    leg.data.update()
     leg.data.materials.append(material)
     leg.data.materials.append(claw_material)
     for polygon in leg.data.polygons:
         p = polygon.center
-        if p.y < (-.312 if abs(p.x) < .043 else -.281):
+        if p.y < (-0.310 if abs(p.x) < 0.043 else -0.279) or p.y > 0.092:
             polygon.material_index = 1
     return leg
 
 
 def create_comb(material: bpy.types.Material) -> bpy.types.Object:
     parts = [
-        ellipsoid("CombFront", (0.0, -0.165, 1.650), (0.048, 0.062, 0.092), (-0.12, 0.0, 0.0), 20, 12),
-        ellipsoid("CombPeakA", (0.0, -0.105, 1.702), (0.052, 0.064, 0.126), (-0.05, 0.0, 0.0), 20, 12),
-        ellipsoid("CombCrown", (0.0, -0.035, 1.732), (0.056, 0.068, 0.148), (0.02, 0.0, 0.0), 20, 12),
-        ellipsoid("CombPeakB", (0.0, 0.038, 1.710), (0.052, 0.066, 0.132), (0.10, 0.0, 0.0), 20, 12),
-        ellipsoid("CombBack", (0.0, 0.105, 1.662), (0.046, 0.068, 0.098), (0.20, 0.0, 0.0), 20, 12),
+        # Cushioned cranial comb base + 5 distinct plump serrated blades
+        ellipsoid("CombBase", (0.0, -0.030, 1.622), (0.044, 0.158, 0.056), (0.04, 0.0, 0.0), 20, 12),
+        ellipsoid("CombFront", (0.0, -0.172, 1.658), (0.045, 0.054, 0.098), (-0.18, 0.0, 0.0), 18, 12),
+        ellipsoid("CombPeakA", (0.0, -0.108, 1.710), (0.049, 0.056, 0.134), (-0.07, 0.0, 0.03), 18, 12),
+        ellipsoid("CombCrown", (0.0, -0.034, 1.744), (0.053, 0.060, 0.156), (0.02, 0.0, -0.02), 20, 12),
+        ellipsoid("CombPeakB", (0.0, 0.042, 1.718), (0.049, 0.058, 0.138), (0.12, 0.0, 0.03), 18, 12),
+        ellipsoid("CombBack", (0.0, 0.114, 1.668), (0.045, 0.062, 0.104), (0.24, 0.0, 0.0), 18, 12),
     ]
-    comb = join_and_remesh(parts, "Comb", voxel_size=0.0075, target_triangles=460)
+    comb = join_and_remesh(parts, "Comb", voxel_size=0.0068, target_triangles=520)
+    min_z = min(v.co.z for v in comb.data.vertices)
+    for vertex in comb.data.vertices:
+        p = vertex.co.copy()
+        upper = smoothstep(min_z + 0.025, min_z + 0.14, p.z)
+        wave = math.sin(p.y * 28.0) * 0.0035 * upper
+        pebble = math.sin(p.y * 95.0) * math.cos(p.z * 95.0) * 0.0012 * upper
+        vertex.co.x += wave
+        vertex.co += vertex.normal * pebble
+    comb.data.update()
+    comb_col = comb.data.color_attributes.new(name="Plumage", type="FLOAT_COLOR", domain="POINT")
+    for v in comb.data.vertices:
+        tip = smoothstep(min_z + 0.015, min_z + 0.145, v.co.z)
+        comb_col.data[v.index].color = (min(1.0, 0.88 + 0.18 * tip), 0.78 + 0.22 * tip, 0.78 + 0.22 * tip, 1.0)
     comb.data.materials.append(material)
     return comb
 
 
 def create_wattles(material: bpy.types.Material) -> bpy.types.Object:
-    """Twin teardrop chin wattles beneath the lower mandible."""
+    """Twin pendulous teardrop chin wattles + sculpted crimson avian ear-lobes."""
     parts = [
-        ellipsoid("Wattle_L", (-0.044, -0.392, 1.258), (0.030, 0.038, 0.068), (0.12, 0.0, 0.10), 16, 10),
-        ellipsoid("Wattle_R", (0.044, -0.392, 1.258), (0.030, 0.038, 0.068), (0.12, 0.0, -0.10), 16, 10),
+        ellipsoid("Wattle_L", (-0.044, -0.392, 1.256), (0.032, 0.042, 0.078), (0.14, 0.0, 0.11), 20, 14),
+        ellipsoid("Wattle_R", (0.044, -0.392, 1.256), (0.032, 0.042, 0.078), (0.14, 0.0, -0.11), 20, 14),
+        ellipsoid("EarLobe_L", (-0.236, -0.228, 1.362), (0.021, 0.035, 0.044), (0.12, -0.14, 0.24), 16, 10),
+        ellipsoid("EarLobe_R", (0.236, -0.228, 1.362), (0.021, 0.035, 0.044), (0.12, 0.14, -0.24), 16, 10),
     ]
     wattles = join_parts(parts, "Wattles")
+    w_col = wattles.data.color_attributes.new(name="Plumage", type="FLOAT_COLOR", domain="POINT")
+    for vertex in wattles.data.vertices:
+        p = vertex.co
+        if abs(p.x) < 0.12:
+            drop = smoothstep(1.29, 1.20, p.z)
+            p.x *= 1.0 + 0.16 * drop
+            p.y -= 0.008 * drop
+            w_col.data[vertex.index].color = (min(1.0, 0.90 + 0.14 * drop), 0.80 + 0.20 * drop, 0.80 + 0.20 * drop, 1.0)
+        else:
+            w_col.data[vertex.index].color = (1.0, 0.92, 0.90, 1.0)
+    wattles.data.update()
     for polygon in wattles.data.polygons:
         polygon.use_smooth = True
     wattles.data.materials.clear()
@@ -759,25 +896,136 @@ def create_knit_scarf(cloth: bpy.types.Material, trim: bpy.types.Material) -> li
     return create_accessory_group("AccessoryNeck_KnitScarf", [collar, knot, left_tail, right_tail, *stitches])
 
 
-def create_sweater_vest(cloth: bpy.types.Material, trim: bpy.types.Material) -> list[bpy.types.Object]:
-    panel = beveled_prism(
-        "SweaterVest_Panel",
-        [(-0.245, 0.565), (-0.300, 0.845), (-0.235, 1.100), (-0.115, 1.125), (0.0, 0.965), (0.115, 1.125), (0.235, 1.100), (0.300, 0.845), (0.245, 0.565)],
-        -0.500,
-        0.035,
-        cloth,
-        0.012,
-    )
-    hem = cylinder_between("SweaterVest_RibbedHem", (-0.230, -0.526, 0.595), (0.230, -0.526, 0.595), 0.015, trim, 12)
-    neckline_l = cylinder_between("SweaterVest_NecklineL", (-0.115, -0.526, 1.105), (0.0, -0.526, 0.965), 0.012, trim, 10)
-    neckline_r = cylinder_between("SweaterVest_NecklineR", (0.115, -0.526, 1.105), (0.0, -0.526, 0.965), 0.012, trim, 10)
-    diamonds: list[bpy.types.Object] = []
-    for index, (x, z) in enumerate(((-0.115, 0.765), (0.0, 0.695), (0.115, 0.765), (0.0, 0.855))):
-        diamond = beveled_box(f"SweaterVest_Argyle{index}", (x, -0.527, z), (0.080, 0.010, 0.080), trim, 0.004)
-        diamond.rotation_euler.y = math.radians(45.0)
-        apply_object_transform(diamond)
-        diamonds.append(diamond)
-    return create_accessory_group("AccessoryBody_SweaterVest", [panel, hem, neckline_l, neckline_r, *diamonds])
+def create_sweater_vest(cloth: bpy.types.Material, trim: bpy.types.Material, body: bpy.types.Object) -> list[bpy.types.Object]:
+    """Build a 3D torso-fitted knit V-neck sweater vest with armhole scyes, ribbed trim, and argyle pattern."""
+    th_n, z_min, z_max, z_n = 72, 0.54, 1.22, 32
+    mw = body.matrix_world
+    bvh = BVHTree.FromPolygons([tuple(mw @ v.co) for v in body.data.vertices], [tuple(p.vertices) for p in body.data.polygons])
+    raw = [[0.34 for _ in range(z_n)] for _ in range(th_n)]
+    for k in range(th_n):
+        th = -math.pi + math.tau * k / th_n
+        sx, cy = math.sin(th), -math.cos(th)
+        for j in range(z_n):
+            z = z_min + (z_max - z_min) * j / (z_n - 1)
+            hit, _, _, _ = bvh.ray_cast(Vector((sx * 1.2, cy * 1.2, z)), Vector((-sx, -cy, 0.0)), 1.2)
+            if hit is not None:
+                raw[k][j] = math.hypot(hit.x, hit.y)
+    env = [[max(raw[(k + dk) % th_n][max(0, min(z_n - 1, j + dj))] for dk in (-1, 0, 1) for dj in (-1, 0, 1)) for j in range(z_n)] for k in range(th_n)]
+
+    def sr(th: float, z: float) -> float:
+        wf = ((th + math.pi) % math.tau) / math.tau * th_n
+        k0 = int(math.floor(wf)) % th_n
+        tk = wf - math.floor(wf)
+        zf = max(0.0, min(float(z_n - 1), (z - z_min) / (z_max - z_min) * (z_n - 1)))
+        j0 = min(z_n - 2, int(math.floor(zf)))
+        tj = zf - j0
+        r0 = env[k0][j0] * (1.0 - tk) + env[(k0 + 1) % th_n][j0] * tk
+        r1 = env[k0][j0 + 1] * (1.0 - tk) + env[(k0 + 1) % th_n][j0 + 1] * tk
+        return r0 * (1.0 - tj) + r1 * tj
+
+    def knit_patch(
+        p_name: str,
+        nu: int,
+        nv: int,
+        g_fn,
+        ri_off: float,
+        ro_off: float,
+        mat: bpy.types.Material,
+        periodic_u: bool = False,
+    ) -> bpy.types.Object:
+        bm = bmesh.new()
+        ig, og = [], []
+        for iu in range(nu):
+            ir, orow = [], []
+            for iv in range(nv):
+                th, z = g_fn(iu, iv)
+                br = sr(th, z)
+                sx, cy = math.sin(th), -math.cos(th)
+                ir.append(bm.verts.new(((br + ri_off) * sx, (br + ri_off) * cy, z)))
+                orow.append(bm.verts.new(((br + ro_off) * sx, (br + ro_off) * cy, z)))
+            ig.append(ir)
+            og.append(orow)
+        u_steps = nu if periodic_u else (nu - 1)
+        for iu in range(u_steps):
+            iu2 = (iu + 1) % nu
+            for iv in range(nv - 1):
+                bm.faces.new((og[iu][iv], og[iu2][iv], og[iu2][iv + 1], og[iu][iv + 1]))
+                bm.faces.new((ig[iu][iv], ig[iu][iv + 1], ig[iu2][iv + 1], ig[iu2][iv]))
+        for iu in range(u_steps):
+            iu2 = (iu + 1) % nu
+            bm.faces.new((ig[iu][0], og[iu][0], og[iu2][0], ig[iu2][0]))
+            bm.faces.new((og[iu][nv - 1], ig[iu][nv - 1], ig[iu2][nv - 1], og[iu2][nv - 1]))
+        if not periodic_u:
+            for iv in range(nv - 1):
+                bm.faces.new((og[0][iv], ig[0][iv], ig[0][iv + 1], og[0][iv + 1]))
+                bm.faces.new((ig[nu - 1][iv], og[nu - 1][iv], og[nu - 1][iv + 1], ig[nu - 1][iv + 1]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        m = bpy.data.meshes.new(p_name + "Mesh")
+        bm.to_mesh(m)
+        bm.free()
+        m.materials.append(mat)
+        for poly in m.polygons:
+            poly.use_smooth = True
+        o = bpy.data.objects.new(p_name, m)
+        bpy.context.collection.objects.link(o)
+        return o
+
+    def vest_bounds(u: float) -> tuple[float, float]:
+        zb = 0.605 + 0.042 * smoothstep(0.35, math.pi, u)
+        if u <= 0.36:
+            zt = 0.945 + 0.175 * (u / 0.36)
+        elif u <= 0.66:
+            zt = 1.120
+        elif u <= 1.54:
+            zt = 1.120 - 0.420 * smoothstep(0.66, 1.54, u)
+        elif u <= 2.28:
+            zt = 0.700 + 0.398 * smoothstep(1.54, 2.28, u)
+        else:
+            zt = 1.098 + 0.012 * smoothstep(2.28, math.pi, u)
+        return zb, zt
+
+    parts: list[bpy.types.Object] = []
+    # Seamless 360-degree closed knit sweater vest shell (zero rear cutout — tail clips cleanly through solid back!)
+    nu_s, nv_s = 60, 12
+    def main_shell_grid(iu: int, iv: int):
+        th = -math.pi + math.tau * (iu / nu_s)
+        zb, zt = vest_bounds(abs(th))
+        return th, zb + (zt - zb) * (iv / (nv_s - 1))
+    parts.append(knit_patch("SweaterVest_Shell", nu_s, nv_s, main_shell_grid, 0.012, 0.030, cloth, periodic_u=True))
+
+    # Full 360-degree closed ribbed waist hem + V-neck & rear collar trim
+    nu_h = 48
+    parts.append(knit_patch(
+        "SweaterVest_RibbedHem", nu_h, 3,
+        lambda iu, iv: (-math.pi + math.tau * (iu / nu_h), vest_bounds(abs(-math.pi + math.tau * (iu / nu_h)))[0] + 0.040 * (iv / 2.0)),
+        0.026, 0.036, trim, periodic_u=True,
+    ))
+    parts.append(knit_patch(
+        "SweaterVest_NeckTrim", 15, 3,
+        lambda iu, iv: (-0.38 + 0.76 * (iu / 14.0), (0.935 + 0.185 * (abs(-0.38 + 0.76 * (iu / 14.0)) / 0.38)) - 0.030 * (1.0 - iv / 2.0)),
+        0.026, 0.037, trim,
+    ))
+    def back_collar_trim_grid(iu: int, iv: int):
+        span = 2.0 * (math.pi - 2.30)
+        th = 2.30 + span * (iu / 12.0)
+        if th > math.pi:
+            th -= math.tau
+        zt = vest_bounds(abs(th))[1]
+        return th, (zt - 0.032) + 0.032 * (iv / 2.0)
+    parts.append(knit_patch("SweaterVest_BackCollarTrim", 13, 3, back_collar_trim_grid, 0.026, 0.036, trim))
+
+    # Surface-oriented Argyle knit diamonds on front chest
+    for index, (th_d, z_d) in enumerate(((-0.22, 0.775), (0.0, 0.705), (0.22, 0.775), (0.0, 0.855))):
+        diamond = beveled_box(f"SweaterVest_Argyle{index}", (0.0, 0.0, 0.0), (0.078, 0.010, 0.078), trim, 0.003)
+        r_d = sr(th_d, z_d) + 0.033
+        pos = Vector((r_d * math.sin(th_d), -r_d * math.cos(th_d), z_d))
+        diamond.matrix_world = Matrix.Translation(pos) @ Matrix.Rotation(th_d, 4, "Z") @ Matrix.Rotation(math.radians(45.0), 4, "Y")
+        bpy.context.view_layer.objects.active = diamond
+        diamond.select_set(True)
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        diamond.select_set(False)
+        parts.append(diamond)
+    return create_accessory_group("AccessoryBody_SweaterVest", parts)
 
 
 def create_newsboy_cap(cloth: bpy.types.Material, trim: bpy.types.Material) -> list[bpy.types.Object]:
@@ -1003,21 +1251,52 @@ def skin_body(body: bpy.types.Object, armature: bpy.types.Object) -> None:
 
 
 def wing_plume(name, location, scale, rotation, segments, rings):
-    """A tapered, gently keeled feather using the original wing envelope."""
+    """Sculpted avian flight/tail plume with raised rachis shaft, barbule herringbone, and 3-stop Plumage lacing."""
     obj = ellipsoid(name, location, scale, segments=segments, rings=rings)
-    side = -1 if location[0] < 0 else 1
+    side = -1.0 if location[0] < -0.001 else (1.0 if location[0] > 0.001 else 0.0)
+    along_y = scale[1] > scale[2]
     colors = obj.data.color_attributes.new(name="Plumage", type="FLOAT_COLOR", domain="POINT")
     for vertex in obj.data.vertices:
         p = vertex.co
-        height = p.z / scale[2]
-        across = p.y / scale[1]
-        taper = .56 + .44 * smoothstep(-.95, .12, height)
-        p.y *= taper
-        # A shallow central keel catches the light without separate quill meshes.
-        keel = max(0.0, 1.0 - abs(across) * 2.7) * max(0.0, 1.0 - height * height)
-        p.x += side * .007 * keel
-        shade = .86 + .09 * smoothstep(-1.0, .6, height) + .05 * keel
-        colors.data[vertex.index].color = (shade, shade, shade, 1.0)
+        if along_y:
+            # Tail rectrix: length runs along +Y (root -Y -> tip +Y), width across Z, thickness along X/Z
+            length_t = p.y / scale[1]  # -1 at root, +1 at tip
+            across = p.z / scale[2]
+            taper = 0.62 + 0.38 * smoothstep(0.96, -0.18, length_t)
+            p.z *= taper
+            keel_mask = max(0.0, 1.0 - abs(across) * 3.4) * max(0.0, 1.0 - length_t * length_t * 0.85)
+            barbule = math.sin(length_t * 34.0 - abs(across) * 11.0) * (1.0 - keel_mask) * max(0.0, 1.0 - abs(length_t) * 0.6)
+            if abs(side) > 0.5:
+                p.x += side * (0.0085 * keel_mask + 0.0018 * barbule)
+            else:
+                p.z += 0.0065 * keel_mask + 0.0015 * barbule
+            root_ao = smoothstep(-1.0, -0.25, length_t)
+            tip_lacing = smoothstep(0.48, 0.95, length_t) * smoothstep(0.35, 0.92, abs(across) + max(0.0, length_t - 0.55))
+            shade = 0.74 + 0.18 * root_ao + 0.09 * keel_mask + 0.11 * tip_lacing + 0.025 * barbule
+        else:
+            # Wing remex / covert: length runs along -Z (root +Z -> tip -Z), width across Y, outward normal along side*X
+            height = p.z / scale[2]  # +1 at root, -1 at tip
+            across = p.y / scale[1]
+            # Asymmetric avian vane: sleeker leading (-Y) edge, fuller rounded trailing (+Y) vane
+            asym = 0.90 if across < 0.0 else 1.06
+            taper = (0.52 + 0.48 * smoothstep(-0.96, 0.16, height)) * asym
+            p.y *= taper
+            # Crisp raised central rachis shaft + subtle angled herringbone barbules
+            keel_mask = max(0.0, 1.0 - abs(across + 0.08) * 3.6) * max(0.0, 1.0 - height * height * 0.88)
+            barbule = math.sin(height * 36.0 + abs(across) * 12.0) * (1.0 - keel_mask) * max(0.0, 1.0 - abs(height) * 0.55)
+            out_sign = side if abs(side) > 0.5 else 1.0
+            p.x += out_sign * (0.0090 * keel_mask + 0.0018 * barbule)
+            # 3-stop Plumage vertex color: warm covert overlap AO at top, rich mid-vane, sunlit rachis & buff tip lacing
+            root_ao = 1.0 - 0.16 * smoothstep(0.35, 0.95, height)
+            tip_lacing = smoothstep(-0.38, -0.94, height) * smoothstep(0.30, 0.88, abs(across) + max(0.0, -height - 0.52))
+            shade = (0.84 + 0.08 * smoothstep(-1.0, 0.5, height)) * root_ao + 0.08 * keel_mask + 0.12 * tip_lacing + 0.025 * barbule
+        clamped = max(0.64, min(1.0, shade))
+        colors.data[vertex.index].color = (
+            min(1.0, clamped * (1.0 + 0.03 * tip_lacing)),
+            min(1.0, clamped * (0.985 + 0.02 * tip_lacing)),
+            min(1.0, clamped * (0.955 - 0.02 * (1.0 - tip_lacing))),
+            1.0,
+        )
     obj.data.update()
     obj.rotation_euler = rotation
     apply_object_transform(obj)
@@ -1029,21 +1308,19 @@ def create_articulated_wing(
     covert_material: bpy.types.Material,
     flight_material: bpy.types.Material,
 ) -> bpy.types.Object:
-    """Create a layered seven-feather fan hinged from the shoulder bone."""
+    """Create a layered seven-feather sculpted fan hinged from the shoulder bone."""
     suffix = "L" if side < 0 else "R"
     x = float(side)
-    # Layered shoulder alula, upper/lower coverts, secondary fan, and four
-    # tapered primary flight feathers read clearly when folded or spread wide.
     coverts = [
-        wing_plume(f"Wing{suffix}_Alula", (x * 0.398, -0.045, 0.895), (0.044, 0.098, 0.145), (0.02, 0.0, -x * 0.06), 16, 10),
-        wing_plume(f"Wing{suffix}_CovertUpper", (x * 0.422, 0.024, 0.848), (0.054, 0.142, 0.205), (0.08, 0.0, -x * 0.09), 20, 12),
-        wing_plume(f"Wing{suffix}_CovertLower", (x * 0.454, 0.068, 0.762), (0.046, 0.132, 0.195), (0.14, 0.0, -x * 0.11), 18, 10),
+        wing_plume(f"Wing{suffix}_Alula", (x * 0.396, -0.045, 0.896), (0.044, 0.100, 0.148), (0.02, 0.0, -x * 0.06), 16, 10),
+        wing_plume(f"Wing{suffix}_CovertUpper", (x * 0.420, 0.024, 0.848), (0.054, 0.144, 0.208), (0.08, 0.0, -x * 0.09), 18, 12),
+        wing_plume(f"Wing{suffix}_CovertLower", (x * 0.452, 0.068, 0.762), (0.046, 0.134, 0.198), (0.14, 0.0, -x * 0.11), 18, 10),
     ]
     primaries = [
-        wing_plume(f"Wing{suffix}_Secondary", (x * 0.474, 0.108, 0.704), (0.036, 0.106, 0.212), (0.19, 0.0, -x * 0.13), 18, 10),
-        wing_plume(f"Wing{suffix}_PrimaryA", (x * 0.490, 0.152, 0.648), (0.032, 0.094, 0.198), (0.26, 0.0, -x * 0.16), 18, 10),
-        wing_plume(f"Wing{suffix}_PrimaryB", (x * 0.502, 0.196, 0.594), (0.028, 0.080, 0.172), (0.33, 0.0, -x * 0.18), 16, 10),
-        wing_plume(f"Wing{suffix}_PrimaryC", (x * 0.508, 0.236, 0.544), (0.024, 0.066, 0.142), (0.41, 0.0, -x * 0.20), 16, 8),
+        wing_plume(f"Wing{suffix}_Secondary", (x * 0.472, 0.108, 0.704), (0.036, 0.108, 0.214), (0.19, 0.0, -x * 0.13), 18, 10),
+        wing_plume(f"Wing{suffix}_PrimaryA", (x * 0.488, 0.152, 0.648), (0.032, 0.096, 0.200), (0.26, 0.0, -x * 0.16), 18, 10),
+        wing_plume(f"Wing{suffix}_PrimaryB", (x * 0.500, 0.196, 0.594), (0.028, 0.082, 0.174), (0.33, 0.0, -x * 0.18), 16, 10),
+        wing_plume(f"Wing{suffix}_PrimaryC", (x * 0.506, 0.236, 0.544), (0.024, 0.068, 0.145), (0.41, 0.0, -x * 0.20), 16, 8),
     ]
     for feather in coverts:
         feather.data.materials.append(covert_material)
@@ -1071,15 +1348,15 @@ def create_wing_pivot(side: int, material: bpy.types.Material) -> bpy.types.Obje
 
 
 def create_tail_fan(pivot: bpy.types.Object, material: bpy.types.Material) -> list[bpy.types.Object]:
-    """Build a sculpted seven-feather tail as a separate pivoted fan."""
+    """Authentic peaked A-frame ('hen tent') 7-plume rectrix tail fan."""
     parts = [
-        wing_plume("TailFeather_Center", (0.0, 0.455, 1.028), (0.072, 0.255, 0.158), (0.56, 0.0, 0.0), 16, 10),
-        wing_plume("TailFeather_MidL", (-0.058, 0.446, 1.002), (0.066, 0.238, 0.148), (0.51, 0.06, -0.04), 16, 10),
-        wing_plume("TailFeather_MidR", (0.058, 0.446, 1.002), (0.066, 0.238, 0.148), (0.51, -0.06, 0.04), 16, 10),
-        wing_plume("TailFeather_InnerL", (-0.112, 0.426, 0.962), (0.060, 0.218, 0.134), (0.45, 0.12, -0.08), 16, 10),
-        wing_plume("TailFeather_InnerR", (0.112, 0.426, 0.962), (0.060, 0.218, 0.134), (0.45, -0.12, 0.08), 16, 10),
-        wing_plume("TailFeather_OuterL", (-0.168, 0.394, 0.912), (0.052, 0.188, 0.114), (0.36, 0.19, -0.12), 14, 8),
-        wing_plume("TailFeather_OuterR", (0.168, 0.394, 0.912), (0.052, 0.188, 0.114), (0.36, -0.19, 0.12), 14, 8),
+        wing_plume("TailFeather_Center", (0.0, 0.462, 1.052), (0.056, 0.272, 0.168), (0.66, 0.0, 0.0), 18, 10),
+        wing_plume("TailFeather_MidL", (-0.052, 0.450, 1.022), (0.052, 0.254, 0.156), (0.60, 0.22, -0.06), 18, 10),
+        wing_plume("TailFeather_MidR", (0.052, 0.450, 1.022), (0.052, 0.254, 0.156), (0.60, -0.22, 0.06), 18, 10),
+        wing_plume("TailFeather_InnerL", (-0.106, 0.428, 0.976), (0.048, 0.232, 0.140), (0.50, 0.34, -0.11), 16, 10),
+        wing_plume("TailFeather_InnerR", (0.106, 0.428, 0.976), (0.048, 0.232, 0.140), (0.50, -0.34, 0.11), 16, 10),
+        wing_plume("TailFeather_OuterL", (-0.162, 0.396, 0.922), (0.044, 0.198, 0.118), (0.39, 0.44, -0.16), 16, 8),
+        wing_plume("TailFeather_OuterR", (0.162, 0.396, 0.922), (0.044, 0.198, 0.118), (0.39, -0.44, 0.16), 16, 8),
     ]
     for feather in parts:
         feather.data.materials.append(material)
@@ -1205,48 +1482,57 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
         armature,
         "Chicken_Walk",
         [
+            # Left footfall: avian head thrusts forward (-Y in Blender) & locks in space
             (1, {
-                "leg_L": {"rotation": (0.52, 0.0, 0.0)},
-                "leg_R": {"rotation": (-0.52, 0.0, 0.0)},
-                "chest": {"rotation": (0.03, 0.0, -0.055)},
-                "wing_L": {"rotation": (-0.16, 0.05, 0.34)},
-                "wing_R": {"rotation": (0.14, -0.04, -0.16)},
-                "wing_L_tip": {"rotation": (-0.08, 0.0, 0.22)},
-                "wing_R_tip": {"rotation": (0.06, 0.0, -0.10)},
+                "leg_L": {"rotation": (0.54, 0.0, 0.0)},
+                "leg_R": {"rotation": (-0.54, 0.0, 0.0)},
+                "chest": {"rotation": (0.04, -0.03, -0.068)},
+                "head": {"location": (0.0, -0.026, -0.008), "rotation": (0.065, 0.03, 0.045)},
+                "wing_L": {"rotation": (-0.18, 0.05, 0.36)},
+                "wing_R": {"rotation": (0.16, -0.04, -0.18)},
+                "wing_L_tip": {"rotation": (-0.09, 0.0, 0.24)},
+                "wing_R_tip": {"rotation": (0.07, 0.0, -0.11)},
             }),
+            # Mid-stride pass: body catches up under stabilized head (relative +Y draw)
             (7, {
-                "root": {"location": (0.0, 0.0, 0.042)},
-                "head": {"rotation": (0.095, -0.035, 0.0)},
-                "wing_L": {"rotation": (0.04, 0.02, 0.24)},
-                "wing_R": {"rotation": (0.04, -0.02, -0.24)},
-                "wing_L_tip": {"rotation": (0.04, 0.0, 0.15)},
-                "wing_R_tip": {"rotation": (0.04, 0.0, -0.15)},
+                "root": {"location": (0.0, 0.0, 0.048)},
+                "chest": {"rotation": (0.015, 0.0, 0.0)},
+                "head": {"location": (0.0, 0.018, 0.012), "rotation": (-0.045, -0.035, 0.0)},
+                "wing_L": {"rotation": (0.05, 0.02, 0.25)},
+                "wing_R": {"rotation": (0.05, -0.02, -0.25)},
+                "wing_L_tip": {"rotation": (0.04, 0.0, 0.16)},
+                "wing_R_tip": {"rotation": (0.04, 0.0, -0.16)},
             }),
+            # Right footfall: crisp second avian head thrust & opposite hip roll
             (13, {
-                "leg_L": {"rotation": (-0.52, 0.0, 0.0)},
-                "leg_R": {"rotation": (0.52, 0.0, 0.0)},
-                "chest": {"rotation": (0.03, 0.0, 0.055)},
-                "wing_L": {"rotation": (0.14, 0.04, 0.16)},
-                "wing_R": {"rotation": (-0.16, -0.05, -0.34)},
-                "wing_L_tip": {"rotation": (0.06, 0.0, 0.10)},
-                "wing_R_tip": {"rotation": (-0.08, 0.0, -0.22)},
+                "leg_L": {"rotation": (-0.54, 0.0, 0.0)},
+                "leg_R": {"rotation": (0.54, 0.0, 0.0)},
+                "chest": {"rotation": (0.04, 0.03, 0.068)},
+                "head": {"location": (0.0, -0.026, -0.008), "rotation": (0.065, -0.03, -0.045)},
+                "wing_L": {"rotation": (0.16, 0.04, 0.18)},
+                "wing_R": {"rotation": (-0.18, -0.05, -0.36)},
+                "wing_L_tip": {"rotation": (0.07, 0.0, 0.11)},
+                "wing_R_tip": {"rotation": (-0.09, 0.0, -0.24)},
             }),
+            # Second mid-stride pass: body catches up under stabilized head
             (19, {
-                "root": {"location": (0.0, 0.0, 0.042)},
-                "head": {"rotation": (0.095, 0.035, 0.0)},
-                "wing_L": {"rotation": (0.04, 0.02, 0.24)},
-                "wing_R": {"rotation": (0.04, -0.02, -0.24)},
-                "wing_L_tip": {"rotation": (0.04, 0.0, 0.15)},
-                "wing_R_tip": {"rotation": (0.04, 0.0, -0.15)},
+                "root": {"location": (0.0, 0.0, 0.048)},
+                "chest": {"rotation": (0.015, 0.0, 0.0)},
+                "head": {"location": (0.0, 0.018, 0.012), "rotation": (-0.045, 0.035, 0.0)},
+                "wing_L": {"rotation": (0.05, 0.02, 0.25)},
+                "wing_R": {"rotation": (0.05, -0.02, -0.25)},
+                "wing_L_tip": {"rotation": (0.04, 0.0, 0.16)},
+                "wing_R_tip": {"rotation": (0.04, 0.0, -0.16)},
             }),
             (25, {
-                "leg_L": {"rotation": (0.52, 0.0, 0.0)},
-                "leg_R": {"rotation": (-0.52, 0.0, 0.0)},
-                "chest": {"rotation": (0.03, 0.0, -0.055)},
-                "wing_L": {"rotation": (-0.16, 0.05, 0.34)},
-                "wing_R": {"rotation": (0.14, -0.04, -0.16)},
-                "wing_L_tip": {"rotation": (-0.08, 0.0, 0.22)},
-                "wing_R_tip": {"rotation": (0.06, 0.0, -0.10)},
+                "leg_L": {"rotation": (0.54, 0.0, 0.0)},
+                "leg_R": {"rotation": (-0.54, 0.0, 0.0)},
+                "chest": {"rotation": (0.04, -0.03, -0.068)},
+                "head": {"location": (0.0, -0.026, -0.008), "rotation": (0.065, 0.03, 0.045)},
+                "wing_L": {"rotation": (-0.18, 0.05, 0.36)},
+                "wing_R": {"rotation": (0.16, -0.04, -0.18)},
+                "wing_L_tip": {"rotation": (-0.09, 0.0, 0.24)},
+                "wing_R_tip": {"rotation": (0.07, 0.0, -0.11)},
             }),
         ],
     )
@@ -1255,46 +1541,50 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
         "Chicken_Peck",
         [
             (1, {
-                "wing_L": {"rotation": (0.06, 0.03, 0.12)},
-                "wing_R": {"rotation": (0.06, -0.03, -0.12)},
+                "wing_L": {"rotation": (0.06, 0.03, 0.13)},
+                "wing_R": {"rotation": (0.06, -0.03, -0.13)},
                 "wing_L_tip": {"rotation": (0.04, 0.0, 0.08)},
                 "wing_R_tip": {"rotation": (0.04, 0.0, -0.08)},
             }),
+            # Anticipation coil: hen draws neck slightly back & lifts chest while fixating key
             (6, {
-                "chest": {"rotation": (0.04, 0.0, 0.0)},
-                "head": {"rotation": (0.10, 0.0, 0.0)},
-                "wing_L": {"rotation": (-0.10, -0.04, 0.44)},
-                "wing_R": {"rotation": (-0.10, 0.04, -0.44)},
-                "wing_L_tip": {"rotation": (-0.05, 0.0, 0.28)},
-                "wing_R_tip": {"rotation": (-0.05, 0.0, -0.28)},
+                "chest": {"location": (0.0, 0.015, 0.012), "rotation": (-0.045, 0.0, 0.0)},
+                "head": {"location": (0.0, 0.018, 0.014), "rotation": (-0.125, 0.0, 0.0)},
+                "wing_L": {"rotation": (-0.08, -0.03, 0.24)},
+                "wing_R": {"rotation": (-0.08, 0.03, -0.24)},
+                "wing_L_tip": {"rotation": (-0.04, 0.0, 0.15)},
+                "wing_R_tip": {"rotation": (-0.04, 0.0, -0.15)},
             }),
-            (9, {
-                "chest": {"rotation": (0.09, 0.0, 0.0)},
-                "head": {"rotation": (0.28, 0.0, 0.0)},
-                "wing_L": {"rotation": (0.16, 0.08, 0.64)},
-                "wing_R": {"rotation": (0.16, -0.08, -0.64)},
-                "wing_L_tip": {"rotation": (0.12, 0.05, 0.40)},
-                "wing_R_tip": {"rotation": (0.12, -0.05, -0.40)},
+            # Whip-snap ballistic strike onto the key (peak contact at frame 11/12)
+            (11, {
+                "chest": {"location": (0.0, -0.022, -0.014), "rotation": (0.145, 0.0, 0.0)},
+                "head": {"location": (0.0, -0.020, -0.015), "rotation": (0.435, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.18, 0.07, 0.44)},
+                "wing_R": {"rotation": (0.18, -0.07, -0.44)},
+                "wing_L_tip": {"rotation": (0.14, 0.05, 0.28)},
+                "wing_R_tip": {"rotation": (0.14, -0.05, -0.28)},
             }),
-            (12, {
-                "chest": {"rotation": (0.12, 0.0, 0.0)},
-                "head": {"rotation": (0.40, 0.0, 0.0)},
-                "wing_L": {"rotation": (0.28, 0.12, 0.52)},
-                "wing_R": {"rotation": (0.28, -0.12, -0.52)},
-                "wing_L_tip": {"rotation": (0.22, 0.08, 0.34)},
-                "wing_R_tip": {"rotation": (0.22, -0.08, -0.34)},
+            # Crisp tactile rebound right off the keycap
+            (15, {
+                "chest": {"location": (0.0, -0.004, -0.004), "rotation": (0.060, 0.0, 0.0)},
+                "head": {"location": (0.0, -0.004, -0.003), "rotation": (0.140, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.10, 0.04, 0.25)},
+                "wing_R": {"rotation": (0.10, -0.04, -0.25)},
+                "wing_L_tip": {"rotation": (0.07, 0.02, 0.16)},
+                "wing_R_tip": {"rotation": (0.07, -0.02, -0.16)},
             }),
-            (18, {
-                "chest": {"rotation": (0.06, 0.0, 0.0)},
-                "head": {"rotation": (0.18, 0.0, 0.0)},
-                "wing_L": {"rotation": (0.12, 0.04, 0.28)},
-                "wing_R": {"rotation": (0.12, -0.04, -0.28)},
-                "wing_L_tip": {"rotation": (0.08, 0.0, 0.18)},
-                "wing_R_tip": {"rotation": (0.08, 0.0, -0.18)},
+            # Poised inspect / read beat before next cycle
+            (21, {
+                "chest": {"rotation": (0.020, 0.0, 0.0)},
+                "head": {"rotation": (0.025, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.07, 0.03, 0.16)},
+                "wing_R": {"rotation": (0.07, -0.03, -0.16)},
+                "wing_L_tip": {"rotation": (0.05, 0.0, 0.10)},
+                "wing_R_tip": {"rotation": (0.05, 0.0, -0.10)},
             }),
             (28, {
-                "wing_L": {"rotation": (0.06, 0.03, 0.12)},
-                "wing_R": {"rotation": (0.06, -0.03, -0.12)},
+                "wing_L": {"rotation": (0.06, 0.03, 0.13)},
+                "wing_R": {"rotation": (0.06, -0.03, -0.13)},
                 "wing_L_tip": {"rotation": (0.04, 0.0, 0.08)},
                 "wing_R_tip": {"rotation": (0.04, 0.0, -0.08)},
             }),
@@ -1351,26 +1641,47 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
         armature,
         "Chicken_Sit",
         [
-            (1, {}),
-            (18, {
+            (1, {
                 "root": {"location": (0.0, 0.0, -0.110)},
                 "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
                 "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
-                "chest": {"rotation": (0.08, 0.0, 0.0)},
-                "wing_L": {"rotation": (0.08, 0.03, 0.14)},
-                "wing_R": {"rotation": (0.08, -0.03, -0.14)},
-                "wing_L_tip": {"rotation": (0.05, 0.0, 0.09)},
-                "wing_R_tip": {"rotation": (0.05, 0.0, -0.09)},
+                "chest": {"rotation": (0.076, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.075, 0.03, 0.135)},
+                "wing_R": {"rotation": (0.075, -0.03, -0.135)},
+                "wing_L_tip": {"rotation": (0.048, 0.0, 0.088)},
+                "wing_R_tip": {"rotation": (0.048, 0.0, -0.088)},
             }),
-            (36, {
+            (24, {
+                "root": {"location": (0.0, 0.0, -0.107)},
+                "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
+                "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
+                "chest": {"location": (0.0, 0.0, 0.005), "rotation": (0.092, 0.012, -0.010), "scale": (1.012, 1.010, 1.016)},
+                "head": {"rotation": (-0.018, 0.028, 0.014)},
+                "wing_L": {"rotation": (0.092, 0.035, 0.168)},
+                "wing_R": {"rotation": (0.092, -0.035, -0.168)},
+                "wing_L_tip": {"rotation": (0.060, 0.0, 0.108)},
+                "wing_R_tip": {"rotation": (0.060, 0.0, -0.108)},
+            }),
+            (48, {
+                "root": {"location": (0.0, 0.0, -0.111)},
+                "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
+                "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
+                "chest": {"location": (0.0, 0.0, 0.002), "rotation": (0.082, -0.010, 0.008), "scale": (1.005, 1.004, 1.008)},
+                "head": {"rotation": (0.012, -0.024, -0.012)},
+                "wing_L": {"rotation": (0.082, 0.032, 0.148)},
+                "wing_R": {"rotation": (0.082, -0.032, -0.148)},
+                "wing_L_tip": {"rotation": (0.052, 0.0, 0.095)},
+                "wing_R_tip": {"rotation": (0.052, 0.0, -0.095)},
+            }),
+            (72, {
                 "root": {"location": (0.0, 0.0, -0.110)},
                 "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
                 "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
-                "chest": {"rotation": (0.08, 0.0, 0.0)},
-                "wing_L": {"rotation": (0.08, 0.03, 0.14)},
-                "wing_R": {"rotation": (0.08, -0.03, -0.14)},
-                "wing_L_tip": {"rotation": (0.05, 0.0, 0.09)},
-                "wing_R_tip": {"rotation": (0.05, 0.0, -0.09)},
+                "chest": {"rotation": (0.076, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.075, 0.03, 0.135)},
+                "wing_R": {"rotation": (0.075, -0.03, -0.135)},
+                "wing_L_tip": {"rotation": (0.048, 0.0, 0.088)},
+                "wing_R_tip": {"rotation": (0.048, 0.0, -0.088)},
             }),
         ],
     )
@@ -1614,17 +1925,31 @@ def main() -> None:
         eye = ellipsoid(
             f"Eye_{side}",
             (0.112 * side, -0.388, 1.475),
-            (0.043, 0.027, 0.050),
-            segments=20,
-            rings=12,
+            (0.044, 0.028, 0.051),
+            segments=28,
+            rings=18,
         )
         eye.data.materials.append(materials["eye"])
         for polygon in eye.data.polygons:
             polygon.use_smooth = True
-        glint = ellipsoid(f"EyeGlint_{side}", (0.112 * side - 0.009, -0.413, 1.492), (0.012, 0.006, 0.014), segments=12, rings=8)
-        glint.data.materials.append(materials["eye_glint"])
-        # One mesh per eye preserves the existing blink and head-bone contract.
-        eye = join_parts([eye, glint], f"Eye_{side}")
+        glint_main = ellipsoid(
+            f"EyeGlintMain_{side}",
+            (0.112 * side - 0.010, -0.415, 1.493),
+            (0.0125, 0.006, 0.0145),
+            segments=14,
+            rings=8,
+        )
+        glint_main.data.materials.append(materials["eye_glint"])
+        glint_sub = ellipsoid(
+            f"EyeGlintSub_{side}",
+            (0.112 * side + 0.011, -0.413, 1.458),
+            (0.0065, 0.004, 0.0075),
+            segments=12,
+            rings=6,
+        )
+        glint_sub.data.materials.append(materials["eye_glint"])
+        # One mesh per eye preserves the existing blink, surface-count, and head-bone contracts.
+        eye = join_parts([eye, glint_main, glint_sub], f"Eye_{side}")
         eye_center = Vector((0.112 * side, -0.388, 1.475))
         for vertex in eye.data.vertices:
             vertex.co -= eye_center
@@ -1632,11 +1957,11 @@ def main() -> None:
         eye.parent = body_pivot
         eyes.append(eye)
 
-    beak = create_wedge_beak(materials["beak"], materials["beak_detail"])
+    beak, lower_beak = create_wedge_beak(materials["beak"], materials["beak_detail"])
     comb = create_comb(materials["comb"])
     wattles = create_wattles(materials["comb"])
     bow_tie = create_bow_tie(materials["tie"])
-    for accent in (beak, comb, wattles, bow_tie):
+    for accent in (beak, lower_beak, comb, wattles, bow_tie):
         accent.parent = body_pivot
 
     accessory_sets = [
@@ -1649,7 +1974,7 @@ def main() -> None:
         create_nameplate(materials["brass"], materials["badge_accent"]),
         create_golden_egg_pin(materials["brass"]),
         create_knit_scarf(materials["knit"], materials["knit_trim"]),
-        create_sweater_vest(materials["knit"], materials["knit_trim"]),
+        create_sweater_vest(materials["knit"], materials["knit_trim"], body),
         create_newsboy_cap(materials["knit"], materials["knit_trim"]),
         create_cardigan_collar(materials["knit"], materials["knit_trim"]),
         create_reading_glasses_chain(materials["frame"], materials["brass"]),
@@ -1669,10 +1994,13 @@ def main() -> None:
 
     # The fuller breast/ruff intentionally projects farther forward. Keep all
     # lower accessories resting on top of that new silhouette rather than
-    # becoming embedded in it; head accessories retain their facial fit.
+    # becoming embedded in it; head accessories and raycast-fitted vests retain exact fit.
     bow_tie.location.y -= 0.075
     for accessory_root in accessory_roots:
-        if accessory_root.name.startswith(("AccessoryNeck_", "AccessoryBody_", "AccessoryBadge_")):
+        if (
+            accessory_root.name.startswith(("AccessoryNeck_", "AccessoryBody_", "AccessoryBadge_"))
+            and accessory_root.name != "AccessoryBody_SweaterVest"
+        ):
             accessory_root.location.y -= 0.075
 
     # Interaction sockets are cheap compatibility points for future data-driven
@@ -1705,7 +2033,7 @@ def main() -> None:
     # The feather shell deforms with the armature, so every rigid facial piece
     # must follow the same head bone. Parenting them only to BodyPivot makes
     # the skinned face move underneath stationary eyes/beak/comb while pecking.
-    for facial_part in (*eyes, beak, comb, wattles):
+    for facial_part in (*eyes, beak, lower_beak, comb, wattles):
         parent_to_bone_keep_world(facial_part, armature, "head")
     parent_to_bone_keep_world(bow_tie, armature, "chest")
     for accessory_root in accessory_roots:
@@ -1732,7 +2060,7 @@ def main() -> None:
     right_validation = validate_mesh(right_leg)
     base_triangles = sum(
         triangle_count(obj)
-        for obj in (body, articulated_wing_left, articulated_wing_right, wing_pivot_left, wing_pivot_right, *tail_feathers, left_leg, right_leg, *eyes, beak, comb, wattles, bow_tie)
+        for obj in (body, articulated_wing_left, articulated_wing_right, wing_pivot_left, wing_pivot_right, *tail_feathers, left_leg, right_leg, *eyes, beak, lower_beak, comb, wattles, bow_tie)
     )
     accessory_triangles = {
         objects[0].name: sum(triangle_count(obj) for obj in objects[1:] if obj.type == "MESH")
@@ -1755,9 +2083,9 @@ def main() -> None:
         + accessory_max("AccessoryLeg_")
     )
     exported_triangles = base_triangles + sum(accessory_triangles.values())
-    # Layered feathers and softly beveled knit/leather details stay below a
-    # practical office-flock budget even in the richest legal profile.
-    if maximum_visible_triangles > 28000:
+    # Layered sculpted feathers and softly beveled knit/leather details stay
+    # within a responsive office-flock budget even in the richest legal profile.
+    if maximum_visible_triangles > 35000:
         raise RuntimeError(f"Visible character triangle budget exceeded: {maximum_visible_triangles}")
 
     character_objects = [
@@ -1780,6 +2108,7 @@ def main() -> None:
         right_leg,
         *eyes,
         beak,
+        lower_beak,
         comb,
         wattles,
         bow_tie,

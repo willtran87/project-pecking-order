@@ -399,23 +399,6 @@ func _first_clutch_record_laid_egg(
 	office._first_clutch["prior_presentations_pending"] = maxi(
 		0, int(office._eggs_in_flight_by_worker.get(worker_id, 0))
 	)
-	# When the player is actively following the induction hen, hand the shot to
-	# the sorter so the promised egg journey is visible. Never steal an unrelated
-	# camera focus.
-	if (
-		office._routing_ui != null
-		and office._camera_controller != null
-		and office._office_storytelling != null
-		and not bool(office._first_clutch.get("route_first_lesson", false))
-		and office._camera_controller.is_focused()
-		and office._routing_ui.focused_worker_id() == worker_id
-	):
-		office._camera_controller.show_overview()
-		office._camera_controller.show_event_focus(
-			office._office_storytelling.sorting_focus_point_global(),
-			"SHELL GRADING",
-			1.8,
-		)
 	var snapshot := office._simulation.snapshot()
 	_refresh_first_clutch_ui(snapshot)
 	office._update_guidance(snapshot)

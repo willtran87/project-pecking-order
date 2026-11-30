@@ -498,12 +498,18 @@ func _activate_campaign_order_cause_source(glance: Label) -> bool:
 	# A landmark focus deliberately emits worker_id = -1, so an armed dispatch tray
 	# can never interpret this locator as a route filing. The dossier focus is then
 	# applied independently as presentation state.
+	if office._office_atmosphere != null:
+		office._office_atmosphere.pulse_egg_laid(worker_view.global_position + Vector3.UP * 0.82, &"sound")
 	if office._camera_controller != null:
-		office._camera_controller.focus_point(
-			worker_view.global_position + Vector3.UP * 0.82,
-			"%s · LATEST CAUSE" % source_label,
-			0.32,
-		)
+		if office._dispatch_lane == &"":
+			office._camera_controller.select_worker(worker_id, false)
+		else:
+			office._camera_controller.focus_point(
+				worker_view.global_position + Vector3.UP * 0.82,
+				"%s · LATEST CAUSE" % source_label,
+				0.0,
+				office._camera_controller.desired_size(),
+			)
 	var requested_claim_id := int(source.get("claim_id", -1))
 	var claim_available := false
 	var focus_target: Control

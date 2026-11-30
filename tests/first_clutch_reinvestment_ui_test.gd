@@ -277,15 +277,8 @@ func _run() -> void:
 		prop_root != null
 		and prop_root.visible
 		and camera != null
-		and camera.current_focus_label == "FIRST CLUTCH REINVESTMENT"
-		and camera.camera_mode() == "event_focus",
-		"purchase should reveal the real workstation prop and directly focus its install",
-		failures,
-	)
-	await create_timer(1.7).timeout
-	_check(
-		camera.camera_mode() == "home" and not camera.is_focused(),
-		"installation focus should return to the office rather than strand the next shift at an empty desk",
+		and camera.camera_mode() != "event_focus",
+		"purchase should reveal the real workstation prop in-place without an unnecessary auto-zoom",
 		failures,
 	)
 	var replay_fund := simulation.revenue_cents

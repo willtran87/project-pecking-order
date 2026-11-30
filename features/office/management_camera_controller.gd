@@ -32,6 +32,7 @@ signal floor_cancel_requested
 @export_range(0.2, 3.0, 0.05) var controller_zoom_exponent_per_second: float = 1.15
 @export_range(0.05, 0.6, 0.01) var controller_deadzone: float = 0.22
 @export_range(3.0, 24.0, 1.0) var mouse_drag_threshold_pixels: float = 8.0
+@export_range(8.0, 48.0, 1.0) var left_click_slop_pixels: float = 24.0
 @export_range(4.0, 32.0, 1.0) var touch_drag_threshold_pixels: float = 12.0
 
 const WORKER_FOCUS_HEIGHT := 1.10
@@ -121,6 +122,10 @@ var _mouse_pan_active: bool = false
 var _mouse_drag_button: int = 0
 var _mouse_drag_start_position := Vector2.ZERO
 var _mouse_drag_max_travel: float = 0.0
+var _left_click_pressed: bool = false
+var _left_click_start_position := Vector2.ZERO
+var _left_click_max_travel: float = 0.0
+var _left_click_double: bool = false
 var _active_touches: Dictionary[int, Vector2] = {}
 var _touch_start_positions: Dictionary[int, Vector2] = {}
 var _touch_max_travel: Dictionary[int, float] = {}
@@ -268,7 +273,10 @@ func unregister_worker(id: int) -> void:
 	if _hovered_context_worker_id == id:
 		clear_context_hover()
 	if _focused_worker_id == id:
-		show_overview()
+		if _mode == CameraMode.WORKER_FOCUS:
+			show_overview()
+		else:
+			_clear_selected_worker()
 	_worker_views.erase(id)
 	_worker_context_points.erase(id)
 	_worker_equipment_points.erase(id)
@@ -360,10 +368,13 @@ func _process(delta: float) -> void:
 	else:
 		_clear_navigation_inputs()
 
-	if _mode == CameraMode.WORKER_FOCUS:
+	if _focused_worker_id >= 0:
 		var worker := _get_valid_worker(_focused_worker_id)
 		if worker == null:
-			show_overview()
+			if _mode == CameraMode.WORKER_FOCUS:
+				show_overview()
+			else:
+				_clear_selected_worker()
 		else:
 			_update_selection_ring(worker, delta)
 
@@ -440,7 +451,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(OFFICE_OVERVIEW_ACTION) and not (event is InputEventKey and event.echo):
-		if _mode != CameraMode.HOME:
+		if _mode != CameraMode.HOME or _focused_worker_id >= 0:
 			show_overview()
 			get_viewport().set_input_as_handled()
 		return
@@ -477,6 +488,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				)
 				_pan_by_screen_delta(initial_delta)
 				DisplayServer.cursor_set_shape(DisplayServer.CURSOR_DRAG)
+			get_viewport().set_input_as_handled()
+			return
+		if _left_click_pressed:
+			_left_click_max_travel = maxf(
+				_left_click_max_travel,
+				_left_click_start_position.distance_to(motion.position),
+			)
+			_last_pointer_position = motion.position
+			refresh_context_hover()
 			get_viewport().set_input_as_handled()
 			return
 		_last_pointer_position = motion.position
@@ -521,6 +541,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			clear_context_hover()
 			_mouse_drag_button = 0
 			_mouse_drag_max_travel = 0.0
+			_left_click_pressed = false
+			_left_click_max_travel = 0.0
+			_left_click_double = false
 			_mouse_pan_active = mouse_event.pressed
 			if not mouse_event.pressed:
 				_last_pointer_position = mouse_event.position
@@ -528,21 +551,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		MOUSE_BUTTON_LEFT:
 			if mouse_event.pressed:
-				_mouse_drag_button = MOUSE_BUTTON_LEFT
-				_mouse_drag_start_position = mouse_event.position
-				_mouse_drag_max_travel = 0.0
-				_mouse_pan_active = false
+				_left_click_pressed = true
+				_left_click_start_position = mouse_event.position
+				_left_click_max_travel = 0.0
+				_left_click_double = mouse_event.double_click
 				get_viewport().set_input_as_handled()
-			elif _mouse_drag_button == MOUSE_BUTTON_LEFT:
-				var was_pan := _mouse_pan_active or _mouse_drag_max_travel > mouse_drag_threshold_pixels
-				_mouse_drag_button = 0
-				_mouse_pan_active = false
-				_mouse_drag_max_travel = 0.0
+			elif _left_click_pressed:
+				var travel := maxf(
+					_left_click_max_travel,
+					_left_click_start_position.distance_to(mouse_event.position),
+				)
+				var is_double := _left_click_double
+				_left_click_pressed = false
+				_left_click_max_travel = 0.0
+				_left_click_double = false
 				_last_pointer_position = mouse_event.position
 				refresh_context_hover()
-				if not was_pan and click_zoom_enabled:
+				if travel <= left_click_slop_pixels and click_zoom_enabled:
 					var target := _resolve_click_target(mouse_event.position)
-					_select_projected_target(target)
+					_select_projected_target(target, is_double)
 				get_viewport().set_input_as_handled()
 		MOUSE_BUTTON_RIGHT:
 			if mouse_event.pressed:
@@ -561,7 +588,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not was_pan:
 					floor_cancel_requested.emit()
 					var intercepted := cancel_intercept.is_valid() and bool(cancel_intercept.call())
-					if not intercepted and _mode != CameraMode.HOME:
+					if not intercepted and (_mode != CameraMode.HOME or _focused_worker_id >= 0):
 						show_overview()
 				get_viewport().set_input_as_handled()
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -573,6 +600,66 @@ func _unhandled_input(event: InputEvent) -> void:
 				multiplier = 1.0 / multiplier
 			_zoom_at_screen(multiplier, mouse_event.position)
 			get_viewport().set_input_as_handled()
+
+
+## Selects a worker without forcing a camera zoom unless zoom_to_worker is true
+## or the camera is already in close worker-follow mode.
+func select_worker(id: int, zoom_to_worker: bool = false) -> void:
+	if zoom_to_worker or _mode == CameraMode.WORKER_FOCUS:
+		if _mode == CameraMode.WORKER_FOCUS and not zoom_to_worker:
+			var existing_size := _desired_size
+			focus_worker(id)
+			_desired_size = clampf(existing_size, _safe_minimum_size, _safe_maximum_size)
+			return
+		focus_worker(id)
+		return
+	var worker := _get_valid_worker(id)
+	if worker == null:
+		return
+	clear_context_hover()
+	_focus_generation += 1
+	if _mode in [CameraMode.LANDMARK_FOCUS, CameraMode.EVENT_FOCUS]:
+		_enter_free_overview_from_current_view()
+	_focused_worker_id = id
+	current_focus_label = String(worker.name).trim_prefix("Chicken_").replace("_", " ")
+	if _mode == CameraMode.FREE_OVERVIEW and _desired_size < _overview_size * 0.85:
+		_pan_to_include_world_point(_worker_focus_point(worker))
+	if _selection_ring != null:
+		_selection_ring.visible = true
+	focus_changed.emit(current_focus_label, id)
+
+
+func _clear_selected_worker() -> void:
+	if _focused_worker_id < 0:
+		return
+	_focused_worker_id = -1
+	if not _has_focus:
+		current_focus_label = ""
+	if _selection_ring != null:
+		_selection_ring.visible = false
+	focus_changed.emit(current_focus_label, -1)
+
+
+func _pan_to_include_world_point(world_point: Vector3) -> void:
+	if _camera == null or not is_instance_valid(_camera) or _camera.is_position_behind(world_point):
+		return
+	var viewport_size := _camera.get_viewport().get_visible_rect().size
+	if viewport_size.x <= 1.0 or viewport_size.y <= 1.0:
+		return
+	var screen_pos := _camera.unproject_position(world_point)
+	var margin := viewport_size * 0.16
+	if (
+		screen_pos.x >= margin.x
+		and screen_pos.x <= viewport_size.x - margin.x
+		and screen_pos.y >= margin.y
+		and screen_pos.y <= viewport_size.y - margin.y
+	):
+		return
+	_free_overview_target = _clamp_navigation_target(Vector3(
+		world_point.x,
+		_overview_target.y,
+		world_point.z,
+	))
 
 
 ## Focuses a worker by simulation ID. Unknown or freed workers are ignored.
@@ -603,13 +690,13 @@ func active_selection_context() -> StringName:
 	return _active_selection_context
 
 
-func _select_projected_target(target: Dictionary) -> bool:
+func _select_projected_target(target: Dictionary, zoom_to_worker: bool = false) -> bool:
 	var selected_id := int(target.get("worker_id", -1))
 	if selected_id < 0:
 		return false
 	var context_id := StringName(target.get("context_id", &""))
 	_active_selection_context = context_id
-	focus_worker(selected_id)
+	select_worker(selected_id, zoom_to_worker)
 	if context_id != &"":
 		context_action_selected.emit(selected_id, context_id)
 	_active_selection_context = &""
@@ -663,7 +750,15 @@ func show_overview() -> void:
 
 
 func is_focused() -> bool:
-	return _has_focus
+	return _has_focus or _focused_worker_id >= 0
+
+
+func has_close_focus() -> bool:
+	return _has_focus or _desired_size < _overview_size * 0.72
+
+
+func desired_size() -> float:
+	return _desired_size
 
 
 func camera_mode() -> String:
@@ -676,7 +771,7 @@ func navigation_state() -> Dictionary:
 	return {
 		"mode": camera_mode(),
 		"input_enabled": is_processing_unhandled_input(),
-		"focused": _has_focus,
+		"focused": is_focused(),
 		"focused_worker_id": _focused_worker_id,
 		"desired_size": _desired_size,
 		"view_target": _view_target_point(),
@@ -755,7 +850,7 @@ func safe_framing_state() -> Dictionary:
 		"right": _safe_viewport_insets.y,
 		"top": _safe_viewport_insets.z,
 		"bottom": _safe_viewport_insets.w,
-		"focused": _has_focus,
+		"focused": is_focused(),
 		"focused_worker_id": _focused_worker_id,
 		"mode": camera_mode(),
 		"desired_size": _desired_size,
@@ -874,11 +969,12 @@ func _capture_camera_state() -> Dictionary:
 
 func _restore_camera_state(state: Dictionary) -> void:
 	var restored_mode := int(state.get("mode", CameraMode.HOME))
-	if restored_mode == CameraMode.WORKER_FOCUS:
-		var restored_worker_id := int(state.get("focused_worker_id", -1))
-		if _get_valid_worker(restored_worker_id) == null:
+	var restored_worker_id := int(state.get("focused_worker_id", -1))
+	if restored_worker_id >= 0 and _get_valid_worker(restored_worker_id) == null:
+		if restored_mode == CameraMode.WORKER_FOCUS:
 			show_overview()
 			return
+		restored_worker_id = -1
 	_focus_generation += 1
 	match restored_mode:
 		CameraMode.FREE_OVERVIEW:
@@ -898,21 +994,21 @@ func _restore_camera_state(state: Dictionary) -> void:
 		CameraMode.LANDMARK_FOCUS,
 		CameraMode.EVENT_FOCUS,
 	]
-	_focused_worker_id = int(state.get("focused_worker_id", -1)) if _mode == CameraMode.WORKER_FOCUS else -1
+	_focused_worker_id = restored_worker_id if _mode in [CameraMode.HOME, CameraMode.FREE_OVERVIEW, CameraMode.WORKER_FOCUS] else -1
 	_static_focus_point = state.get("static_focus_point", _overview_target) as Vector3
 	_free_overview_target = _clamp_navigation_target(
 		state.get("free_overview_target", _overview_target) as Vector3
 	)
 	_manual_view_offset = state.get("manual_view_offset", Vector3.ZERO) as Vector3
-	current_focus_label = String(state.get("label", "")) if _has_focus else ""
+	current_focus_label = String(state.get("label", "")) if (_has_focus or _focused_worker_id >= 0) else ""
 	var requested_size := float(state.get("desired_size", _overview_size))
 	var limits := _zoom_limits_for_mode()
 	_desired_size = clampf(requested_size, limits.x, limits.y)
 	_clamp_manual_view_offset()
 	_begin_transition(0.28)
 	if _selection_ring != null:
-		_selection_ring.visible = _mode == CameraMode.WORKER_FOCUS
-	focus_changed.emit(current_focus_label, _focused_worker_id if _mode == CameraMode.WORKER_FOCUS else -1)
+		_selection_ring.visible = _focused_worker_id >= 0
+	focus_changed.emit(current_focus_label, _focused_worker_id)
 
 
 func _view_target_point() -> Vector3:
@@ -932,21 +1028,28 @@ func _enter_free_overview_from_current_view() -> void:
 	if _mode == CameraMode.FREE_OVERVIEW:
 		return
 	var current_target := _view_target_point()
+	var preserved_worker := _get_valid_worker(_focused_worker_id)
+	var keep_worker := preserved_worker != null
 	_focus_generation += 1
 	_mode = CameraMode.FREE_OVERVIEW
 	_has_focus = false
-	_focused_worker_id = -1
+	if not keep_worker:
+		_focused_worker_id = -1
 	_free_overview_target = _clamp_navigation_target(Vector3(
 		current_target.x,
 		_overview_target.y,
 		current_target.z,
 	))
 	_manual_view_offset = Vector3.ZERO
-	current_focus_label = ""
+	current_focus_label = (
+		String(preserved_worker.name).trim_prefix("Chicken_").replace("_", " ")
+		if keep_worker else
+		""
+	)
 	_begin_transition(0.0)
 	if _selection_ring != null:
-		_selection_ring.visible = false
-	focus_changed.emit("", -1)
+		_selection_ring.visible = keep_worker
+	focus_changed.emit(current_focus_label, _focused_worker_id)
 
 
 func _clamp_navigation_target(point: Vector3) -> Vector3:
@@ -1118,6 +1221,9 @@ func _clear_navigation_inputs() -> void:
 	_mouse_pan_active = false
 	_mouse_drag_button = 0
 	_mouse_drag_max_travel = 0.0
+	_left_click_pressed = false
+	_left_click_max_travel = 0.0
+	_left_click_double = false
 	_active_touches.clear()
 	_touch_start_positions.clear()
 	_touch_max_travel.clear()
@@ -1216,9 +1322,9 @@ func _handle_screen_touch(event: InputEventScreenTouch) -> bool:
 	if _active_touches.size() < 2:
 		_touch_pinch_distance = -1.0
 		_touch_pinch_center = Vector2.ZERO
-	if is_tap:
+	if is_tap and click_zoom_enabled:
 		var target := _nearest_projected_target(event.position, true)
-		_select_projected_target(target)
+		_select_projected_target(target, false)
 	if _active_touches.is_empty():
 		_touch_gesture_had_multitouch = false
 	return true
@@ -1441,7 +1547,7 @@ func _cycle_worker(direction: int) -> void:
 	if current_index < 0:
 		current_index = -1 if direction > 0 else 0
 	var next_index := posmod(current_index + direction, worker_ids.size())
-	focus_worker(worker_ids[next_index])
+	select_worker(worker_ids[next_index], false)
 
 
 ## Player-facing semantic equivalent of the cycle-hen input action.
