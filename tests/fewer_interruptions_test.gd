@@ -36,7 +36,7 @@ func _run() -> void:
 	_check(dialogue.has_blocking_dialogue(), "the default still pauses for visual-novel asides", failures)
 
 	var defaults := PlayerPreferencesStore.defaults()
-	_check(bool(defaults.get("pause_for_asides", false)), "pausing for asides stays the default", failures)
+	_check(not bool(defaults.get("pause_for_asides", true)), "non-blocking asides are now the default", failures)
 	if not failures.is_empty():
 		for failure in failures:
 			push_error("FEWER_INTERRUPTIONS_TEST_FAILED: %s" % failure)

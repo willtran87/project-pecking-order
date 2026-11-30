@@ -5,20 +5,22 @@ extends RefCounted
 ##
 ## Shift 1 is only the core loop: route claim files, Priority Peck, deliver
 ## eggs, answer incidents and file the closing credit memo. Each later shift
-## introduces at most a couple of optional management layers. This is purely a
-## presentation schedule: simulation rules are unchanged, nothing is saved, and
-## Senior Roost files (or a schedule switched off) see every system at once.
+## introduces a focused set of floor or ledger tools. Retired Playbook HUD
+## layers stay disabled across all modes so they never clutter the screen.
+
+const RETIRED: Array[StringName] = [
+	&"plan_menu",
+	&"guided_strategies",
+	&"manager_intervention",
+	&"playbook_extras",
+	&"career_workshop",
+]
 
 ## feature id -> first probation shift on which the player sees it.
 const SCHEDULE := {
-	&"plan_menu": 2,
-	&"guided_strategies": 2,
-	&"manager_intervention": 2,
-	&"playbook_extras": 3,
-	&"career_workshop": 3,
+	&"feed_party": 2,
+	&"overtime": 2,
 	&"flock_ties": 3,
-	&"feed_party": 3,
-	&"overtime": 3,
 	&"flockwatch_operations": 3,
 	&"flockwatch_records": 3,
 	# Shift 4: the capital layer (facilities, treasury terms, campus, managers).
@@ -30,14 +32,9 @@ const SCHEDULE := {
 
 ## Short, player-facing names for the "NEW THIS SHIFT" briefing line.
 const LABELS := {
-	&"plan_menu": "PLAN [Q]",
-	&"guided_strategies": "FAST / SAFE / FLOCK PLANS",
-	&"manager_intervention": "MANAGER INTERVENTION",
-	&"playbook_extras": "PLAYBOOK EXTRAS",
-	&"career_workshop": "CAREER WORKSHOP",
+	&"feed_party": "FEED PARTY [P]",
+	&"overtime": "OVERTIME [O]",
 	&"flock_ties": "FLOCK TIES [B]",
-	&"feed_party": "FEED PARTY",
-	&"overtime": "OVERTIME",
 	&"flockwatch_operations": "FLOCKWATCH OPS",
 	&"flockwatch_capital": "FLOCKWATCH CAPITAL",
 	&"flockwatch_records": "FLOCKWATCH RECORDS",
@@ -46,11 +43,9 @@ const LABELS := {
 
 ## Features the briefing line names (sub-features are folded into a parent).
 const ANNOUNCED := [
-	&"plan_menu",
-	&"manager_intervention",
-	&"career_workshop",
-	&"flock_ties",
 	&"feed_party",
+	&"overtime",
+	&"flock_ties",
 	&"flockwatch_capital",
 ]
 
@@ -62,6 +57,8 @@ static func first_shift(feature: StringName) -> int:
 ## shift: current probation shift (1-based). gated: false for Senior Roost
 ## files, completed careers, or when the player has opted out.
 static func introduced(feature: StringName, shift: int, gated: bool = true) -> bool:
+	if feature in RETIRED:
+		return false
 	if not gated:
 		return true
 	return maxi(1, shift) >= first_shift(feature)

@@ -1,9 +1,9 @@
 extends SceneTree
 
 ## The live Office applies the probation feature schedule at its chokepoints:
-## PLAN, the Career Workshop, Flock Ties, Feed Party / overtime and the later
-## Flockwatch pages stay out of shift 1, arrive on their scheduled shift, and
-## are all present when the schedule is switched off.
+## retired Playbook dropdowns stay permanently hidden, Feed Party / overtime
+## arrive on shift 2, Flock Ties / Operations / Records on shift 3, and Capital
+## on shift 4.
 
 
 func _init() -> void:
@@ -34,15 +34,15 @@ func _run() -> void:
 	await process_frame
 
 	_check(simulation.day == 1, "fixture should be on probation shift 1", failures)
-	_check(not bool(office.call("_feature_introduced", &"plan_menu")), "PLAN is not introduced on shift 1", failures)
+	_check(not bool(office.call("_feature_introduced", &"plan_menu")), "retired PLAN menu stays disabled on shift 1", failures)
 	_check(
 		not (office.get("_active_playbook_button") as Control).visible,
-		"the PLAN button stays hidden on shift 1",
+		"the retired PLAN button stays hidden",
 		failures,
 	)
 	_check(
 		not bool(office.call("_open_shift_challenge_choices", "workshop")),
-		"the Career Workshop cannot open on shift 1",
+		"the retired Career Workshop cannot open",
 		failures,
 	)
 	office.call("_open_flock_ties")
@@ -61,33 +61,21 @@ func _run() -> void:
 		failures,
 	)
 
-	# Shift 2: PLAN with only the introductory playbook kinds.
+	# Shift 2: Feed Party and Overtime arrive; retired PLAN stays off.
 	simulation.day = 2
-	var pulse := office.get("_pulse_presenter") as OfficePulsePresenter
-	var mixed: Array = [
-		{"kind": "preset"}, {"kind": "intervention"}, {"kind": "rival"},
-		{"kind": "side_goal"}, {"kind": "contract"}, {"kind": "reward"},
-	]
-	var shift_two_kinds: Array[String] = []
-	for option: Dictionary in pulse._scheduled_playbook_options(mixed):
-		shift_two_kinds.append(String(option["kind"]))
 	_check(
-		bool(office.call("_feature_introduced", &"plan_menu"))
-		and shift_two_kinds == ["preset", "intervention", "reward"],
-		"shift 2 offers PLAN with guided plans and the intervention only: %s" % [shift_two_kinds],
-		failures,
-	)
-	_check(
-		not bool(office.call("_feature_introduced", &"career_workshop")),
-		"the Career Workshop waits for shift 3",
+		bool(office.call("_feature_introduced", &"feed_party"))
+		and bool(office.call("_feature_introduced", &"overtime"))
+		and not bool(office.call("_feature_introduced", &"plan_menu"))
+		and not bool(office.call("_feature_introduced", &"flock_ties")),
+		"shift 2 introduces Feed Party and Overtime while holding Shift 3 tools",
 		failures,
 	)
 
-	# Shift 3: the wider playbook joins.
+	# Shift 3: Flock Ties, Operations, and Records join; Capital waits for Shift 4.
 	simulation.day = 3
 	_check(
-		pulse._scheduled_playbook_options(mixed).size() == mixed.size()
-		and bool(office.call("_feature_introduced", &"flock_ties"))
+		bool(office.call("_feature_introduced", &"flock_ties"))
 		and (office.call("_scheduled_flockwatch_hidden_pages") as Array) == [FlockwatchNavigation.PAGE_CAPITAL],
 		"shift 3 introduces the remaining floor layers but still holds capital",
 		failures,
@@ -102,13 +90,15 @@ func _run() -> void:
 		failures,
 	)
 
-	# Opting out shows everything on shift 1.
+	# Opting out shows scheduled features on shift 1 while keeping retired menus off.
 	simulation.day = 1
 	office.progressive_feature_introduction = false
 	_check(
-		bool(office.call("_feature_introduced", &"career_workshop"))
+		bool(office.call("_feature_introduced", &"feed_party"))
+		and bool(office.call("_feature_introduced", &"flock_ties"))
+		and not bool(office.call("_feature_introduced", &"plan_menu"))
 		and (office.call("_scheduled_flockwatch_hidden_pages") as Array).is_empty(),
-		"switching the schedule off restores every layer immediately",
+		"switching the schedule off restores active layers immediately while keeping retired menus off",
 		failures,
 	)
 

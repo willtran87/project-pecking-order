@@ -7,12 +7,17 @@ extends Node3D
 signal review_finished
 
 const ChickenModel: PackedScene = preload("res://assets/models/chicken_employee.glb")
+static var _rooster_trim_scene: PackedScene
 
 const ANIMATION_IDLE: StringName = &"Chicken_Idle"
 const ANIMATION_WALK: StringName = &"Chicken_Walk"
 const MANAGER_PATROL_LEFT := Vector3(2.35, 0.0, -6.55)
 const MANAGER_PATROL_RIGHT := Vector3(4.15, 0.0, -6.55)
-const MANAGER_SPEED := 1.35
+const GATE_CENTER := Vector3(3.25, 0.0, -5.88)
+const GATE_INSIDE_WAYPOINT := Vector3(3.25, 0.0, -6.34)
+const GATE_OUTSIDE_WAYPOINT := Vector3(3.25, 0.0, -5.30)
+const AUTO_INSPECTION_INTERVAL := 22.0
+const MANAGER_SPEED := 1.48
 const MANAGER_SCALE := 1.13
 const MANAGER_COMB_SCALE := 1.24
 const MANAGER_PAUSE_SECONDS := 1.8
@@ -80,6 +85,34 @@ var _manager_animation_names: Dictionary[StringName, StringName] = {}
 var _active_manager_animation: StringName = &""
 var _manager_target := MANAGER_PATROL_RIGHT
 var _manager_pause_remaining := 0.0
+var _visit_active := false
+var _visit_returning := false
+var _visit_target := Vector3.ZERO
+var _visit_hold_remaining := 0.0
+var _visit_waypoints: Array[Vector3] = []
+var _visit_waypoint_index := 0
+var _auto_inspection_timer := 9.0
+var _auto_inspection_slot := 0
+var _manager_gait_phase := 0.0
+var _manager_walk_blend := 0.0
+var _manager_body_pivot: Node3D
+var _manager_leg_left: Node3D
+var _manager_leg_right: Node3D
+var _manager_leg_left_rest := Vector3.ZERO
+var _manager_leg_right_rest := Vector3.ZERO
+var _manager_tail_pivot: Node3D
+var _manager_tail_rest_rot := Vector3.ZERO
+var _manager_skeleton: Skeleton3D
+var _manager_wing_left_bone := -1
+var _manager_wing_right_bone := -1
+var _manager_wing_left_tip_bone := -1
+var _manager_wing_right_tip_bone := -1
+var _manager_clipboard_node: Node3D
+var _manager_clipboard_rest_rot := Vector3.ZERO
+var _gate_root: Node3D
+var _gate_hinge: Node3D
+var _gate_status_lamp: MeshInstance3D
+var _gate_open_amount := 0.0
 var _additional_managers: Array[Dictionary] = []
 var _visible_roster_ids: Array[StringName] = []
 
@@ -107,6 +140,7 @@ var _command_station_serial := 0
 func _ready() -> void:
 	name = "ManagementPresence"
 	_build_command_station()
+	_build_manager_gate()
 	_build_manager()
 	_build_farmer()
 
@@ -439,7 +473,63 @@ func model_binding_diagnostics() -> Dictionary:
 		"comb_attachment_error": _manager_comb_attachment_error(),
 		"animation_player_cached": _manager_animation_player != null,
 		"visible_shadow_casters": _visible_shadow_caster_count(_manager_model),
+		"gate_built": _gate_hinge != null,
+		"gate_open_amount": _gate_open_amount,
+		"gait_pivots_cached": _manager_leg_left != null and _manager_leg_right != null,
 	}
+
+
+func _build_manager_gate() -> void:
+	_gate_root = Node3D.new()
+	_gate_root.name = "ManagerPerchGate"
+	_gate_root.position = GATE_CENTER
+	add_child(_gate_root)
+
+	# Threshold brass plate and low executive railing flanking the hinged gate.
+	_add_box(_gate_root, "GateThresholdPlate", Vector3(1.18, 0.024, 0.28), Vector3(0.0, 0.012, 0.0), Color("b89047"), 0.34, 0.56)
+	# Left & right fence wings (x = -1.65..-0.58 and x = +0.58..+1.85 relative to GATE_CENTER x=3.25)
+	_add_box(_gate_root, "PerchFenceLeftBase", Vector3(1.06, 0.14, 0.12), Vector3(-1.11, 0.07, 0.0), Color("364249"), 0.74)
+	_add_box(_gate_root, "PerchFenceLeftTopRail", Vector3(1.10, 0.075, 0.11), Vector3(-1.11, 0.78, 0.0), Color("6f5239"), 0.56)
+	_add_box(_gate_root, "PerchFenceLeftBrassTrim", Vector3(1.08, 0.035, 0.06), Vector3(-1.11, 0.835, 0.0), Color("c79c4c"), 0.30, 0.62)
+	for spindle_x in [-1.52, -1.25, -0.98, -0.72]:
+		_add_box(_gate_root, "LeftFenceSpindle", Vector3(0.045, 0.62, 0.045), Vector3(spindle_x, 0.44, 0.0), Color("46545c"), 0.48, 0.28)
+
+	_add_box(_gate_root, "PerchFenceRightBase", Vector3(1.28, 0.14, 0.12), Vector3(1.22, 0.07, 0.0), Color("364249"), 0.74)
+	_add_box(_gate_root, "PerchFenceRightTopRail", Vector3(1.32, 0.075, 0.11), Vector3(1.22, 0.78, 0.0), Color("6f5239"), 0.56)
+	_add_box(_gate_root, "PerchFenceRightBrassTrim", Vector3(1.30, 0.035, 0.06), Vector3(1.22, 0.835, 0.0), Color("c79c4c"), 0.30, 0.62)
+	for spindle_x in [0.74, 1.02, 1.30, 1.58, 1.78]:
+		_add_box(_gate_root, "RightFenceSpindle", Vector3(0.045, 0.62, 0.045), Vector3(spindle_x, 0.44, 0.0), Color("46545c"), 0.48, 0.28)
+
+	# Twin gateposts with brass finials and status lamp on the latch post.
+	_add_box(_gate_root, "GateHingePost", Vector3(0.14, 0.96, 0.14), Vector3(-0.56, 0.48, 0.0), Color("2f3b42"), 0.62, 0.18)
+	_add_sphere(_gate_root, "GateHingeFinial", 0.085, Vector3(-0.56, 1.01, 0.0), Color("d5aa4f"), 0.28, 0.68)
+	_add_box(_gate_root, "GateLatchPost", Vector3(0.14, 0.96, 0.14), Vector3(0.56, 0.48, 0.0), Color("2f3b42"), 0.62, 0.18)
+	_gate_status_lamp = _add_sphere(_gate_root, "GateStatusLamp", 0.082, Vector3(0.56, 1.02, 0.0), Color("e5b94e"), 0.24, 0.20)
+	_gate_status_lamp.material_override = _make_emissive_material(Color("e5b94e"), 0.62)
+
+	# Hinged swinging gate leaf pivoted at the left gatepost (-0.49, 0.0, 0.0).
+	_gate_hinge = Node3D.new()
+	_gate_hinge.name = "ManagerPerchGateHinge"
+	_gate_hinge.position = Vector3(-0.49, 0.0, 0.0)
+	_gate_root.add_child(_gate_hinge)
+
+	for hinge_y in [0.24, 0.68]:
+		_add_cylinder(_gate_hinge, "BrassHingeBarrel", 0.032, 0.10, Vector3(0.0, hinge_y, 0.0), Color("cfa14a"), 0.28)
+	_add_box(_gate_hinge, "GateTopRail", Vector3(0.98, 0.070, 0.075), Vector3(0.49, 0.74, 0.0), Color("7a5a3d"), 0.56)
+	_add_box(_gate_hinge, "GateBottomRail", Vector3(0.98, 0.065, 0.070), Vector3(0.49, 0.20, 0.0), Color("7a5a3d"), 0.58)
+	_add_box(_gate_hinge, "GateStileLeft", Vector3(0.065, 0.60, 0.075), Vector3(0.04, 0.47, 0.0), Color("684b33"), 0.60)
+	_add_box(_gate_hinge, "GateStileRight", Vector3(0.065, 0.60, 0.075), Vector3(0.94, 0.47, 0.0), Color("684b33"), 0.60)
+	var brace := _add_box(_gate_hinge, "GateCrossBrace", Vector3(0.96, 0.048, 0.045), Vector3(0.49, 0.47, 0.0), Color("8a6847"), 0.58)
+	brace.rotation_degrees.z = 27.0
+	for picket_x in [0.22, 0.40, 0.58, 0.76]:
+		_add_cylinder(_gate_hinge, "GateBrassBaluster", 0.018, 0.48, Vector3(picket_x, 0.47, 0.0), Color("cfa14a"), 0.30)
+	_add_box(_gate_hinge, "GateBrassPlaque", Vector3(0.42, 0.13, 0.025), Vector3(0.49, 0.58, 0.046), Color("d5aa4f"), 0.28, 0.66)
+	_add_box(_gate_hinge, "GateLatchBolt", Vector3(0.11, 0.042, 0.052), Vector3(0.97, 0.62, 0.02), Color("d8b25c"), 0.28, 0.68)
+
+	for geom_node in _gate_root.find_children("*", "GeometryInstance3D", true, false):
+		var geom := geom_node as GeometryInstance3D
+		if geom != null:
+			geom.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_manager() -> void:
@@ -455,6 +545,7 @@ func _build_manager() -> void:
 	_cache_manager_model_bindings()
 	_recolor_manager_feathers()
 	_configure_manager_accessories()
+	_build_rooster_plumage_and_vest()
 	_apply_manager_shadow_budget(_manager_model)
 	_cache_manager_animations()
 	_build_manager_clipboard()
@@ -463,11 +554,34 @@ func _build_manager() -> void:
 
 func _cache_manager_model_bindings() -> void:
 	_manager_accessory_nodes.clear()
+	_manager_body_pivot = _manager_model.find_child("BodyPivot", true, false) as Node3D
+	_manager_leg_left = _manager_model.find_child("LegLeftPivot", true, false) as Node3D
+	_manager_leg_right = _manager_model.find_child("LegRightPivot", true, false) as Node3D
+	if _manager_leg_left != null:
+		_manager_leg_left_rest = _manager_leg_left.position
+	if _manager_leg_right != null:
+		_manager_leg_right_rest = _manager_leg_right.position
+	_manager_tail_pivot = _manager_model.find_child("TailFeatherPivot", true, false) as Node3D
+	if _manager_tail_pivot != null:
+		_manager_tail_rest_rot = _manager_tail_pivot.rotation
+	_manager_skeleton = _manager_model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if _manager_skeleton != null:
+		_manager_wing_left_bone = _manager_skeleton.find_bone("wing_L")
+		_manager_wing_right_bone = _manager_skeleton.find_bone("wing_R")
+		_manager_wing_left_tip_bone = _manager_skeleton.find_bone("wing_L_tip")
+		_manager_wing_right_tip_bone = _manager_skeleton.find_bone("wing_R_tip")
 	for descendant in _all_children(_manager_model):
 		if descendant is AnimationPlayer and _manager_animation_player == null:
 			_manager_animation_player = descendant as AnimationPlayer
 		if descendant.name == &"Comb" and descendant is Node3D:
 			_manager_comb = descendant as Node3D
+		if descendant.name == &"Wattles" and descendant is MeshInstance3D:
+			var wattle_mesh := descendant as MeshInstance3D
+			var w_bounds := wattle_mesh.get_aabb()
+			var w_anchor_local := Vector3(w_bounds.get_center().x, w_bounds.position.y + w_bounds.size.y, w_bounds.get_center().z)
+			var w_anchor_parent := wattle_mesh.transform * w_anchor_local
+			wattle_mesh.scale *= 1.42
+			wattle_mesh.position += w_anchor_parent - wattle_mesh.transform * w_anchor_local
 		var descendant_name := StringName(descendant.name)
 		if descendant_name in MANAGER_ACCESSORIES and descendant is Node3D:
 			_manager_accessory_nodes[descendant_name] = descendant as Node3D
@@ -477,10 +591,60 @@ func _cache_manager_model_bindings() -> void:
 			% [_manager_accessory_nodes.size(), MANAGER_ACCESSORIES.size()]
 	)
 
+
+func _rooster_trim_kit() -> Node3D:
+	if _rooster_trim_scene == null and ResourceLoader.exists("res://assets/models/rooster_manager_trim.glb"):
+		_rooster_trim_scene = load("res://assets/models/rooster_manager_trim.glb") as PackedScene
+	if _rooster_trim_scene != null:
+		return _rooster_trim_scene.instantiate() as Node3D
+	return null
+
+
+func _build_rooster_plumage_and_vest() -> void:
+	var trim_kit := _rooster_trim_kit()
+	if trim_kit != null:
+		var sickle := trim_kit.find_child("RoosterSickleTailMesh", true, false) as MeshInstance3D
+		if sickle != null and _manager_tail_pivot != null:
+			sickle.get_parent().remove_child(sickle)
+			sickle.owner = null
+			sickle.position = Vector3.ZERO
+			sickle.rotation = Vector3.ZERO
+			_manager_tail_pivot.add_child(sickle)
+		var cape := trim_kit.find_child("RoosterHackleCapeMesh", true, false) as MeshInstance3D
+		if cape != null and _manager_body_pivot != null:
+			cape.get_parent().remove_child(cape)
+			cape.owner = null
+			cape.position = Vector3.ZERO
+			cape.rotation = Vector3.ZERO
+			_manager_body_pivot.add_child(cape)
+		var vest := trim_kit.find_child("RoosterWaistcoatMesh", true, false) as MeshInstance3D
+		if vest != null and _manager_body_pivot != null:
+			vest.get_parent().remove_child(vest)
+			vest.owner = null
+			vest.position = Vector3.ZERO
+			vest.rotation = Vector3.ZERO
+			_manager_body_pivot.add_child(vest)
+		trim_kit.free()
+	# Rooster tarsal spurs on both legs.
+	for leg_pair in [[_manager_leg_left, "L"], [_manager_leg_right, "R"]]:
+		var leg_node := leg_pair[0] as Node3D
+		if leg_node != null:
+			var spur := _add_sphere(leg_node, "RoosterSpur_%s" % String(leg_pair[1]), 0.042, Vector3(0.0, -0.09, -0.085), Color("dfc282"), 0.42)
+			spur.scale = Vector3(0.50, 0.50, 1.55)
+			spur.rotation_degrees.x = 18.0
+
+
 func _recolor_manager_feathers() -> void:
-	var charcoal := _make_material(Color("2d3037"), 0.86)
-	var face := _make_material(Color("5a514b"), 0.88)
-	var wing := _make_material(Color("181c23"), 0.82)
+	var charcoal := _make_material(Color("262c36"), 0.74, 0.06)
+	charcoal.rim_enabled = true
+	charcoal.rim = 0.26
+	charcoal.rim_tint = 0.55
+	var face := _make_material(Color("7a583b"), 0.78)
+	face.rim_enabled = true
+	face.rim = 0.24
+	var wing := _make_material(Color("16262d"), 0.64, 0.14)
+	wing.rim_enabled = true
+	wing.rim = 0.30
 	for descendant in _all_children(_manager_model):
 		if descendant is not MeshInstance3D or not descendant.name.begins_with("Feather_"):
 			continue
@@ -554,6 +718,7 @@ func _manager_comb_attachment_error() -> float:
 func _cache_manager_animations() -> void:
 	if _manager_animation_player == null:
 		return
+	_manager_animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_manager_animation_player.playback_default_blend_time = 0.16
 	for available_name in _manager_animation_player.get_animation_list():
 		for requested_name in [ANIMATION_IDLE, ANIMATION_WALK]:
@@ -571,12 +736,165 @@ func _play_manager_animation(requested_name: StringName) -> void:
 	_manager_animation_player.play(_manager_animation_names[requested_name])
 
 
+func dispatch_rooster_visit(target_world: Vector3, hold_seconds: float = 1.35) -> void:
+	if _manager_root == null or not is_inside_tree():
+		return
+	var local_target := to_local(target_world)
+	local_target.y = 0.0
+	_visit_target = local_target
+	_visit_hold_remaining = maxf(0.45, hold_seconds)
+	_visit_waypoints.clear()
+	if _manager_root.position.z < GATE_CENTER.z - 0.05:
+		_visit_waypoints.append(GATE_INSIDE_WAYPOINT)
+		_visit_waypoints.append(GATE_OUTSIDE_WAYPOINT)
+	elif _manager_root.position.z < GATE_OUTSIDE_WAYPOINT.z:
+		_visit_waypoints.append(GATE_OUTSIDE_WAYPOINT)
+	_visit_waypoints.append(local_target)
+	_visit_waypoint_index = 0
+	_visit_active = true
+	_visit_returning = false
+
+
+func _begin_return_through_gate() -> void:
+	_visit_returning = true
+	_visit_waypoints = [GATE_OUTSIDE_WAYPOINT, GATE_INSIDE_WAYPOINT, MANAGER_PATROL_LEFT]
+	_visit_waypoint_index = 0
+
+
+func _update_gate_swing(delta: float) -> void:
+	if _gate_hinge == null or _manager_root == null:
+		return
+	var near_gate := Vector2(_manager_root.position.x - GATE_CENTER.x, _manager_root.position.z - GATE_CENTER.z).length() <= 1.25
+	var outside_perch := _manager_root.position.z > GATE_CENTER.z - 0.12
+	var should_open := near_gate or (_visit_active and (outside_perch or _visit_waypoint_index <= 1))
+	_gate_open_amount = move_toward(_gate_open_amount, 1.0 if should_open else 0.0, delta * 4.2 * _animation_speed_multiplier)
+	var smooth_open := _gate_open_amount * _gate_open_amount * (3.0 - 2.0 * _gate_open_amount)
+	_gate_hinge.rotation_degrees.y = lerpf(0.0, -96.0, smooth_open)
+	if _gate_status_lamp != null:
+		var lamp_col := Color("69df9e") if _gate_open_amount > 0.25 else Color("e5b94e")
+		_gate_status_lamp.material_override = _make_emissive_material(lamp_col, 0.85 if _gate_open_amount > 0.25 else 0.55)
+
+
+func _apply_manager_gait(delta: float, speed_ratio: float, rallying: bool) -> void:
+	if _manager_animation_player != null:
+		_manager_animation_player.advance(delta * _animation_speed_multiplier * (1.25 if speed_ratio > 0.05 else 1.0))
+	_manager_walk_blend = move_toward(_manager_walk_blend, clampf(speed_ratio, 0.0, 1.35), delta * 7.5)
+	if _manager_walk_blend > 0.01:
+		_manager_gait_phase += delta * (8.6 + _manager_walk_blend * 2.8) * _animation_speed_multiplier
+	else:
+		_manager_gait_phase += delta * 2.2 * _animation_speed_multiplier
+	var stride := sin(_manager_gait_phase) * minf(1.0, _manager_walk_blend)
+	var left_lift := maxf(0.0, cos(_manager_gait_phase)) * minf(1.0, _manager_walk_blend)
+	var right_lift := maxf(0.0, -cos(_manager_gait_phase)) * minf(1.0, _manager_walk_blend)
+	if _manager_leg_left != null:
+		_manager_leg_left.rotation.x = stride * 0.82
+		_manager_leg_left.position = _manager_leg_left_rest + Vector3(0.0, left_lift * 0.088, left_lift * 0.042)
+	if _manager_leg_right != null:
+		_manager_leg_right.rotation.x = -stride * 0.82
+		_manager_leg_right.position = _manager_leg_right_rest + Vector3(0.0, right_lift * 0.088, right_lift * 0.042)
+	if _manager_body_pivot != null:
+		var double_beat := sin(_manager_gait_phase * 2.0) * minf(1.0, _manager_walk_blend)
+		var rally_bounce := absf(sin(_manager_gait_phase * 3.2)) * 0.055 if rallying else 0.0
+		_manager_body_pivot.position = Vector3(
+			0.0,
+			absf(stride) * 0.072 + rally_bounce,
+			double_beat * 0.036,
+		)
+		_manager_body_pivot.rotation = Vector3(
+			-0.055 + double_beat * 0.080 + (0.07 if rallying else 0.0),
+			stride * 0.045,
+			stride * 0.074,
+		)
+	if _manager_tail_pivot != null:
+		_manager_tail_pivot.rotation = _manager_tail_rest_rot + Vector3(
+			sin(_manager_gait_phase * 2.0) * 0.085 * maxf(0.25, _manager_walk_blend),
+			stride * 0.15,
+			-stride * 0.08,
+		)
+	if _manager_clipboard_node != null:
+		_manager_clipboard_node.rotation_degrees = _manager_clipboard_rest_rot + Vector3(
+			(-16.0 * absf(sin(_manager_gait_phase * 3.2))) if rallying else stride * 5.0,
+			0.0,
+			(-10.0 * sin(_manager_gait_phase * 3.2)) if rallying else 0.0,
+		)
+	if _manager_skeleton != null and rallying:
+		var flap := 0.25 + 0.52 * absf(sin(_manager_gait_phase * 3.4))
+		for bone_pair in [[_manager_wing_left_bone, 1.0], [_manager_wing_right_bone, -1.0]]:
+			var b_idx := int(bone_pair[0])
+			var b_side := float(bone_pair[1])
+			if b_idx >= 0:
+				_manager_skeleton.set_bone_pose_rotation(
+					b_idx,
+					_manager_skeleton.get_bone_pose_rotation(b_idx) * Quaternion(Vector3.BACK, b_side * flap),
+				)
+		for tip_pair in [[_manager_wing_left_tip_bone, 1.0], [_manager_wing_right_tip_bone, -1.0]]:
+			var t_idx := int(tip_pair[0])
+			var t_side := float(tip_pair[1])
+			if t_idx >= 0:
+				_manager_skeleton.set_bone_pose_rotation(
+					t_idx,
+					_manager_skeleton.get_bone_pose_rotation(t_idx) * Quaternion(Vector3.BACK, t_side * flap * 0.58),
+				)
+
+
 func _update_manager_patrol(delta: float) -> void:
 	if _manager_root == null:
 		return
+	_update_gate_swing(delta)
+	if _visit_active:
+		if _visit_waypoint_index < _visit_waypoints.size():
+			var goal := _visit_waypoints[_visit_waypoint_index]
+			var visit_offset := goal - _manager_root.position
+			visit_offset.y = 0.0
+			var step_speed := 3.85 * _animation_speed_multiplier
+			if visit_offset.length() <= 0.12:
+				_manager_root.position = goal
+				_visit_waypoint_index += 1
+			else:
+				var visit_dir := visit_offset.normalized()
+				_manager_root.position += visit_dir * minf(step_speed * delta, visit_offset.length())
+				_manager_root.rotation.y = lerp_angle(
+					_manager_root.rotation.y,
+					atan2(visit_dir.x, visit_dir.z),
+					minf(1.0, delta * 12.0),
+				)
+				_play_manager_animation(ANIMATION_WALK)
+				_apply_manager_gait(delta, 1.25, false)
+				return
+		if _visit_returning:
+			_visit_active = false
+			_visit_returning = false
+			_visit_waypoints.clear()
+			_manager_target = MANAGER_PATROL_RIGHT
+			_manager_pause_remaining = 0.6
+			_play_manager_animation(ANIMATION_IDLE)
+			_apply_manager_gait(delta, 0.0, false)
+			return
+		_play_manager_animation(ANIMATION_IDLE)
+		_apply_manager_gait(delta, 0.0, true)
+		_visit_hold_remaining -= delta
+		if _visit_hold_remaining <= 0.0:
+			_begin_return_through_gate()
+		return
+
+	_auto_inspection_timer -= delta
+	if _auto_inspection_timer <= 0.0:
+		_auto_inspection_timer = AUTO_INSPECTION_INTERVAL
+		var inspection_spots: Array[Vector3] = [
+			Vector3(-3.8, 0.0, -3.55),
+			Vector3(0.4, 0.0, -3.55),
+			Vector3(4.6, 0.0, -3.55),
+		]
+		var chosen := inspection_spots[_auto_inspection_slot % inspection_spots.size()]
+		_auto_inspection_slot += 1
+		dispatch_rooster_visit(to_global(chosen), 1.35)
+		return
+
 	if _manager_pause_remaining > 0.0:
 		_manager_pause_remaining = maxf(0.0, _manager_pause_remaining - delta)
+		_manager_root.rotation.y = lerp_angle(_manager_root.rotation.y, 0.0, minf(1.0, delta * 6.0))
 		_play_manager_animation(ANIMATION_IDLE)
+		_apply_manager_gait(delta, 0.0, false)
 		return
 
 	var offset := _manager_target - _manager_root.position
@@ -586,16 +904,18 @@ func _update_manager_patrol(delta: float) -> void:
 		_manager_target = MANAGER_PATROL_LEFT if _manager_target == MANAGER_PATROL_RIGHT else MANAGER_PATROL_RIGHT
 		_manager_pause_remaining = MANAGER_PAUSE_SECONDS
 		_play_manager_animation(ANIMATION_IDLE)
+		_apply_manager_gait(delta, 0.0, false)
 		return
 
 	var direction := offset.normalized()
-	_manager_root.position += direction * minf(MANAGER_SPEED * delta, offset.length())
+	_manager_root.position += direction * minf(MANAGER_SPEED * _animation_speed_multiplier * delta, offset.length())
 	_manager_root.rotation.y = lerp_angle(
 		_manager_root.rotation.y,
 		atan2(direction.x, direction.z),
-		minf(1.0, delta * 8.0)
+		minf(1.0, delta * 9.0)
 	)
 	_play_manager_animation(ANIMATION_WALK)
+	_apply_manager_gait(delta, 1.0, false)
 
 
 func _build_additional_manager(manager: Dictionary, index: int) -> Dictionary:
@@ -633,6 +953,9 @@ func _build_additional_manager(manager: Dictionary, index: int) -> Dictionary:
 		if animation_names.has(ANIMATION_IDLE):
 			player.play(animation_names[ANIMATION_IDLE])
 	_build_roster_clipboard(root, index)
+	var body_piv := model.find_child("BodyPivot", true, false) as Node3D
+	var leg_l := model.find_child("LegLeftPivot", true, false) as Node3D
+	var leg_r := model.find_child("LegRightPivot", true, false) as Node3D
 	return {
 		"root": root,
 		"player": player,
@@ -642,6 +965,12 @@ func _build_additional_manager(manager: Dictionary, index: int) -> Dictionary:
 		"right": right,
 		"target": right,
 		"pause": float(index) * 0.35,
+		"gait_phase": float(index) * 1.1,
+		"body_pivot": body_piv,
+		"leg_left": leg_l,
+		"leg_right": leg_r,
+		"leg_left_rest": leg_l.position if leg_l != null else Vector3.ZERO,
+		"leg_right_rest": leg_r.position if leg_r != null else Vector3.ZERO,
 	}
 
 
@@ -714,9 +1043,23 @@ func _update_additional_manager_patrol(delta: float) -> void:
 		var root := record.get("root") as Node3D
 		if root == null or not is_instance_valid(root):
 			continue
+		var leg_l := record.get("leg_left") as Node3D
+		var leg_r := record.get("leg_right") as Node3D
+		var body_piv := record.get("body_pivot") as Node3D
+		var leg_l_rest := record.get("leg_left_rest", Vector3.ZERO) as Vector3
+		var leg_r_rest := record.get("leg_right_rest", Vector3.ZERO) as Vector3
 		var pause := float(record.get("pause", 0.0))
 		if pause > 0.0:
 			record["pause"] = maxf(0.0, pause - delta)
+			if leg_l != null:
+				leg_l.rotation.x = move_toward(leg_l.rotation.x, 0.0, delta * 6.0)
+				leg_l.position = leg_l_rest
+			if leg_r != null:
+				leg_r.rotation.x = move_toward(leg_r.rotation.x, 0.0, delta * 6.0)
+				leg_r.position = leg_r_rest
+			if body_piv != null:
+				body_piv.position = Vector3.ZERO
+				body_piv.rotation = Vector3(-0.04, 0.0, 0.0)
 			_play_roster_animation(record, ANIMATION_IDLE)
 			continue
 		var target := record.get("target", root.position) as Vector3
@@ -731,8 +1074,20 @@ func _update_additional_manager_patrol(delta: float) -> void:
 			_play_roster_animation(record, ANIMATION_IDLE)
 			continue
 		var direction := offset.normalized()
-		root.position += direction * minf((MANAGER_SPEED - 0.08) * delta, offset.length())
+		root.position += direction * minf((MANAGER_SPEED - 0.08) * _animation_speed_multiplier * delta, offset.length())
 		root.rotation.y = lerp_angle(root.rotation.y, atan2(direction.x, direction.z), minf(1.0, delta * 8.0))
+		var g_phase := float(record.get("gait_phase", 0.0)) + delta * 10.5 * _animation_speed_multiplier
+		record["gait_phase"] = g_phase
+		var stride := sin(g_phase)
+		if leg_l != null:
+			leg_l.rotation.x = stride * 0.76
+			leg_l.position = leg_l_rest + Vector3(0.0, maxf(0.0, cos(g_phase)) * 0.075, 0.0)
+		if leg_r != null:
+			leg_r.rotation.x = -stride * 0.76
+			leg_r.position = leg_r_rest + Vector3(0.0, maxf(0.0, -cos(g_phase)) * 0.075, 0.0)
+		if body_piv != null:
+			body_piv.position = Vector3(0.0, absf(stride) * 0.065, sin(g_phase * 2.0) * 0.03)
+			body_piv.rotation = Vector3(-0.05 + sin(g_phase * 2.0) * 0.07, 0.0, stride * 0.065)
 		_play_roster_animation(record, ANIMATION_WALK)
 
 
@@ -752,10 +1107,26 @@ func _build_manager_clipboard() -> void:
 	clipboard.name = "ManagerClipboard"
 	clipboard.position = Vector3(-0.62, 1.05, 0.34)
 	clipboard.rotation_degrees = Vector3(-12.0, 5.0, -13.0)
+	_manager_clipboard_node = clipboard
+	_manager_clipboard_rest_rot = clipboard.rotation_degrees
 	_manager_root.add_child(clipboard)
+	var trim_kit := _rooster_trim_kit()
+	var sculpted_clip := trim_kit.find_child("RoosterClipboardMesh", true, false) as MeshInstance3D if trim_kit != null else null
+	if sculpted_clip != null:
+		sculpted_clip.get_parent().remove_child(sculpted_clip)
+		sculpted_clip.owner = null
+		sculpted_clip.position = Vector3.ZERO
+		sculpted_clip.rotation = Vector3.ZERO
+		sculpted_clip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		clipboard.add_child(sculpted_clip)
+		trim_kit.free()
+		return
+	if trim_kit != null:
+		trim_kit.free()
 	_add_box(clipboard, "ClipboardBoard", Vector3(0.38, 0.52, 0.055), Vector3.ZERO, Color("8b6944"), 0.72)
 	_add_box(clipboard, "ClipboardPaper", Vector3(0.31, 0.40, 0.018), Vector3(0.0, 0.015, 0.038), Color("f0ead9"), 0.94)
-	_add_box(clipboard, "ClipboardClip", Vector3(0.13, 0.075, 0.035), Vector3(0.0, 0.24, 0.064), Color("b7b9b8"), 0.28, 0.72)
+	_add_box(clipboard, "ClipboardClip", Vector3(0.13, 0.075, 0.035), Vector3(0.0, 0.24, 0.064), Color("d4aa4f"), 0.26, 0.72)
+	_add_cylinder(clipboard, "ExecutiveGoldPen", 0.014, 0.28, Vector3(0.14, 0.02, 0.058), Color("dfb451"), 0.26)
 	for line_y in [-0.10, 0.0, 0.10]:
 		_add_box(clipboard, "ClaimLine", Vector3(0.22, 0.018, 0.012), Vector3(0.0, line_y, 0.058), Color("75838a"), 0.78)
 

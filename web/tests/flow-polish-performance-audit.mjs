@@ -105,6 +105,8 @@ for (const label of labels) {
       await wait(s => !s.shift_challenge.visible);
       if ((await state()).clock_speed_index === 0) await page.keyboard.press('Space');
       await wait(s => s.clock_speed_index === 1);
+    } else if ((await state()).clock_speed_index === 1) {
+      await wait(s => s.clock_speed_index === 1);
     } else {
     await page.keyboard.press('KeyN'); await wait(s => s.first_clutch?.first_hen_prelude);
     await page.keyboard.press('Enter'); await wait(s => s.pending_decision_kind === 'directive');

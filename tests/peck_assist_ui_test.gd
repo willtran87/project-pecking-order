@@ -560,10 +560,12 @@ func _run() -> void:
 		"live guidance should explain the precision window (actual: %s)" % (guidance.text if guidance != null else "<missing>"),
 		failures,
 	)
-	# A visual-novel aside can arrive at the same instant as a timing window. It
-	# must freeze the live clock, swallow the semantic action, then restore the
-	# exact selected speed so the opportunity remains fair and legible.
+	# By default character banter renders as non-blocking side notes. When the
+	# player opts in to Pause for Asides, a visual-novel aside freezes the live
+	# clock, swallows the semantic action, then restores the exact selected speed.
 	if dialogue_ui != null:
+		_check(dialogue_ui.ambient_only, "character asides should default to non-blocking side notes", failures)
+		dialogue_ui.ambient_only = false
 		dialogue_ui.clear_session()
 		_check(dialogue_ui.enqueue_dialogue({
 			"id": &"priority_peck_input_guard_probe",
@@ -579,7 +581,7 @@ func _run() -> void:
 	await process_frame
 	_check(
 		clock != null and clock.speed_index == 0 and dialogue_ui != null and dialogue_ui.is_blocking(),
-		"a visual-novel aside should pause the running floor while it owns attention",
+		"an opt-in visual-novel aside should pause the running floor while it owns attention",
 		failures,
 	)
 	var guarded_uses := simulation.peck_assists_used_today if simulation != null else -1
@@ -596,6 +598,7 @@ func _run() -> void:
 	)
 	if dialogue_ui != null:
 		dialogue_ui.dismiss_current()
+		dialogue_ui.ambient_only = true
 	await process_frame
 	_check(
 		clock != null and clock.speed_index == 3,

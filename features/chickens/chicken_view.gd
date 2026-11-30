@@ -358,6 +358,8 @@ static var _expression_textures: Dictionary = {}
 var _expression_wings_applied := false
 var _expression_left_base := Quaternion.IDENTITY
 var _expression_right_base := Quaternion.IDENTITY
+var _expression_left_tip_base := Quaternion.IDENTITY
+var _expression_right_tip_base := Quaternion.IDENTITY
 
 
 func configure(worker_snapshot: Dictionary) -> void:
@@ -388,6 +390,10 @@ func assign_office_route(
 	var stagger_order := worker_id if arrival_order < 0 else arrival_order
 	_entry_delay = maxi(0, stagger_order) * ENTRY_STAGGER_SECONDS
 	_destination_kind = &"home"
+
+
+func home_world_position() -> Vector3:
+	return _home_position if _home_position != Vector3.ZERO else global_position
 	_set_route(_arrival_route)
 
 
@@ -1759,7 +1765,10 @@ func _apply_expression_pose() -> void:
 		if not _reduced_motion:
 			_expression.head.x += sin(_phase * (5.0 if _social_speaking else 2.5)) * _social_attention * 0.055
 			if _social_speaking:
-				_expression.wings += _social_attention * (0.11 if worker_id % 6 in [0, 3] else 0.055) * (0.65 + sin(_phase * 4.0) * 0.35)
+				_expression.wings += _social_attention * (0.26 if worker_id % 6 in [0, 3] else 0.16) * (0.65 + sin(_phase * 4.8) * 0.35)
+	if _priority_peck_timeline_active and not _reduced_motion:
+		var boost_contact := _priority_peck_contact_strength()
+		_expression.wings = maxf(_expression.wings, 0.38 * boost_contact + 0.14 * absf(sin(_priority_peck_elapsed * 22.0)))
 	_body_pivot.rotation += _expression.body
 	_body_pivot.position.y += _expression.lift
 	_body_pivot.scale.x *= _expression.breath
@@ -1767,16 +1776,28 @@ func _apply_expression_pose() -> void:
 	_head_pivot.rotation += _expression.head
 	for eye in _eyes:
 		eye.scale.y *= _expression.eyes
-	# Add a small flourish to the current imported basis, never replace it with
-	# identity rotations (which detach the feathered wings from their silhouette).
+	# Add a flourish to the current imported basis (including outer feather tips),
+	# never replacing it with identity rotations.
 	if _skeleton != null and _expression.wings > 0.001:
 		_expression_left_base = _skeleton.get_bone_pose_rotation(_wing_left_bone) if _wing_left_bone >= 0 else Quaternion.IDENTITY
 		_expression_right_base = _skeleton.get_bone_pose_rotation(_wing_right_bone) if _wing_right_bone >= 0 else Quaternion.IDENTITY
+		_expression_left_tip_base = _skeleton.get_bone_pose_rotation(_wing_left_tip_bone) if _wing_left_tip_bone >= 0 else Quaternion.IDENTITY
+		_expression_right_tip_base = _skeleton.get_bone_pose_rotation(_wing_right_tip_bone) if _wing_right_tip_bone >= 0 else Quaternion.IDENTITY
 		_expression_wings_applied = true
 		for bone in [_wing_left_bone, _wing_right_bone]:
 			if bone >= 0:
 				var side := 1.0 if bone == _wing_left_bone else -1.0
-				_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone) * Quaternion(Vector3.FORWARD, side * _expression.wings))
+				_skeleton.set_bone_pose_rotation(
+					bone,
+					_skeleton.get_bone_pose_rotation(bone) * Quaternion(Vector3.BACK, side * _expression.wings),
+				)
+		for tip_bone in [_wing_left_tip_bone, _wing_right_tip_bone]:
+			if tip_bone >= 0:
+				var tip_side := 1.0 if tip_bone == _wing_left_tip_bone else -1.0
+				_skeleton.set_bone_pose_rotation(
+					tip_bone,
+					_skeleton.get_bone_pose_rotation(tip_bone) * Quaternion(Vector3.BACK, tip_side * _expression.wings * 0.58),
+				)
 	var face := to_local(_head_pivot.global_position) + Vector3(0.0, 0.24, 0.0)
 	for index in _expression_marks.size():
 		var mark := _expression_marks[index]
@@ -1802,6 +1823,10 @@ func _restore_expression_wings() -> void:
 		_skeleton.set_bone_pose_rotation(_wing_left_bone, _expression_left_base)
 	if _wing_right_bone >= 0:
 		_skeleton.set_bone_pose_rotation(_wing_right_bone, _expression_right_base)
+	if _wing_left_tip_bone >= 0:
+		_skeleton.set_bone_pose_rotation(_wing_left_tip_bone, _expression_left_tip_base)
+	if _wing_right_tip_bone >= 0:
+		_skeleton.set_bone_pose_rotation(_wing_right_tip_bone, _expression_right_tip_base)
 	_expression_wings_applied = false
 
 
@@ -3332,15 +3357,16 @@ func _cache_model_animations() -> void:
 func _play_model_animation(requested_name: StringName) -> void:
 	if _animation_player == null or not _animation_names.has(requested_name):
 		return
-	if _active_model_animation == requested_name:
+	var is_loop_restart := _active_model_animation == requested_name
+	if is_loop_restart:
 		# The sit action is a one-shot transition whose final frame should hold.
-		# The other short actions restart when their imported clip finishes.
+		# The other short actions restart seamlessly when their imported clip finishes.
 		if requested_name == ANIMATION_SIT or _animation_player.is_playing():
 			return
 	_active_model_animation = requested_name
 	_animation_player.play(
 		_animation_names[requested_name],
-		-1.0,
+		0.0 if is_loop_restart else -1.0,
 		_model_animation_speed(requested_name),
 	)
 
@@ -3546,5 +3572,9 @@ static func _identity_finish(kind: StringName, color: Color, roughness: float, s
 	material.metallic_specular = specular
 	material.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
 	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	if kind == &"feather":
+		material.rim_enabled = true
+		material.rim = 0.22
+		material.rim_tint = 0.65
 	_identity_materials[key] = material
 	return material

@@ -14,27 +14,27 @@ func _init(owner_node: Office) -> void:
 func _build_environment() -> void:
 	office._environment = Environment.new()
 	office._environment.background_mode = Environment.BG_COLOR
-	office._environment.background_color = Color("203443")
+	office._environment.background_color = Color("13212b")
 	office._environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	office._environment.ambient_light_color = Color("c2d5df")
-	office._environment.ambient_light_energy = 0.46
+	office._environment.ambient_light_color = Color("dce3ea")
+	office._environment.ambient_light_energy = 0.56
 	office._environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	office._environment.tonemap_exposure = 0.98
+	office._environment.tonemap_exposure = 1.03
 	office._environment.adjustment_enabled = true
 	office._environment.adjustment_brightness = 1.02
-	office._environment.adjustment_contrast = 1.06
-	office._environment.adjustment_saturation = 0.98
+	office._environment.adjustment_contrast = 1.10
+	office._environment.adjustment_saturation = 1.11
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = office._environment
 	office.add_child(world_environment)
 
 	office._office_sun = DirectionalLight3D.new()
 	office._office_sun.name = "OfficeSun"
-	office._office_sun.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
-	office._office_sun.light_color = Color("ffe8bc")
-	office._office_sun.light_energy = 0.88
+	office._office_sun.rotation_degrees = Vector3(-52.0, -34.0, 0.0)
+	office._office_sun.light_color = Color("ffe6be")
+	office._office_sun.light_energy = 1.05
 	office._office_sun.shadow_enabled = true
-	office._office_sun.shadow_opacity = 0.64
+	office._office_sun.shadow_opacity = 0.42
 	office._office_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	office._office_sun.directional_shadow_max_distance = 60.0
 	office._office_sun.directional_shadow_blend_splits = true
@@ -47,8 +47,8 @@ func _build_environment() -> void:
 	office._bounce_light = DirectionalLight3D.new()
 	office._bounce_light.name = "CarpetBounce"
 	office._bounce_light.rotation = office._office_sun.rotation + Vector3(PI, 0.0, 0.0)
-	office._bounce_light.light_color = Color("b2b9ab")
-	office._bounce_light.light_energy = 0.16
+	office._bounce_light.light_color = Color("e3cfa9")
+	office._bounce_light.light_energy = 0.30
 	office._bounce_light.light_specular = 0.0
 	office._bounce_light.shadow_enabled = false
 	office.add_child(office._bounce_light)
@@ -101,21 +101,21 @@ func _build_physical_presentation_roots() -> void:
 		"OpeningPodFloorInset",
 		Vector3(3.25, 0.0, -0.05),
 		Vector2(13.10, 12.35),
-		Color("35474b"),
+		Color("465d63"),
 	)
 	_build_commissioned_floor_inset(
 		office._west_perch_04_presentation,
 		"WestPerch04FloorInset",
 		office.desk_position(4),
 		Vector2(5.15, 5.10),
-		Color("34464a"),
+		Color("455b61"),
 	)
 	_build_commissioned_floor_inset(
 		office._west_perch_05_presentation,
 		"WestPerch05FloorInset",
 		office.desk_position(5),
 		Vector2(5.15, 5.10),
-		Color("34464a"),
+		Color("455b61"),
 	)
 	# Staffing context exposes a quiet brass threshold and the existing boxed
 	# authorization marker. It never constructs a fake desk or route obstacle.
@@ -150,19 +150,19 @@ func _build_west_lease_partition() -> void:
 		var panel := office._add_box(
 			office._west_lease_partition,
 			"WestLeasePartitionPanel_%02d" % panel_index,
-			Vector3(0.105, 1.58, 2.65),
-			Vector3(-3.39, 0.80, panel_z),
-			panel_color.lightened(0.025 * float(panel_index % 2)),
+			Vector3(0.105, 0.68, 2.65),
+			Vector3(-3.39, 0.36, panel_z),
+			panel_color.lightened(0.08 + 0.025 * float(panel_index % 2)),
 		)
 		panel.material_override = office._material(
-			panel_color.lightened(0.025 * float(panel_index % 2)),
-			0.88,
+			panel_color.lightened(0.08 + 0.025 * float(panel_index % 2)),
+			0.82,
 		)
 		office._add_box(
 			office._west_lease_partition,
 			"WestLeasePartitionCap_%02d" % panel_index,
 			Vector3(0.15, 0.055, 2.75),
-			Vector3(-3.39, 1.61, panel_z),
+			Vector3(-3.39, 0.72, panel_z),
 			cap_color,
 		).material_override = office._material(cap_color, 0.58, 0.20)
 		for post_index in 2:
@@ -170,8 +170,8 @@ func _build_west_lease_partition() -> void:
 			office._add_box(
 				office._west_lease_partition,
 				"WestLeasePartitionPost_%02d_%d" % [panel_index, post_index],
-				Vector3(0.16, 1.68, 0.075),
-				Vector3(-3.39, 0.84, panel_z + post_z * 1.35),
+				Vector3(0.16, 0.76, 0.075),
+				Vector3(-3.39, 0.39, panel_z + post_z * 1.35),
 				frame_color,
 			).material_override = office._material(frame_color, 0.68, 0.16)
 		for foot_index in 2:
@@ -559,12 +559,12 @@ func _build_office() -> void:
 	var shell := Node3D.new()
 	shell.name = "OfficeShell"
 	office._core_office_presentation.add_child(shell)
-	var carpet := office._add_box(shell, "Carpet", Vector3(Office.OFFICE_WIDTH, 0.18, Office.OFFICE_DEPTH), Vector3(0.0, -0.11, 0.0), Color("293f4d"))
-	carpet.material_override = Office.SurfaceFinish.material(&"tile", Color("344956"), 0.32)
-	# A finished cutaway base frames the diorama without covering the walking floor.
-	office._add_box(shell, "DioramaFoundation", Vector3(Office.OFFICE_WIDTH + 0.12, 0.36, Office.OFFICE_DEPTH + 0.12), Vector3(0.0, -0.36, 0.0), Color("192b37"))
-	office._add_box(shell, "FoundationFrontInlay", Vector3(Office.OFFICE_WIDTH - 0.12, 0.025, 0.012), Vector3(0.0, -0.24, Office.OFFICE_DEPTH * 0.5 + 0.065), Color("af8d51"))
-	office._add_box(shell, "FoundationSideInlay", Vector3(0.012, 0.025, Office.OFFICE_DEPTH - 0.12), Vector3(Office.OFFICE_WIDTH * 0.5 + 0.065, -0.24, 0.0), Color("af8d51"))
+	var carpet := office._add_box(shell, "Carpet", Vector3(Office.OFFICE_WIDTH, 0.18, Office.OFFICE_DEPTH), Vector3(0.0, -0.11, 0.0), Color("3c5563"))
+	carpet.material_override = Office.SurfaceFinish.material(&"tile", Color("455f6d"), 0.32)
+	# A finished architectural cutaway plinth frames the diorama cleanly.
+	office._add_box(shell, "DioramaFoundation", Vector3(Office.OFFICE_WIDTH + 0.26, 0.44, Office.OFFICE_DEPTH + 0.26), Vector3(0.0, -0.40, 0.0), Color("222d34"))
+	office._add_box(shell, "FoundationFrontInlay", Vector3(Office.OFFICE_WIDTH + 0.10, 0.036, 0.032), Vector3(0.0, -0.22, Office.OFFICE_DEPTH * 0.5 + 0.135), Color("c49b52"))
+	office._add_box(shell, "FoundationSideInlay", Vector3(0.032, 0.036, Office.OFFICE_DEPTH + 0.10), Vector3(Office.OFFICE_WIDTH * 0.5 + 0.135, -0.22, 0.0), Color("c49b52"))
 	office._add_box(shell, "BackWall", Vector3(Office.OFFICE_WIDTH, 3.65, 0.2), Vector3(0.0, 1.77, -8.9), Color("d0c9b5"))
 	office._add_box(shell, "LeftWall", Vector3(0.2, 3.65, Office.OFFICE_DEPTH), Vector3(-11.9, 1.77, 0.0), Color("c2bcaa"))
 	office._add_box(shell, "BaseboardBack", Vector3(23.5, 0.15, 0.12), Vector3(0.0, 0.16, -8.76), Color("48545a"))
@@ -698,6 +698,12 @@ func _build_office() -> void:
 	office._camera_controller.focus_changed.connect(office._on_camera_focus_changed)
 	office._camera_controller.context_action_selected.connect(office._on_work_progress_context_selected)
 	office._camera_controller.context_hover_changed.connect(office._on_management_context_hover_changed)
+	office._camera_controller.cancel_intercept = func() -> bool:
+		if office._dispatch_lane == &"":
+			return false
+		office._clear_dispatch_mode(true)
+		office._publish_status_copy("TRAY RETURNED TO INTAKE.", false)
+		return true
 	_sync_work_progress_interactions()
 
 
@@ -1900,6 +1906,11 @@ func _build_settings_surface() -> void:
 	office._settings_ui.career_backup_import_requested.connect(office._on_career_backup_import_requested)
 	office._settings_ui.playtest_receipt_export_requested.connect(office._on_playtest_receipt_export_requested)
 	office._settings_ui.first_clutch_replay_requested.connect(office._on_first_clutch_replay_requested)
+	office._settings_ui.clear_and_restart_requested.connect(func() -> void:
+		var toys := office.find_child("OfficeFloorToys", true, false)
+		if toys != null and toys.has_method("clear_and_restart_coop"):
+			toys.call("clear_and_restart_coop")
+	)
 	office._settings_ui.close_requested.connect(office._on_settings_close_requested)
 	office._ui_root.add_child(office._settings_ui)
 	office._apply_explicit_font_scale(office._settings_ui, float(office._player_preferences.get("ui_scale", 1.0)))
@@ -1922,7 +1933,13 @@ func _build_held_confirmation_scrim() -> void:
 	office._ui_root.add_child(office._held_confirmation_scrim)
 
 
+const OfficeFloorToysScript := preload("res://features/office/office_floor_toys.gd")
+
+
 func _build_explain_strip() -> void:
+	var floor_toys: Control = OfficeFloorToysScript.new() as Control
+	office._ui_root.add_child(floor_toys)
+	floor_toys.call("configure", office)
 	office._explain_strip = PanelContainer.new()
 	office._explain_strip.name = "HoldToExplainStrip"
 	office._explain_strip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)

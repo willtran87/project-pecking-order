@@ -119,15 +119,16 @@ func sample(phase: float, worker: int, stress: float, fatigue: float, working: b
 			head.z += envelope * (0.12 if worker % 2 == 0 else -0.12)
 			body.x += envelope * 0.10
 			lift += envelope * (0.045 + maxf(0.0, nod) * 0.035) * motion
-			wings = envelope * (0.26 if big else 0.16) * (0.75 + nod * 0.25) * motion
+			wings = envelope * (0.62 if big else 0.42) * (0.72 + absf(nod) * 0.38) * motion
 			eyes = lerpf(eyes, 0.55, envelope)
 			sparkle = envelope
-			var flourish := [1.15, 0.65, 0.80, 1.20, 0.72, 0.90][posmod(worker, 6)] as float
+			var flourish := [1.15, 0.78, 0.90, 1.22, 0.82, 0.96][posmod(worker, 6)] as float
 			wings *= flourish
 		&"relief":
 			head.x += envelope * 0.16
 			body.x += envelope * 0.07
 			breath += sin(t * PI) * 0.035 * motion
+			wings = envelope * 0.28 * absf(sin(t * PI * 2.0)) * motion
 			eyes = lerpf(eyes, 0.28, envelope)
 		&"disappointed":
 			head.y += sin(t * TAU * 2.0) * 0.24 * envelope * motion

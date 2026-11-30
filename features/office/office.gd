@@ -983,7 +983,11 @@ func _ready() -> void:
 	_boot_mark(&"management_surfaces")
 	_on_snapshot_changed(_simulation.snapshot())
 	_boot_mark(&"first_snapshot")
-	if _should_bypass_campaign_title():
+	if DisplayServer.get_name() != "headless" and not _is_capture_launch() and not _playtest_mode_requested():
+		var toys := find_child("OfficeFloorToys", true, false)
+		if toys != null:
+			toys.call("boot_continuous_economy")
+	elif _should_bypass_campaign_title():
 		_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
 		_on_announcement_posted("MORNING BRIEFING: choose the policy that will govern today's clutch.")
 		_simulation.announce_pending_decision()
@@ -992,9 +996,6 @@ func _ready() -> void:
 		_show_campaign_title(_has_campaign_checkpoint_candidate)
 		_set_campaign_modal_open(true)
 		_on_announcement_posted("PROBATION INTAKE OPEN. Begin a new five-shift file or continue a saved one.")
-	# Opening the title must not render every hidden roster, settings and review
-	# surface first. Their controls are already built; render each when opened.
-	# On slower WebGL devices the old warm-up stalled the entire loading screen.
 	_boot_mark(&"first_interactive")
 	if "--capture-action-feedback" in OS.get_cmdline_user_args() or "--capture-action-feedback" in OS.get_cmdline_args():
 		_capture_action_feedback_preview()
@@ -1648,10 +1649,6 @@ func _apply_readable_loop_hud(snapshot: Dictionary, playbook: Dictionary) -> voi
 	_pulse_presenter._apply_readable_loop_hud(snapshot, playbook)
 
 
-func _apply_professional_polish_presentation(layer: Dictionary) -> void:
-	_pulse_presenter._apply_professional_polish_presentation(layer)
-
-
 func _refresh_active_playbook_menu(playbook: Dictionary, focused_worker_id: int) -> void:
 	_pulse_presenter._refresh_active_playbook_menu(playbook, focused_worker_id)
 
@@ -1875,7 +1872,7 @@ func _apply_management_ui_preferences() -> void:
 	_apply_explicit_font_scale(_ui_root, scale)
 	_apply_live_policy_scale(scale)
 	if _character_dialogue_ui != null:
-		_character_dialogue_ui.ambient_only = not bool(_player_preferences.get("pause_for_asides", true))
+		_character_dialogue_ui.ambient_only = not bool(_player_preferences.get("pause_for_asides", false))
 	_apply_flockwatch_toggle_scale(scale)
 	_refresh_flockwatch_toggle_layout()
 	_apply_settings_button_scale(scale)
@@ -3687,7 +3684,7 @@ func _process(delta: float) -> void:
 	_sync_worker_route_progress_hold()
 	var blocking_surface_open := _blocking_management_surface_open()
 	var opening_task_only := _first_hen_prelude_pending()
-	var first_clutch_compact := (
+	var first_clutch_compact := _simulation.continuous_economy_mode or (
 		not bool(_first_clutch.get("dismissed", true))
 		and not bool(_first_clutch.get("completed", false))
 	)
@@ -3703,7 +3700,7 @@ func _process(delta: float) -> void:
 	if _speed_control != null:
 		_speed_control.visible = not opening_task_only
 	if _flockwatch_toggle != null:
-		_flockwatch_toggle.visible = not blocking_surface_open and not opening_task_only
+		_flockwatch_toggle.visible = not blocking_surface_open and not opening_task_only and not _simulation.continuous_economy_mode
 	if _routing_ui != null:
 		_routing_ui.visible = not blocking_surface_open and not _flockwatch_open
 	if _character_dialogue_ui != null:
@@ -4360,7 +4357,7 @@ func _measure_live_hud_canvas() -> void:
 			if dimensions is Array and dimensions.size() == 2:
 				physical_size = Vector2(float(dimensions[0]), float(dimensions[1]))
 	var ratio := minf(physical_size.x / maxf(1.0, viewport_size.x), physical_size.y / maxf(1.0, viewport_size.y))
-	var is_compact := physical_size.x < 1100.0 or ratio < 0.82
+	var is_compact := not _simulation.continuous_economy_mode and (physical_size.x < 1100.0 or ratio < 0.82)
 	var layout_key := "%d|%d|%d|%d|%.2f|%s" % [roundi(physical_size.x), roundi(physical_size.y), roundi(viewport_size.x), roundi(viewport_size.y), float(_player_preferences.get("ui_scale", 1.0)), str(_compact_live_hud_applied)]
 	if layout_key == _hud_layout_key:
 		return
@@ -4728,6 +4725,8 @@ func _build_ui() -> void:
 	_active_playbook_button.about_to_popup.connect(_on_active_playbook_about_to_popup)
 	_active_playbook_button.get_popup().id_pressed.connect(_on_active_playbook_item_pressed)
 	_active_playbook_button.get_popup().popup_hide.connect(_on_active_playbook_popup_hide)
+	_active_playbook_button.visible = false
+	_active_playbook_button.disabled = true
 	_shift_objective_row.add_child(_active_playbook_button)
 	_rival_pulse_label = _make_label("RIVAL ±0", 12, Color("b8c3cc"))
 	_rival_pulse_label.name = "RivalPulseLabel"
@@ -5322,7 +5321,7 @@ func _build_ui() -> void:
 	_ticker_panel.add_child(_ticker_label)
 	_character_dialogue_ui = CharacterDialogueUIScript.new()
 	_character_dialogue_ui.name = "CharacterDialogueLayer"
-	_character_dialogue_ui.ambient_only = not bool(_player_preferences.get("pause_for_asides", true))
+	_character_dialogue_ui.ambient_only = not bool(_player_preferences.get("pause_for_asides", false))
 	_character_dialogue_ui.z_index = 40
 	_character_dialogue_ui.dialogue_presented.connect(
 		_on_character_dialogue_presented
@@ -5338,6 +5337,7 @@ func _build_ui() -> void:
 	_routing_ui.assignment_requested.connect(_on_worker_assignment_requested)
 	_routing_ui.dispatch_lane_requested.connect(_on_dispatch_lane_requested)
 	_routing_ui.dispatch_drag_started.connect(_on_dispatch_drag_started)
+	_routing_ui.dispatch_drag_moved.connect(_on_dispatch_drag_moved)
 	_routing_ui.dispatch_drag_released.connect(_on_dispatch_drag_released)
 	_routing_ui.dispatch_drag_canceled.connect(_on_dispatch_drag_canceled)
 	_routing_ui.assignment_undo_requested.connect(
@@ -7387,31 +7387,42 @@ func _apply_dispatch_candidate_markers() -> void:
 func _on_dispatch_drag_started(lane: StringName) -> void:
 	if lane != _dispatch_lane:
 		_on_dispatch_lane_requested(lane)
-	_publish_status_copy("DRAG %s FILE  •  DROP ON A HEN" % _dispatch_lane_label(lane), false)
+	_publish_status_copy("DRAG %s FILE  •  DROP ON A HEN OR DESK" % _dispatch_lane_label(lane), false)
+
+
+func _on_dispatch_drag_moved(lane: StringName, viewport_position: Vector2) -> void:
+	if lane != _dispatch_lane or _routing_ui == null:
+		return
+	var hovered_id := PeckworkRoutingUI.resolve_world_drop_worker(
+		get_viewport().get_camera_3d(), _worker_views, _dispatch_candidates, viewport_position
+	)
+	for wid in _worker_views:
+		var view := _worker_views.get(wid) as ChickenView
+		if view != null:
+			view.set_dispatch_forecast_hovered(int(wid) == hovered_id)
+	var candidate := _dispatch_candidate_for(hovered_id) if hovered_id >= 0 else {}
+	_routing_ui.set_dispatch_drag_hover_target(
+		String(candidate.get("worker_name", "")),
+		StringName(String(candidate.get("fit_tier", ""))),
+		hovered_id >= 0 and hovered_id == _dispatch_recommended_worker_id,
+		lane,
+	)
 
 
 func _on_dispatch_drag_released(lane: StringName, viewport_position: Vector2) -> void:
+	for view_val in _worker_views.values():
+		if view_val is ChickenView:
+			(view_val as ChickenView).set_dispatch_forecast_hovered(false)
 	if lane != _dispatch_lane:
 		_clear_dispatch_mode(true)
 		return
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		_clear_dispatch_mode(true)
-		return
-	var ray_from := camera.project_ray_origin(viewport_position)
-	var ray_to := ray_from + camera.project_ray_normal(viewport_position) * 1000.0
-	var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to, 1 << 19)
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var collider := hit.get("collider") as Node
-	var worker_view: ChickenView
-	if collider != null and collider.get_parent() is ChickenView:
-		worker_view = collider.get_parent() as ChickenView
-	if worker_view != null and _commit_dispatch(worker_view.worker_id):
+	var target_id := PeckworkRoutingUI.resolve_world_drop_worker(
+		get_viewport().get_camera_3d(), _worker_views, _dispatch_candidates, viewport_position
+	)
+	if target_id >= 0 and _commit_dispatch(target_id):
 		return
 	_clear_dispatch_mode(true)
-	_publish_status_copy("TRAY RETURNED  •  DROP ON A MARKED HEN", false)
+	_publish_status_copy("TRAY RETURNED  •  DROP ON A HEN OR DESK", false)
 	if _audio_feedback != null:
 		_audio_feedback.play_denied(&"routing")
 
@@ -7459,9 +7470,6 @@ func _on_routing_momentum_recovered(receipt: Dictionary) -> void:
 		return
 	if _routing_ui != null:
 		_routing_ui.play_dispatch_recovery(receipt)
-	# The physical folder delivery and ordinary route status already acknowledge
-	# this click. Keep recovery closure in the queue strip instead of stacking a
-	# second toast or another sound over the same action.
 	_publish_web_diagnostic_state(_simulation.snapshot(true))
 
 
@@ -7491,7 +7499,14 @@ func _commit_dispatch(worker_id: int) -> bool:
 	var receipt := _simulation.dispatch_worker_to_lane(worker_id, lane)
 	if not bool(receipt.get("accepted", false)):
 		_routing_assignment_undo = prior_undo
-		_publish_status_copy(String(receipt.get("reason", "ROUTING HELD.")), false)
+		var inbox_receipt: Dictionary = _simulation.queue_claim_to_desk_inbox(worker_id, lane)
+		if bool(inbox_receipt.get("accepted", false)):
+			_clear_dispatch_mode(true)
+			_publish_status_copy(String(inbox_receipt.get("label", "QUEUED TO DESK INBOX")), false)
+			if _audio_feedback != null:
+				_audio_feedback.play_ui_tick()
+			return true
+		_publish_status_copy(String(inbox_receipt.get("reason", receipt.get("reason", "ROUTING HELD."))), false)
 		if _audio_feedback != null:
 			_audio_feedback.play_denied(&"routing")
 		return false
@@ -8303,16 +8318,13 @@ func _priority_peck_precision_candidate(snapshot: Dictionary) -> Dictionary:
 
 
 func _refresh_priority_peck_precision_focus(snapshot: Dictionary) -> void:
-	if _clock == null:
+	if _clock == null or (_simulation != null and _simulation.continuous_economy_mode):
 		return
 	_refresh_priority_peck_opportunity_audio(snapshot)
 	var candidate := _priority_peck_precision_candidate(snapshot)
 	if _next_moment_active and StringName(candidate.get("window_state", &"")) == &"open":
 		var reached_worker_id := int(candidate.get("worker_id", -1))
 		_finish_next_moment("NEXT MOMENT REACHED  ·  PRIORITY PECK READY", true)
-		# The moment must be understandable without hunting around the office.
-		# Center the authored hen target after the temporary seek relinquishes clock
-		# ownership; focusing the already-selected hen is safe and idempotent.
 		if reached_worker_id >= 0 and _camera_controller != null:
 			_camera_controller.focus_worker(reached_worker_id)
 	var result_hold_active := (
@@ -13082,6 +13094,11 @@ func _update_lighting(snapshot: Dictionary) -> void:
 
 
 func _on_flockwatch_pressed() -> void:
+	if _simulation != null and _simulation.continuous_economy_mode:
+		var toys := find_child("OfficeFloorToys", true, false)
+		if toys != null and toys.has_method("toggle_hub"):
+			toys.call("toggle_hub")
+		return
 	var opening := not _flockwatch_open
 	if opening and _first_hen_prelude_pending():
 		return
@@ -13097,9 +13114,6 @@ func _on_flockwatch_pressed() -> void:
 
 
 func _focus_first_actionable_campaign_order() -> void:
-	# Flockwatch's page navigator settles its tab focus after the drawer opens.
-	# Defer the settled lookup instead of retaining a coroutine on Office; a scene
-	# teardown between these frames then cancels cleanly with the node.
 	call_deferred("_focus_first_actionable_campaign_order_settled")
 
 
@@ -13679,7 +13693,7 @@ func _update_campus_world_bounds(snapshot: Dictionary) -> void:
 		return
 	_campus_bounds_fingerprint = next_bounds_fingerprint
 	var commissioned_bounds := BASE_CAMPUS_BOUNDS
-	var camera_bounds := office_camera_bounds(office_capacity)
+	var camera_bounds := BASE_CAMPUS_BOUNDS if _simulation.continuous_economy_mode else office_camera_bounds(office_capacity)
 	var navigation_footprint := Rect2()
 	var navigation_footprints: Array[Rect2] = []
 	var maximum_height := 4.0
@@ -13747,7 +13761,7 @@ func _update_campus_world_bounds(snapshot: Dictionary) -> void:
 			camera_bounds,
 			maximum_height,
 			CAMPUS_PRESENTATION_MARGIN_RATIO,
-			office_overview_minimum_size(office_capacity),
+			FULL_OFFICE_OVERVIEW_SIZE if _simulation.continuous_economy_mode else office_overview_minimum_size(office_capacity),
 		)
 
 
