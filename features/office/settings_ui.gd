@@ -15,6 +15,7 @@ signal career_backup_export_requested
 signal career_backup_import_requested(json_text: String)
 signal playtest_receipt_export_requested
 signal first_clutch_replay_requested
+signal clear_and_restart_requested
 
 const ManagementTheme := preload("res://features/office/management_ui_theme.gd")
 const AUDIO_BUSES := [
@@ -166,6 +167,8 @@ var _backup_import_confirmation: ConfirmationDialog
 var _pending_backup_text: String = ""
 var _pending_backup_source: String = ""
 var _pending_export_text: String = ""
+var _clear_restart_button: Button
+var _clear_restart_armed_until_msec: int = 0
 
 
 func _ready() -> void:
@@ -259,6 +262,7 @@ func hide_settings() -> void:
 	_pending_backup_text = ""
 	_pending_backup_source = ""
 	_pending_export_text = ""
+	_reset_clear_restart_confirm()
 	if _backup_import_confirmation != null:
 		_backup_import_confirmation.hide()
 	if _backup_import_dialog != null:
@@ -725,6 +729,17 @@ func _build_interface() -> void:
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_status_label)
+	var clear_restart := Button.new()
+	clear_restart.name = "SettingsClearRestartButton"
+	clear_restart.text = "CLEAR & RESTART COOP"
+	clear_restart.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	clear_restart.custom_minimum_size = Vector2(210.0, 42.0)
+	clear_restart.focus_mode = Control.FOCUS_ALL
+	clear_restart.tooltip_text = "Wipe current coop progress and restart a fresh Day 1 coop ($50.00, 4 hens). Audio, display, and control settings are kept."
+	clear_restart.pressed.connect(_on_clear_restart_pressed)
+	footer.add_child(clear_restart)
+	_clear_restart_button = clear_restart
+
 	var reset := Button.new()
 	reset.name = "SettingsResetButton"
 	reset.text = "RESTORE SETTINGS DEFAULTS"
@@ -1271,7 +1286,7 @@ func _sync_controls_from_preferences() -> void:
 	_guidance_mode_selector.select(["full", "essential", "off"].find(String(_preferences.get("guidance_mode", "full"))))
 	_contrast_toggle.button_pressed = bool(_preferences.get("high_contrast", false))
 	_exact_terms_toggle.set_pressed_no_signal(bool(_preferences.get("exact_terms", false)))
-	_pause_for_asides_toggle.set_pressed_no_signal(bool(_preferences.get("pause_for_asides", true)))
+	_pause_for_asides_toggle.set_pressed_no_signal(bool(_preferences.get("pause_for_asides", false)))
 	_audio_mono_toggle.set_pressed_no_signal(bool(_preferences.get("audio_mono", false)))
 	_audio_soften_toggle.set_pressed_no_signal(bool(_preferences.get("audio_soften", false)))
 	_haptics_toggle.button_pressed = bool(_preferences.get("haptics_enabled", true))
@@ -1531,3 +1546,22 @@ func _notice_style() -> StyleBoxFlat:
 	style.content_margin_top = 8.0
 	style.content_margin_bottom = 8.0
 	return style
+
+
+func _on_clear_restart_pressed() -> void:
+	var now_msec := Time.get_ticks_msec()
+	if _clear_restart_armed_until_msec > now_msec:
+		_reset_clear_restart_confirm()
+		set_status("Coop progress cleared. Fresh Day 1 coop started ($25.00, 1 hen).")
+		clear_and_restart_requested.emit()
+		return
+	_clear_restart_armed_until_msec = now_msec + 5000
+	if _clear_restart_button != null:
+		_clear_restart_button.text = "CONFIRM RESTART? (CLICK AGAIN)"
+	set_status("Click CONFIRM RESTART again within 5s to wipe progress and start Day 1 ($25.00, 1 hen). Audio & control settings are kept.")
+
+
+func _reset_clear_restart_confirm() -> void:
+	_clear_restart_armed_until_msec = 0
+	if _clear_restart_button != null:
+		_clear_restart_button.text = "CLEAR & RESTART COOP"

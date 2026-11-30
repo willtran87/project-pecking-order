@@ -127,6 +127,37 @@ func _run() -> void:
 		failures,
 	)
 
+	_stage = "left-mouse and right-mouse drag pan"
+	controller.show_overview()
+	await _send_mouse_button(MOUSE_BUTTON_LEFT, true, Vector2(640.0, 360.0))
+	await _send_mouse_motion(Vector2(110.0, -40.0), Vector2(750.0, 320.0))
+	await _send_mouse_button(MOUSE_BUTTON_LEFT, false, Vector2(750.0, 320.0))
+	var left_drag_state := controller.navigation_state()
+	_check(
+		String(left_drag_state.get("mode", "")) == "free_overview"
+		and _target_inside_bounds(left_drag_state.get("view_target", Vector3.ZERO) as Vector3, commissioned_bounds),
+		"left-mouse drag on the floor should pan into free overview inside commissioned bounds",
+		failures,
+	)
+	controller.show_overview()
+	await _send_mouse_button(MOUSE_BUTTON_RIGHT, true, Vector2(640.0, 360.0))
+	await _send_mouse_motion(Vector2(-95.0, 45.0), Vector2(545.0, 405.0))
+	await _send_mouse_button(MOUSE_BUTTON_RIGHT, false, Vector2(545.0, 405.0))
+	var right_drag_state := controller.navigation_state()
+	_check(
+		String(right_drag_state.get("mode", "")) == "free_overview"
+		and _target_inside_bounds(right_drag_state.get("view_target", Vector3.ZERO) as Vector3, commissioned_bounds),
+		"right-mouse drag should pan into free overview without snapping back to Home on release",
+		failures,
+	)
+	await _send_mouse_button(MOUSE_BUTTON_RIGHT, true, Vector2(545.0, 405.0))
+	await _send_mouse_button(MOUSE_BUTTON_RIGHT, false, Vector2(545.0, 405.0))
+	_check(
+		controller.camera_mode() == "home",
+		"a clean right-click without dragging should still reset to Home overview",
+		failures,
+	)
+
 	_stage = "bounded keyboard pan and Home reset"
 	controller.show_overview()
 	await _hold_key(KEY_D, 4)

@@ -5187,6 +5187,27 @@ func perform_personnel_action(worker_id: int, action_id: StringName) -> Dictiona
 	return _playbook_authority.perform_personnel_action(worker_id, action_id)
 
 
+const FloorToyActionsScript := preload("res://core/simulation/floor_toy_actions.gd")
+var manual_routing_only: bool = false
+var continuous_economy_mode: bool = false
+var incremental_levels: Dictionary = {}
+
+func perform_floor_toy_action(action_id: StringName, worker_id: int = -1) -> Dictionary:
+	return FloorToyActionsScript.perform(self, action_id, worker_id)
+
+func queue_claim_to_desk_inbox(worker_id: int, lane: StringName) -> Dictionary:
+	return FloorToyActionsScript.queue_desk_inbox(self, worker_id, lane)
+
+func enable_continuous_economy() -> void:
+	FloorToyActionsScript.enable_continuous_economy(self)
+
+func incremental_upgrade_catalog() -> Array[Dictionary]:
+	return FloorToyActionsScript.incremental_catalog(self)
+
+func purchase_incremental_upgrade(upgrade_id: StringName) -> Dictionary:
+	return FloorToyActionsScript.purchase_incremental_upgrade(self, upgrade_id)
+
+
 func _reset_active_playbook() -> void:
 	_playbook_authority._reset_active_playbook()
 
@@ -9584,6 +9605,12 @@ func advance_tick(publish_snapshot: bool = true) -> void:
 
 	cost_probe.finish(&"tick_workers", probe_started)
 	probe_started = cost_probe.begin()
+	if continuous_economy_mode:
+		FloorToyActionsScript.tick_continuous_economy(self)
+		if publish_snapshot:
+			snapshot_changed.emit(snapshot())
+		cost_probe.finish(&"tick_close", probe_started)
+		return
 	if _maybe_open_incident():
 		cost_probe.finish(&"tick_close", probe_started)
 		if publish_snapshot:
@@ -9599,15 +9626,13 @@ func advance_tick(publish_snapshot: bool = true) -> void:
 	cost_probe.finish(&"tick_close", probe_started)
 
 
-## Publishes one complete read model after a SimulationClock batch. Direct
-## management transactions and direct advance_tick() calls retain their
-## immediate snapshot contract; only clock-serviced accelerated ticks coalesce.
 func publish_current_snapshot() -> void:
-	# The clock's sole consumer treats the emitted read model as immutable and
-	# immediately derives its own bounded presentation subsets. Reuse the frozen
-	# nested projection bundle here instead of deep-copying the entire campus,
-	# facility, staffing, and contract graph on every accelerated tick.
 	snapshot_changed.emit(snapshot(true, true))
+
+
+func reset_continuous_economy() -> void:
+	var fresh := DepartmentSimulation.new(1701, 4, 4242)
+	FloorToyActionsScript.reset_continuous_economy(self, fresh.export_save_state())
 
 
 ## Feed party tuning in one place: designers change numbers here, not in logic.
@@ -11800,8 +11825,8 @@ func _update_worker(worker: ChickenState) -> void:
 	match worker.work_state:
 		ChickenState.WorkState.IDLE:
 			worker.fatigue = maxf(0.0, worker.fatigue - 0.35)
-			if is_worker_at_workstation(worker.id) and claims_waiting > 0:
-				var next_claim := _take_claim_for_worker(worker)
+			if is_worker_at_workstation(worker.id) and (claims_waiting > 0 or not worker.desk_inbox_lanes.is_empty()):
+				var next_claim: ClaimState = FloorToyActionsScript.try_pull_desk_inbox(self, worker)
 				if next_claim != null:
 					worker.current_claim = next_claim
 					worker.work_state = ChickenState.WorkState.WORKING
@@ -11860,6 +11885,8 @@ func _update_worker(worker: ChickenState) -> void:
 				* float(temperament_effect.get("work_multiplier", 1.0))
 				* float(_manager_effect_for_worker(worker).get("work_multiplier", 1.0))
 				* _internship_program.work_multiplier()
+				* (1.25 if worker.hand_sorted_active else 1.0)
+				* FloorToyActionsScript.peck_speed_multiplier(self)
 			)
 			if worker.cross_training_pending() and worker.work_progress > progress_before_tick:
 				worker.cross_training_worked_this_shift = true
@@ -11872,13 +11899,8 @@ func _update_worker(worker: ChickenState) -> void:
 			):
 				var missed_claim_id := worker.current_claim.id
 				_missed_assist_claim_ids[missed_claim_id] = true
-				peck_assist_streak = 0
-				_break_routing_momentum(
-					"The Priority Peck window was missed.",
-					&"peck_missed",
-					worker.id,
-					missed_claim_id,
-				)
+				# Saving scarce Priority Peck charges is normal play; closing an unclicked
+				# window must never wipe out best-fit routing momentum or the peck streak.
 				peck_assist_missed.emit(worker.id, missed_claim_id)
 			var temperament_strain_factor := float(
 				temperament_effect.get("strain_multiplier", 1.0)
@@ -12100,12 +12122,10 @@ func _apply_workshop_peck(worker: ChickenState, claim_id: int, rating: StringNam
 
 func _complete_egg(worker: ChickenState) -> void:
 	var completed_claim := worker.current_claim
-	var error_risk := _error_risk_for(worker)
+	var error_risk := _error_risk_for(worker) * FloorToyActionsScript.crack_risk_multiplier(self)
 	if completed_claim != null and completed_claim.id in career_workshop.protected_claims:
 		error_risk = 0.0
 		career_workshop.protected_claims.erase(completed_claim.id)
-	# Never turn the first career payoff into a punishment. Later files use the
-	# full authored economy, including visible quality risk and rework.
 	if _guided_first_payoff_active():
 		error_risk = 0.0
 	var assisted_claim_id := completed_claim.id if completed_claim != null else -1
@@ -12116,11 +12136,10 @@ func _complete_egg(worker: ChickenState) -> void:
 		and assisted_claim_id == routing_momentum_golden_target_claim_id
 		and worker.id == routing_momentum_golden_target_worker_id
 	)
-
 	var roll := _rng.randf()
 	var quality: StringName = &"sound"
 	var routing_golden_applied := false
-	var base_value_cents := completed_claim.value_cents if completed_claim != null else 420
+	var base_value_cents: int = FloorToyActionsScript.scaled_base_egg_cents(self, completed_claim)
 	var value_cents := base_value_cents
 	if roll < error_risk:
 		quality = &"cracked"
@@ -12131,8 +12150,6 @@ func _complete_egg(worker: ChickenState) -> void:
 		if completed_claim != null:
 			_schedule_rework(completed_claim)
 		if routing_golden_targeted:
-			# A crack is not an eligible clean delivery. Keep the earned charge and
-			# release the seal so another live file can receive it authoritatively.
 			_release_routing_golden_target()
 	else:
 		if routing_golden_targeted and routing_momentum_golden_charges > 0:
@@ -12151,7 +12168,7 @@ func _complete_egg(worker: ChickenState) -> void:
 			)
 			_release_routing_golden_target()
 		else:
-			var golden_chance := clampf(0.025 + maxf(0.0, worker.morale - 70.0) * 0.0005 + _incident_golden_modifier, 0.025, 0.08)
+			var golden_chance: float = FloorToyActionsScript.golden_egg_chance(self, worker)
 			if _rng.randf() < golden_chance:
 				quality = &"golden"
 				value_cents = base_value_cents * 4

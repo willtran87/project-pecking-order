@@ -51,16 +51,8 @@ func _set_guidance(
 	office._guidance_label.custom_minimum_size.x = 0.0
 	office._guidance_label.tooltip_text = detail
 	office._guidance_label.set_meta("accessible_text", detail)
-	# Navigation and pause-planning cues are one compact destination, not a
-	# consequence receipt. Retire the three-icon outcome strip so its chevron
-	# stays visually attached to the action label.
 	if office._consequence_icon_host != null:
-		if office._compact_physical_hud or office._explain_strip == null or not office._explain_strip.visible or action_id in [&"today", &"resume_shift"]:
-			office._consequence_icon_host.visible = false
-		else:
-			office._consequence_icon_host.visible = int(
-				office._consequence_icon_host.get_meta("icon_count", 0),
-			) == 3
+		office._consequence_icon_host.visible = false
 	if office._guidance_icon != null:
 		office._guidance_icon.configure(icon_kind, Color("d9c47d"))
 		office._guidance_icon.tooltip_text = detail
@@ -533,14 +525,10 @@ func _update_guidance(snapshot: Dictionary) -> void:
 			return
 	# Optional Peck windows stay in the hen dossier; they must not replace the shift goal.
 	if eggs >= quota:
-		if String(office._simulation.active_playbook.get("push_luck_id", "")).is_empty():
-			_set_guidance("TARGET MET · BANK OR CHASE", &"egg", "Your quota is met. Bank for safer shells or chase higher clean-egg value. Open Plan to compare and choose; this choice is optional.", &"playbook")
-			return
 		_set_guidance(
-			"TARGET MET: PROTECT SHELLS OR BANK FUND",
-			&"shield",
-			"The clutch target is met. Protect shell quality or bank extra Feed Fund.",
-			&"today",
+			"QUOTA MET  ·  EXTRA CLEAN EGGS ADD BONUS",
+			&"egg",
+			"Today's quota is met. Extra clean eggs still pay Feed Fund and build your streak.",
 		)
 		return
 	var remaining := quota - eggs
@@ -554,7 +542,7 @@ func _update_guidance(snapshot: Dictionary) -> void:
 	for worker_value in worker_data:
 		average_stress += float((worker_value as Dictionary).get("stress", 0.0))
 	average_stress /= maxf(1.0, float(worker_data.size()))
-	if average_stress >= 65.0 and not bool(snapshot.get("feed_party_used_today", false)):
+	if average_stress >= 65.0 and not bool(snapshot.get("feed_party_used_today", false)) and office._feature_introduced(&"feed_party"):
 		_set_guidance(
 			"FLOCK TIRED: CONSIDER A FEED PARTY",
 			&"flock",
@@ -565,7 +553,7 @@ func _update_guidance(snapshot: Dictionary) -> void:
 		_set_guidance(
 			"%d EGGS TO GO  ·  HENS AUTO-WORK" % remaining,
 			&"egg",
-			"Hens finish routed files and collect eggs automatically. %d eggs needed; %dh %02dm left. Optional: use Plan to trade speed, shell quality, or welfare." % [remaining, minutes_left / 60, minutes_left % 60],
+			"Hens finish routed files and collect eggs automatically. %d eggs needed; %dh %02dm left." % [remaining, minutes_left / 60, minutes_left % 60],
 		)
 
 

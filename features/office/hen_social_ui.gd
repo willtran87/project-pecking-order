@@ -55,10 +55,21 @@ func present(beat: Dictionary, replying: bool, anchor: Vector2, extent: Vector2,
 		_opening.add_theme_color_override("font_color", Voices.COLORS[posmod(int(beat.first_id), 6)])
 		_reply.add_theme_color_override("font_color", Voices.COLORS[posmod(int(beat.second_id), 6)] if replying else Color("b1bfc0"))
 		reset_size()
-	# Keep the balloon out of the top HUD and selected-hen action panel.
-	position = Vector2(clampf(anchor.x + 32.0, 18.0, extent.x - width - 18.0), clampf(anchor.y - size.y - 28.0, 142.0, maxf(142.0, extent.y - size.y - 190.0)))
+	# Keep the balloon out of the top HUD, Coop Upgrades dock, and selected-hen action panel.
+	var max_right_x := extent.x - width - 18.0
+	var dock := get_parent().find_child("CoopIncrementalDock", true, false) as Control if get_parent() != null else null
+	var dock_rect := dock.get_global_rect() if dock != null and dock.is_visible_in_tree() else Rect2()
+	var pos_x := clampf(anchor.x + 32.0, 18.0, max_right_x)
+	var pos_y := clampf(anchor.y - size.y - 28.0, 142.0, maxf(142.0, extent.y - size.y - 190.0))
+	var candidate_rect := Rect2(Vector2(pos_x, pos_y), Vector2(width, maxf(size.y, 96.0)))
+	if dock_rect.has_area() and candidate_rect.intersects(dock_rect):
+		pos_x = clampf(minf(anchor.x - width - 24.0, dock_rect.position.x - width - 14.0), 18.0, max_right_x)
+	position = Vector2(pos_x, pos_y)
 	if avoid.has_area() and Rect2(position, size).intersects(avoid):
-		position.y = avoid.end.y + 8.0
+		if dock_rect.has_area() and avoid.position.x > extent.x * 0.5:
+			position.x = clampf(minf(position.x, avoid.position.x - width - 14.0), 18.0, max_right_x)
+		else:
+			position.y = avoid.end.y + 8.0
 	_tail = anchor - position
 	queue_redraw()
 	# Do not flash the provisional, zero-width wrapped height on its first frame.

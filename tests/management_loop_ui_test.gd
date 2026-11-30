@@ -58,23 +58,19 @@ func _run() -> void:
 	var gameplay_pulse := office.get("_gameplay_pulse") as Dictionary
 	_check(
 		core_loop != null
-		and core_loop.get_child_count() == 4
-		and String(core_loop.get_meta("active_stage", "")) == "plan"
-		and String(core_loop.get_meta("accessible_text", "")).begins_with("Shift journey:")
+		and not core_loop.visible
 		and rival_pulse != null
 		and not rival_pulse.visible
 		and gameplay_pulse.has("hen_mastery")
 		and gameplay_pulse.has("reward_loop")
 		and reward_loop_host != null
-		and reward_loop_host.get_child_count() == 4
 		and not reward_loop_host.visible
 		and active_playbook_button != null
 		and not active_playbook_button.visible
 		and clutch_carton != null
-		and clutch_carton.get_child_count() == 3
 		and not clutch_carton.visible
 		and not bool(gameplay_pulse.get("authoritative", true)),
-		"the objective rail should prepare four reward shapes, a three-egg clutch track, and a hidden progressive playbook before the shift",
+		"the decluttered objective rail should keep retired playbook, rival, and secondary counter strips hidden",
 		failures,
 	)
 	var opening_accessibility := String(
@@ -198,56 +194,16 @@ func _run() -> void:
 	office.call("_refresh_gameplay_pulse", simulation.snapshot())
 	office.set("_payoff_quiet_until_msec", 0)
 	office.call("_update_guidance", simulation.snapshot())
-	var opening_playbook_map := office.get("_active_playbook_menu_map") as Dictionary
-	var safe_plan_item_id := -1
-	for menu_id_value in opening_playbook_map:
-		var option := opening_playbook_map[menu_id_value] as Dictionary
-		if String(option.get("kind", "")) == "preset" and String(option.get("id", "")) == "safe":
-			safe_plan_item_id = int(menu_id_value)
-			break
 	_check(
 		StringName(guidance_action.get_meta("guidance_action_id", &"")) == &""
 		and guidance.text.contains("EGGS TO GO")
-		and active_playbook_button.visible
-		and safe_plan_item_id >= 0
-		and String((opening_playbook_map[safe_plan_item_id] as Dictionary).get("gain", "")) == "SHELL RISK -4.3% / CLEAN REWARD"
-		and bool((opening_playbook_map[safe_plan_item_id] as Dictionary).get("recommended", false)),
-		"the quota should remain primary while the optional PLAN entry remains discoverable",
+		and not active_playbook_button.visible
+		and not rival_pulse.visible
+		and not reward_loop_host.visible
+		and not clutch_carton.visible,
+		"the quota should remain primary while retired playbook and rival HUD widgets stay hidden",
 		failures,
 	)
-	var eggs_before_rival_probe := simulation.eggs_today
-	simulation.eggs_today = 1
-	office.call("_refresh_gameplay_pulse", simulation.snapshot())
-	var live_reward_loop := (office.get("_gameplay_pulse") as Dictionary).get("reward_loop", {}) as Dictionary
-	_check(
-		not rival_pulse.visible
-		and rival_pulse.text.begins_with("RIVAL ")
-		and "filed cumulative score" in rival_pulse.tooltip_text
-		and bool(((office.get("_gameplay_pulse") as Dictionary).get("rival_pulse", {}) as Dictionary).get("hud_visible", false)),
-		"the rival margin remains available in detail without competing with the default shift goal",
-		failures,
-	)
-	_check(
-		not reward_loop_host.visible
-		and not clutch_carton.visible
-		and int(reward_loop_host.get_meta("item_count", 0)) == 15
-		and bool(live_reward_loop.get("authoritative", false))
-		and active_playbook_button.visible
-		and bool(active_playbook_button.get_meta("authoritative", false))
-		and String((live_reward_loop.get("combo_recipe", {}) as Dictionary).get("label", "")) == "SHELL LOCK"
-		and String((live_reward_loop.get("strategy_identity", {}) as Dictionary).get("label", "")) == "SHELL GUARDIAN"
-		and "SHELL GUARDIAN" in live_policy_label.tooltip_text,
-		"an unfiled shift should keep future reward furniture contextual while retaining authoritative projections",
-		failures,
-	)
-	_check(
-		String((simulation.playbook_snapshot(0)).get("strategy_preset_id", "")).is_empty()
-		and active_playbook_button.visible,
-		"before filing, PLAN should remain available without silently selecting a strategy",
-		failures,
-	)
-	simulation.eggs_today = eggs_before_rival_probe
-	office.call("_refresh_gameplay_pulse", simulation.snapshot())
 	var next_moment_button := office.find_child("NextMomentButton", true, false) as Button
 	_check(
 		next_moment_button != null
@@ -508,50 +464,13 @@ func _run() -> void:
 		"a funded choice should map its exact Feed Fund delta to the money receipt family",
 		failures,
 	)
-	# Menus change as rewards unlock; select the current entry, not a stale index.
-	safe_plan_item_id = -1
-	for menu_id in (office.get("_active_playbook_menu_map") as Dictionary):
-		var current_option: Dictionary = office.get("_active_playbook_menu_map")[menu_id]
-		if current_option.get("kind", "") == "preset" and current_option.get("id", "") == "safe":
-			safe_plan_item_id = int(menu_id)
-	if safe_plan_item_id >= 0:
-		office.call("_on_active_playbook_item_pressed", safe_plan_item_id)
-	await process_frame
-	_check(
-		String(simulation.playbook_snapshot(0).get("strategy_preset_id", "")) == "safe"
-		and active_playbook_button.visible
-		and String(active_playbook_button.text).begins_with("PLAN"),
-		"after filing, PLAN keeps its stable label while the chosen strategy remains authoritative: id=%d strategy=%s visible=%s text=%s" % [safe_plan_item_id, simulation.playbook_snapshot(0).get("strategy_preset_id", ""), active_playbook_button.visible, active_playbook_button.text],
-		failures,
-	)
-	var advanced_playbook := simulation.playbook_snapshot(0)
-	var opening_eggs := simulation.eggs_today
-	simulation.eggs_today = 3
-	office.call("_refresh_active_playbook_menu", advanced_playbook, 0)
-	var advanced_menu_map := office.get("_active_playbook_menu_map") as Dictionary
-	var intervention_ids: Array[String] = []
-	for option_value in advanced_menu_map.values():
-		if option_value is Dictionary and String((option_value as Dictionary).get("kind", "")) == "intervention":
-			intervention_ids.append(String((option_value as Dictionary).get("id", "")))
-	_check(
-		intervention_ids.size() == 3
-		and "ring_bell" in intervention_ids
-		and "coffee_run" in intervention_ids
-		and "emergency_review" in intervention_ids
-		and not bool((advanced_playbook.get("manager_intervention", {}) as Dictionary).get("used", true)),
-		"the compact filed-plan menu should surface all three one-per-shift manager interventions",
-		failures,
-	)
-	_check(
-		(advanced_playbook.get("display_sockets", []) as Array).size() == 3
-		and not (advanced_playbook.get("build_identity", {}) as Dictionary).is_empty()
-		and not (advanced_playbook.get("career_story", {}) as Dictionary).is_empty()
-		and advanced_menu_map.values().any(func(option: Variant) -> bool: return option is Dictionary and String((option as Dictionary).get("kind", "")) == "proposal"),
-		"the compact playbook should project fixed display sockets, build identity, a hen story, and one actionable proposal without adding another HUD panel",
-		failures,
-	)
-	simulation.eggs_today = opening_eggs
 	office.call("_refresh_active_playbook_menu", simulation.playbook_snapshot(-1), -1)
+	_check(
+		not active_playbook_button.visible
+		and active_playbook_button.disabled,
+		"retired PLAN menu should stay hidden and disabled during live shifts",
+		failures,
+	)
 	pause_toggle.pressed.emit()
 	await process_frame
 	var ticker_panel := office.get("_ticker_panel") as PanelContainer

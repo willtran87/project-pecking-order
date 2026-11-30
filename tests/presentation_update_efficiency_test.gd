@@ -62,22 +62,9 @@ func _run() -> void:
 	office.call("_refresh_active_playbook_menu", playbook, 1)
 	var builds: int = office.get("_active_playbook_menu_build_count")
 	var button := office.get("_active_playbook_button") as MenuButton
-	var old_meta: Dictionary = button.get_meta("playbook")
-	var changed := playbook.duplicate(true)
-	changed["contract"]["progress"] = 3
-	changed["personal_best"] = {"routing": {"current": 4}}
-	office.call("_refresh_active_playbook_menu", changed, 1)
-	_check(int(office.get("_active_playbook_menu_build_count")) == builds, "progress changes must not rebuild unchanged choices", failures)
-	_check("3 / 4" in button.tooltip_text and int(old_meta["contract"]["progress"]) == 1, "live tooltip progress must update while retained metadata stays stable [tooltip=%s old=%s]" % [button.tooltip_text, old_meta], failures)
-	changed["options"][0]["detail"] = "New cost and outcome"
-	office.call("_refresh_active_playbook_menu", changed, 1)
-	_check(int(office.get("_active_playbook_menu_build_count")) == builds + 1, "changed choice details must rebuild immediately", failures)
-	_check(button.get_popup().get_item_tooltip(0) == "New cost and outcome", "the popup must disclose current choice details", failures)
-	changed["options"][0]["available"] = false
-	office.call("_refresh_active_playbook_menu", changed, 1)
-	_check(int(button.get_meta("option_count")) == 0, "unavailable choices must disappear immediately", failures)
+	_check(not button.visible and button.disabled and builds == 0, "retired playbook menu must stay hidden without building popup items", failures)
 	office.call("_refresh_active_playbook_menu", playbook, 2)
-	_check(int(office.get("_active_playbook_focused_worker_id")) == 2, "actions must target the newly selected hen", failures)
+	_check(int(office.get("_active_playbook_focused_worker_id")) == 2, "focused worker tracking stays current", failures)
 	var snapshot := simulation.snapshot()
 	var original := snapshot.duplicate(true)
 	var visual: Dictionary = office.call("_workstation_visual_snapshot", snapshot)

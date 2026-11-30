@@ -148,12 +148,15 @@ func _run() -> void:
 	ready_snapshot["peck_assist"] = {"available": true}
 	feedback.apply_snapshot({"workers": [ready_snapshot], "upgrade_levels": {}})
 	feedback.set_work_progress_hover(-1)
-	_check(progress_caption.visible and progress_caption.text == "PECK", "an authoritative open window remains discoverable without hover", failures)
+	_check(not progress_caption.visible, "an open peck window must not float unhovered PECK text over pecking hens", failures)
+	feedback.set_work_progress_hover(7)
+	_check(progress_caption.visible and progress_caption.text == "42%", "hovering a pecking desk shows progress percentage without PECK text", failures)
+	feedback.set_work_progress_hover(-1)
 	feedback.apply_snapshot({
 		"workers": [working_snapshot], "upgrade_levels": {},
 		"routing_momentum": {"pace_active": true, "pace_multiplier": 1.15},
 	})
-	_check(not progress_caption.visible, "closing the peck window retires the unselected caption immediately", failures)
+	_check(not progress_caption.visible, "unhovered working rails keep their caption hidden", failures)
 	feedback.set_work_progress_hover(7)
 	_check(
 		progress_affordance != null and progress_affordance.visible

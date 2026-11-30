@@ -281,9 +281,6 @@ func _run() -> void:
 	_check(
 		shift_egg_goal_label != null
 		and not shift_egg_goal_label.visible
-		and (shift_egg_goal_label.text.ends_with("LEFT") or shift_egg_goal_label.text == "READY")
-		and "NEXT PAYOFF" in shift_egg_goal_label.tooltip_text
-		and shift_egg_goal_label.has_meta("payoff_countdown")
 		and shift_egg_goal_status != null
 		and String(shift_egg_goal_status.get_meta("semantic_icon", "")) == "egg"
 		and String(shift_egg_goal_status.get_meta("shape_language", "")) == "egg=shift quota"
@@ -301,7 +298,7 @@ func _run() -> void:
 		and "separate from Flockwatch score goals" in shift_quota_progress.tooltip_text
 		and shift_quota_progress.accessibility_name == shift_quota_progress.tooltip_text
 		and shift_quota_readout.accessibility_name == shift_quota_progress.tooltip_text,
-		"the primary quota should remain visible and distinct from score goals while the secondary payoff counter stays behind inspection: label=%s visible=%s readout=%s tooltip=%s label_tip=%s meta=%s icon=%s/%s/%s readout_vis=%s a11y=%s/%s" % [shift_egg_goal_label.text, shift_egg_goal_label.visible, shift_quota_readout.text, shift_quota_progress.tooltip_text, shift_egg_goal_label.tooltip_text, shift_egg_goal_label.has_meta("payoff_countdown"), shift_egg_goal_status.get_meta("semantic_icon", "") if shift_egg_goal_status else "", shift_egg_goal_status.get_meta("shape_language", "") if shift_egg_goal_status else "", shift_egg_goal_icon.is_visible_in_tree() if shift_egg_goal_icon else null, shift_quota_readout.is_visible_in_tree(), shift_quota_progress.accessibility_name == shift_quota_progress.tooltip_text, shift_quota_readout.accessibility_name],
+		"the primary quota should remain visible and distinct from score goals while the retired payoff counter stays hidden",
 		failures,
 	)
 	campaign_ui.show_active_campaign()
