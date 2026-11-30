@@ -2379,11 +2379,10 @@ func _apply_work_progress_affordance(station: StationVisual) -> void:
 	if station.work_progress_caption != null:
 		station.work_progress_caption.visible = (
 			station.work_progress_root.visible
-			and (station.work_progress_hovered or station.work_progress_selected or station.peck_assist_ready)
+			and (station.work_progress_hovered or station.work_progress_selected)
 		)
 		var caption := (
 			"LATE FILE" if station.claim_overdue else
-			"PECK" if station.peck_assist_ready else
 			"EGG READY" if station.state == STATE_LAYING else
 			"PAUSED" if station.work_progress_status == &"paused" else
 			"%d%%" % roundi(station.progress)
@@ -2391,8 +2390,7 @@ func _apply_work_progress_affordance(station: StationVisual) -> void:
 		if station.work_progress_caption.text != caption:
 			station.work_progress_caption.text = caption
 		station.work_progress_caption.modulate = (
-			COLOR_ALERT if station.claim_overdue else
-			COLOR_GOLDEN if station.peck_assist_ready else Color("e7f5ed")
+			COLOR_ALERT if station.claim_overdue else Color("e7f5ed")
 		)
 	var visible := (
 		station.work_progress_root != null

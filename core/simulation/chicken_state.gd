@@ -151,6 +151,8 @@ var automation_policy_unlocked: bool = false
 var partnership_partner_id: int = -1
 var partnership_style_id: StringName = &""
 var manually_routed: bool = false
+var desk_inbox_lanes: Array[StringName] = []
+var hand_sorted_active: bool = false
 var current_claim: ClaimState
 var morale: float = 74.0
 var fatigue: float = 8.0
@@ -355,10 +357,15 @@ func state_label() -> String:
 func snapshot(current_operational_minute: int = 0) -> Dictionary:
 	var temperament_id := default_temperament(id)
 	var temperament := TEMPERAMENT_DEFINITIONS.get(temperament_id, {}) as Dictionary
+	var inbox_strings: Array[String] = []
+	for inbox_lane in desk_inbox_lanes:
+		inbox_strings.append(String(inbox_lane))
 	return {
 		"id": id,
 		"name": display_name,
 		"desk_index": desk_index,
+		"desk_inbox_lanes": inbox_strings,
+		"hand_sorted_active": hand_sorted_active,
 		"skill": skill,
 		"accuracy": accuracy,
 		"specialty": specialty,

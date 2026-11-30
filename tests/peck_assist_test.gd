@@ -252,8 +252,8 @@ func _test_missed_window_resets_the_chain(failures: Array[String]) -> void:
 	if not missed_events.is_empty():
 		_check(int(missed_events[0].get("worker_id", -1)) == 0, "missed-window event should identify the working hen", failures)
 		_check(int(missed_events[0].get("claim_id", -1)) == missed_claim_id, "missed-window event should identify the exact claim", failures)
-	_check(simulation.peck_assist_streak == 0, "a genuinely missed claim must reset the live chain", failures)
-	_check(simulation.best_peck_assist_streak == 1, "a miss must not erase the best historical chain", failures)
+	_check(simulation.peck_assist_streak == 1, "passing an unclicked claim window must preserve earned peck streak", failures)
+	_check(simulation.best_peck_assist_streak == 1, "passing an unclicked claim window must preserve best historical chain", failures)
 	_check(StringName(simulation.peck_assist_status(0).get("window_state", &"")) == &"missed", "the missed claim should remain ineligible after crossing the boundary", failures)
 	_assert_rejected_atomic(simulation, 0, "window closed", "missed-claim attempt", failures)
 
@@ -261,8 +261,8 @@ func _test_missed_window_resets_the_chain(failures: Array[String]) -> void:
 	worker = _pick_up_next_claim(simulation, 0, failures)
 	worker.work_progress = DepartmentSimulation.PECK_ASSIST_IDEAL_PROGRESS
 	var restarted := simulation.perform_peck_assist(0)
-	_check(bool(restarted.get("accepted", false)), "the claim after a miss should accept a new stamp", failures)
-	_check(int(restarted.get("streak", -1)) == 1, "the claim after a miss should restart at x1 rather than continue the old chain", failures)
+	_check(bool(restarted.get("accepted", false)), "the claim after an unclicked window should accept a new stamp", failures)
+	_check(int(restarted.get("streak", -1)) == 2, "saving charges across routine claims should continue the active x2 peck chain", failures)
 
 
 func _test_assist_never_lays_and_clean_completion_adds_priority_credit(failures: Array[String]) -> void:

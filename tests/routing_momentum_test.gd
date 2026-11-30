@@ -128,6 +128,21 @@ func _run() -> void:
 		_best_fit_dispatch(restored, &"predator_loss", failures)
 		_check(recovery_receipts.size() == 1, "ordinary chain continuation must not replay recovery", failures)
 
+	var unclicked_probe := DepartmentSimulation.new(8135)
+	_best_fit_dispatch(unclicked_probe, &"nest_damage", failures)
+	_best_fit_dispatch(unclicked_probe, &"predator_loss", failures)
+	_check(unclicked_probe.select_directive(&"shell_assurance"), "unclicked-window probe should start the shift", failures)
+	unclicked_probe.set_worker_at_workstation(0, true)
+	unclicked_probe.advance_tick()
+	if unclicked_probe.workers[0].current_claim != null:
+		unclicked_probe.workers[0].work_progress = DepartmentSimulation.PECK_ASSIST_WINDOW_END
+		unclicked_probe.advance_tick()
+		_check(
+			unclicked_probe.routing_momentum_chain == 2,
+			"letting a routine claim pass without spending a Priority Peck charge must never break routing flow",
+			failures,
+		)
+
 	_test_golden_file_consumption(restored, failures)
 	if not failures.is_empty():
 		for failure in failures:

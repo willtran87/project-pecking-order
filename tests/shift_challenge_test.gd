@@ -122,16 +122,10 @@ func _run() -> void:
 		_check(not clock.interaction_hold_active() and clock.speed_index == 1, "cancel restores the player's pace")
 		_check(String(live.active_playbook.strategy_preset_id).is_empty() and live.revenue_cents == cash_before, "cancel does not spend or select a plan")
 		office.call("_open_shift_challenge_choices")
-		live_ui.more_actions_requested.emit()
-		await process_frame
-		await process_frame
-		_check((office.get("_active_playbook_button") as MenuButton).get_popup().visible and not live_ui.visible, "other manager actions remain reachable before choosing a plan")
-		(office.get("_active_playbook_button") as MenuButton).get_popup().hide()
-		office.call("_open_shift_challenge_choices")
 		live_ui.call("_select", 0)
 		live_ui.call("_commit")
 		_check(String(live.active_playbook.strategy_preset_id) == "fast" and not live_ui.visible and not clock.interaction_hold_active(), "confirm applies plan and releases pause")
-		_check((office.get("_active_playbook_button") as MenuButton).text.begins_with("PLAN") and (office.get("_active_playbook_button") as MenuButton).tooltip_text.contains("0 / 3"), "stable Plan entry exposes actual goal progress")
+		_check(not (office.get("_active_playbook_button") as MenuButton).visible, "retired Plan HUD button stays hidden")
 		clock.set_speed(0)
 		for lane: StringName in [&"nest_damage", &"predator_loss", &"appeals"]:
 			var candidates := live.dispatch_candidates(lane)
@@ -150,7 +144,7 @@ func _run() -> void:
 		for reward_view: ChickenView in (office.get("_worker_views") as Dictionary).values():
 			_check(reward_view.expression_snapshot().last_reaction == "proud", "a real fund reward gives the employed flock an earned reaction")
 		office.call("_refresh_active_playbook_menu", live.playbook_snapshot(0), 0)
-		_check((office.get("_active_playbook_button") as MenuButton).text == "PLAN [Q]" and (office.get("_active_playbook_button") as MenuButton).tooltip_text.contains("Reward claimed"), "menu refresh keeps navigation stable and the earned reward in its detail")
+		_check(not (office.get("_active_playbook_button") as MenuButton).visible, "menu refresh keeps the retired Plan HUD button hidden")
 	office.queue_free()
 	await process_frame
 	if failures.is_empty():

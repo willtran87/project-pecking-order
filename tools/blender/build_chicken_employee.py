@@ -354,15 +354,30 @@ def consolidate_accessory_group(objects: list[bpy.types.Object]) -> list[bpy.typ
 
 
 def create_wedge_beak(material: bpy.types.Material, detail: bpy.types.Material) -> bpy.types.Object:
-    # Rounded upper/lower mandibles leave a fine mouth line. The tip still
-    # meets the existing BeakTarget, keeping the authored peck contact exact.
+    # Gently arched galliform culmen and tucked lower mandible leave a crisp
+    # mouth line while keeping the exact BeakTarget contact point.
     parts = []
     for name, stations in [
-        ("UpperBeak", [(-0.355, .103, 1.354, .056, .008), (-0.455, .073, 1.350, .035, .006), (-0.575, .003, 1.350, .003, .002)]),
-        ("LowerBeak", [(-0.360, .086, 1.334, .005, .032), (-0.450, .055, 1.334, .005, .020), (-0.552, .004, 1.342, .002, .002)]),
+        (
+            "UpperBeak",
+            [
+                (-0.352, 0.106, 1.358, 0.062, 0.008),
+                (-0.422, 0.084, 1.362, 0.048, 0.006),
+                (-0.502, 0.048, 1.357, 0.026, 0.004),
+                (-0.575, 0.003, 1.348, 0.004, 0.002),
+            ],
+        ),
+        (
+            "LowerBeak",
+            [
+                (-0.358, 0.086, 1.334, 0.005, 0.034),
+                (-0.455, 0.052, 1.335, 0.004, 0.020),
+                (-0.552, 0.004, 1.342, 0.002, 0.002),
+            ],
+        ),
     ]:
         vertices = []
-        segments = 12
+        segments = 14
         for y, width, z, upper, lower in stations:
             for index in range(segments):
                 angle = math.tau * index / segments
@@ -383,7 +398,7 @@ def create_wedge_beak(material: bpy.types.Material, detail: bpy.types.Material) 
             polygon.use_smooth = True
         parts.append(obj)
     for side in (-1, 1):
-        nostril = ellipsoid(f"Nostril_{side}", (side * .061, -.426, 1.382), (.014, .017, .005), segments=12, rings=8)
+        nostril = ellipsoid(f"Nostril_{side}", (side * .058, -.426, 1.386), (.014, .018, .005), segments=12, rings=8)
         nostril.data.materials.append(detail)
         parts.append(nostril)
     return join_parts(parts, "Beak")
@@ -391,29 +406,26 @@ def create_wedge_beak(material: bpy.types.Material, detail: bpy.types.Material) 
 
 def create_body(materials: list[bpy.types.Material]) -> bpy.types.Object:
     parts = [
-        # Primary pear-shaped torso, generous breast, and round rear.  All
-        # following feather forms overlap these masses before voxel union, so
-        # the final character remains one genuinely connected soft shell.
-        ellipsoid("TorsoMass", (0.0, 0.020, 0.835), (0.380, 0.430, 0.535)),
-        ellipsoid("BreastMass", (0.0, -0.220, 0.815), (0.360, 0.325, 0.455)),
-        ellipsoid("RumpMass", (0.0, 0.225, 0.845), (0.355, 0.325, 0.410)),
-        # Low feather trousers visually carry the body into each supporting
-        # leg instead of ending in an unsupported spherical belly.
+        # Primary pear-shaped torso, generous breast, saddle cushion, and round rear.
+        ellipsoid("TorsoMass", (0.0, 0.020, 0.835), (0.378, 0.430, 0.535)),
+        ellipsoid("BreastMass", (0.0, -0.224, 0.815), (0.358, 0.330, 0.458)),
+        ellipsoid("RumpMass", (0.0, 0.228, 0.850), (0.352, 0.330, 0.415)),
+        ellipsoid("SaddleCushion", (0.0, 0.165, 1.015), (0.285, 0.265, 0.225), (-0.18, 0.0, 0.0)),
+        # Low feather trousers visually carry the body into each supporting leg.
         ellipsoid("HaunchL", (-0.180, 0.020, 0.455), (0.198, 0.225, 0.205)),
         ellipsoid("HaunchR", (0.180, 0.020, 0.455), (0.198, 0.225, 0.205)),
         ellipsoid("BellySkirt", (0.0, -0.055, 0.465), (0.325, 0.300, 0.185)),
-        # A deep short neck, asymmetric cheek puffs, and a scalloped ruff make
-        # the face cozy while avoiding the disconnected 'snowman' profile.
+        # Deep short neck, expressive supraorbital brow ridges, cheek puffs, and ruff.
         ellipsoid("NeckMass", (0.0, -0.045, 1.205), (0.285, 0.300, 0.315)),
-        ellipsoid("HeadMass", (0.0, -0.125, 1.425), (0.295, 0.305, 0.275)),
-        ellipsoid("CheekL", (-0.165, -0.285, 1.335), (0.145, 0.145, 0.150)),
-        ellipsoid("CheekR", (0.165, -0.285, 1.335), (0.145, 0.145, 0.150)),
+        ellipsoid("HeadMass", (0.0, -0.125, 1.428), (0.294, 0.306, 0.278)),
+        ellipsoid("BrowRidgeL", (-0.108, -0.348, 1.535), (0.088, 0.074, 0.052), (0.10, 0.08, -0.18)),
+        ellipsoid("BrowRidgeR", (0.108, -0.348, 1.535), (0.088, 0.074, 0.052), (0.10, -0.08, 0.18)),
+        ellipsoid("CheekL", (-0.165, -0.288, 1.338), (0.146, 0.148, 0.152)),
+        ellipsoid("CheekR", (0.165, -0.288, 1.338), (0.146, 0.148, 0.152)),
         ellipsoid("RuffL", (-0.155, -0.190, 1.165), (0.155, 0.155, 0.170), (0.06, 0.0, 0.14)),
         ellipsoid("RuffC", (0.0, -0.225, 1.130), (0.175, 0.165, 0.185)),
         ellipsoid("RuffR", (0.155, -0.190, 1.165), (0.155, 0.155, 0.170), (0.06, 0.0, -0.14)),
     ]
-    # Small overlapping cheek/neck tufts add a feathered outline while remaining
-    # part of the single watertight shell and its existing deformation rig.
     for side in (-1, 1):
         for row in range(3):
             parts.append(ellipsoid(
@@ -421,20 +433,23 @@ def create_body(materials: list[bpy.types.Material]) -> bpy.types.Object:
                 (side * (0.232 + row * 0.018), -0.156 + row * 0.028, 1.205 - row * 0.075),
                 (0.082, 0.130, 0.095), (0.08, side * 0.25, side * 0.16), 20, 12,
             ))
-    body = join_and_remesh(parts, "Feather_Torso", voxel_size=0.014, target_triangles=8200)
-    # Shallow overlapping feather scallops sculpt the breast rather than adding
-    # floating pieces. Soft baked shading survives the web renderer and overview.
+    body = join_and_remesh(parts, "Feather_Torso", voxel_size=0.0135, target_triangles=8400)
+    # Layered breast, neck-hackle, and back-saddle scallops with warm top-lit AO.
     plumage = body.data.color_attributes.new(name="Plumage", type="FLOAT_COLOR", domain="POINT")
     for vertex in body.data.vertices:
         p = vertex.co.copy()
-        front = smoothstep(0.22, 0.39, -p.y)
-        breast = front * smoothstep(0.47, 0.62, p.z) * (1.0 - smoothstep(1.03, 1.20, p.z))
+        front = smoothstep(0.20, 0.39, -p.y)
+        back = smoothstep(0.14, 0.34, p.y)
+        breast = front * smoothstep(0.46, 0.62, p.z) * (1.0 - smoothstep(1.04, 1.22, p.z))
+        saddle = back * smoothstep(0.68, 0.84, p.z) * (1.0 - smoothstep(1.08, 1.24, p.z))
         angle = math.atan2(p.x, -p.y + 0.05)
-        scallop = math.sin(p.z * 49.0 + 1.4 * math.cos(angle * 13.0))
-        vertex.co += vertex.normal * (breast * 0.009 * scallop)
-        underside = 0.84 + 0.16 * smoothstep(0.36, 1.42, p.z)
-        shade = underside * (1.0 - breast * (0.045 + 0.045 * scallop))
-        plumage.data[vertex.index].color = (shade, shade, shade, 1.0)
+        scallop = math.sin(p.z * 48.0 + 1.5 * math.cos(angle * 13.0))
+        saddle_wave = math.sin(p.z * 38.0 + math.cos(p.x * 18.0) * 1.4)
+        vertex.co += vertex.normal * (breast * 0.010 * scallop + saddle * 0.007 * saddle_wave)
+        vertical_light = 0.80 + 0.20 * smoothstep(0.34, 1.48, p.z)
+        crown_warmth = 1.0 + 0.04 * smoothstep(1.15, 1.55, p.z)
+        shade = min(1.0, vertical_light * crown_warmth * (1.0 - breast * (0.05 + 0.05 * scallop) - saddle * (0.03 + 0.03 * saddle_wave)))
+        plumage.data[vertex.index].color = (shade, shade * 0.99, shade * 0.97, 1.0)
     body.data.update()
     for material in materials:
         body.data.materials.append(material)
@@ -494,14 +509,29 @@ def create_leg(name: str, material: bpy.types.Material, claw_material: bpy.types
 
 def create_comb(material: bpy.types.Material) -> bpy.types.Object:
     parts = [
-        ellipsoid("CombFront", (0.0, -0.150, 1.655), (0.054, 0.075, 0.095), segments=20, rings=12),
-        ellipsoid("CombCrown", (0.0, -0.080, 1.705), (0.060, 0.080, 0.135), segments=20, rings=12),
-        ellipsoid("CombMiddle", (0.0, 0.000, 1.690), (0.060, 0.082, 0.125), segments=20, rings=12),
-        ellipsoid("CombBack", (0.0, 0.080, 1.645), (0.054, 0.080, 0.095), segments=20, rings=12),
+        ellipsoid("CombFront", (0.0, -0.165, 1.650), (0.048, 0.062, 0.092), (-0.12, 0.0, 0.0), 20, 12),
+        ellipsoid("CombPeakA", (0.0, -0.105, 1.702), (0.052, 0.064, 0.126), (-0.05, 0.0, 0.0), 20, 12),
+        ellipsoid("CombCrown", (0.0, -0.035, 1.732), (0.056, 0.068, 0.148), (0.02, 0.0, 0.0), 20, 12),
+        ellipsoid("CombPeakB", (0.0, 0.038, 1.710), (0.052, 0.066, 0.132), (0.10, 0.0, 0.0), 20, 12),
+        ellipsoid("CombBack", (0.0, 0.105, 1.662), (0.046, 0.068, 0.098), (0.20, 0.0, 0.0), 20, 12),
     ]
-    comb = join_and_remesh(parts, "Comb", voxel_size=0.008, target_triangles=380)
+    comb = join_and_remesh(parts, "Comb", voxel_size=0.0075, target_triangles=460)
     comb.data.materials.append(material)
     return comb
+
+
+def create_wattles(material: bpy.types.Material) -> bpy.types.Object:
+    """Twin teardrop chin wattles beneath the lower mandible."""
+    parts = [
+        ellipsoid("Wattle_L", (-0.044, -0.392, 1.258), (0.030, 0.038, 0.068), (0.12, 0.0, 0.10), 16, 10),
+        ellipsoid("Wattle_R", (0.044, -0.392, 1.258), (0.030, 0.038, 0.068), (0.12, 0.0, -0.10), 16, 10),
+    ]
+    wattles = join_parts(parts, "Wattles")
+    for polygon in wattles.data.polygons:
+        polygon.use_smooth = True
+    wattles.data.materials.clear()
+    wattles.data.materials.append(material)
+    return wattles
 
 
 def create_bow_tie(material: bpy.types.Material) -> bpy.types.Object:
@@ -999,21 +1029,21 @@ def create_articulated_wing(
     covert_material: bpy.types.Material,
     flight_material: bpy.types.Material,
 ) -> bpy.types.Object:
-    """Create a separate three-feather fan hinged from the shoulder bone."""
+    """Create a layered seven-feather fan hinged from the shoulder bone."""
     suffix = "L" if side < 0 else "R"
     x = float(side)
-    # Each feather is deliberately separate geometry. Together they read as a
-    # wing fan while keeping clear air around the body and a single hinge point.
+    # Layered shoulder alula, upper/lower coverts, secondary fan, and four
+    # tapered primary flight feathers read clearly when folded or spread wide.
     coverts = [
-        # Rounded covert anchors the wing visually at the hinge, then three
-        # increasingly narrow flight feathers form the familiar chicken fan.
-        wing_plume(f"Wing{suffix}_Covert", (x * 0.418, 0.030, 0.842), (0.052, 0.135, 0.200), (0.08, 0.0, -x * 0.08), 20, 12),
-        wing_plume(f"Wing{suffix}_Secondary", (x * 0.452, 0.068, 0.755), (0.044, 0.125, 0.190), (0.13, 0.0, -x * 0.10), 18, 10),
+        wing_plume(f"Wing{suffix}_Alula", (x * 0.398, -0.045, 0.895), (0.044, 0.098, 0.145), (0.02, 0.0, -x * 0.06), 16, 10),
+        wing_plume(f"Wing{suffix}_CovertUpper", (x * 0.422, 0.024, 0.848), (0.054, 0.142, 0.205), (0.08, 0.0, -x * 0.09), 20, 12),
+        wing_plume(f"Wing{suffix}_CovertLower", (x * 0.454, 0.068, 0.762), (0.046, 0.132, 0.195), (0.14, 0.0, -x * 0.11), 18, 10),
     ]
     primaries = [
-        wing_plume(f"Wing{suffix}_PrimaryA", (x * 0.478, 0.115, 0.685), (0.034, 0.098, 0.205), (0.20, 0.0, -x * 0.13), 18, 10),
-        wing_plume(f"Wing{suffix}_PrimaryB", (x * 0.495, 0.168, 0.620), (0.030, 0.083, 0.175), (0.28, 0.0, -x * 0.16), 18, 10),
-        wing_plume(f"Wing{suffix}_PrimaryC", (x * 0.500, 0.210, 0.568), (0.026, 0.068, 0.140), (0.36, 0.0, -x * 0.18), 16, 8),
+        wing_plume(f"Wing{suffix}_Secondary", (x * 0.474, 0.108, 0.704), (0.036, 0.106, 0.212), (0.19, 0.0, -x * 0.13), 18, 10),
+        wing_plume(f"Wing{suffix}_PrimaryA", (x * 0.490, 0.152, 0.648), (0.032, 0.094, 0.198), (0.26, 0.0, -x * 0.16), 18, 10),
+        wing_plume(f"Wing{suffix}_PrimaryB", (x * 0.502, 0.196, 0.594), (0.028, 0.080, 0.172), (0.33, 0.0, -x * 0.18), 16, 10),
+        wing_plume(f"Wing{suffix}_PrimaryC", (x * 0.508, 0.236, 0.544), (0.024, 0.066, 0.142), (0.41, 0.0, -x * 0.20), 16, 8),
     ]
     for feather in coverts:
         feather.data.materials.append(covert_material)
@@ -1041,13 +1071,15 @@ def create_wing_pivot(side: int, material: bpy.types.Material) -> bpy.types.Obje
 
 
 def create_tail_fan(pivot: bpy.types.Object, material: bpy.types.Material) -> list[bpy.types.Object]:
-    """Build a cozy five-feather tail as a separate pivoted fan."""
+    """Build a sculpted seven-feather tail as a separate pivoted fan."""
     parts = [
-        ellipsoid("TailFeather_Center", (0.0, 0.440, 1.000), (0.090, 0.245, 0.135), (0.52, 0.0, 0.0), 16, 10),
-        ellipsoid("TailFeather_InnerL", (-0.085, 0.430, 0.965), (0.076, 0.225, 0.125), (0.46, 0.08, -0.05), 16, 10),
-        ellipsoid("TailFeather_InnerR", (0.085, 0.430, 0.965), (0.076, 0.225, 0.125), (0.46, -0.08, 0.05), 16, 10),
-        ellipsoid("TailFeather_OuterL", (-0.155, 0.395, 0.915), (0.064, 0.195, 0.108), (0.36, 0.16, -0.08), 14, 8),
-        ellipsoid("TailFeather_OuterR", (0.155, 0.395, 0.915), (0.064, 0.195, 0.108), (0.36, -0.16, 0.08), 14, 8),
+        wing_plume("TailFeather_Center", (0.0, 0.455, 1.028), (0.072, 0.255, 0.158), (0.56, 0.0, 0.0), 16, 10),
+        wing_plume("TailFeather_MidL", (-0.058, 0.446, 1.002), (0.066, 0.238, 0.148), (0.51, 0.06, -0.04), 16, 10),
+        wing_plume("TailFeather_MidR", (0.058, 0.446, 1.002), (0.066, 0.238, 0.148), (0.51, -0.06, 0.04), 16, 10),
+        wing_plume("TailFeather_InnerL", (-0.112, 0.426, 0.962), (0.060, 0.218, 0.134), (0.45, 0.12, -0.08), 16, 10),
+        wing_plume("TailFeather_InnerR", (0.112, 0.426, 0.962), (0.060, 0.218, 0.134), (0.45, -0.12, 0.08), 16, 10),
+        wing_plume("TailFeather_OuterL", (-0.168, 0.394, 0.912), (0.052, 0.188, 0.114), (0.36, 0.19, -0.12), 14, 8),
+        wing_plume("TailFeather_OuterR", (0.168, 0.394, 0.912), (0.052, 0.188, 0.114), (0.36, -0.19, 0.12), 14, 8),
     ]
     for feather in parts:
         feather.data.materials.append(material)
@@ -1119,57 +1151,153 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
         armature,
         "Chicken_Idle",
         [
-            (1, {}),
-            # A slow, planted breathing cycle.  The torso expands around the
-            # chest bone while the feet stay completely still; head and wing
-            # easing make the inhale read through the whole silhouette.
+            (1, {
+                "wing_L": {"rotation": (0.02, 0.0, 0.04)},
+                "wing_R": {"rotation": (0.02, 0.0, -0.04)},
+            }),
+            # A slow, planted breathing cycle with a gentle wing settle/ruffle
+            # so idle hens and roosters visibly actuate their wings.
             (18, {
                 "chest": {"location": (0.0, 0.0, 0.006), "scale": (1.014, 1.010, 1.022)},
                 "head": {"location": (0.0, 0.0, 0.007), "rotation": (0.014, -0.035, -0.010)},
-                "wing_L": {"rotation": (0.0, 0.0, -0.010)},
-                "wing_R": {"rotation": (0.0, 0.0, 0.010)},
+                "wing_L": {"rotation": (0.05, 0.02, 0.13)},
+                "wing_R": {"rotation": (0.05, -0.02, -0.13)},
+                "wing_L_tip": {"rotation": (0.03, 0.0, 0.08)},
+                "wing_R_tip": {"rotation": (0.03, 0.0, -0.08)},
             }),
             (36, {
                 "chest": {"location": (0.0, 0.0, 0.012), "scale": (1.026, 1.018, 1.040)},
                 "head": {"location": (0.0, 0.0, 0.014), "rotation": (0.020, 0.018, 0.016)},
-                "wing_L": {"rotation": (0.0, 0.0, -0.020)},
-                "wing_R": {"rotation": (0.0, 0.0, 0.020)},
+                "wing_L": {"rotation": (0.08, 0.03, 0.22)},
+                "wing_R": {"rotation": (0.08, -0.03, -0.22)},
+                "wing_L_tip": {"rotation": (0.05, 0.0, 0.14)},
+                "wing_R_tip": {"rotation": (0.05, 0.0, -0.14)},
             }),
             (54, {
                 "chest": {"location": (0.0, 0.0, 0.004), "scale": (1.010, 1.008, 1.016)},
                 "head": {"location": (0.0, 0.0, 0.004), "rotation": (0.004, 0.035, -0.008)},
-                "wing_L": {"rotation": (0.0, 0.0, -0.006)},
-                "wing_R": {"rotation": (0.0, 0.0, 0.006)},
+                "wing_L": {"rotation": (0.03, 0.0, 0.07)},
+                "wing_R": {"rotation": (0.03, 0.0, -0.07)},
+                "wing_L_tip": {"rotation": (0.02, 0.0, 0.04)},
+                "wing_R_tip": {"rotation": (0.02, 0.0, -0.04)},
             }),
-            (72, {
-                "chest": {"location": (0.0, 0.0, 0.008), "scale": (1.018, 1.012, 1.028)},
-                "head": {"location": (0.0, 0.0, 0.009), "rotation": (0.010, -0.025, 0.010)},
-                "wing_L": {"rotation": (0.0, 0.0, -0.013)},
-                "wing_R": {"rotation": (0.0, 0.0, 0.013)},
+            (66, {
+                "chest": {"location": (0.0, 0.0, 0.010), "scale": (1.020, 1.014, 1.030)},
+                "head": {"location": (0.0, 0.0, 0.010), "rotation": (-0.015, -0.028, 0.012)},
+                "wing_L": {"rotation": (-0.04, 0.04, 0.30)},
+                "wing_R": {"rotation": (-0.04, -0.04, -0.30)},
+                "wing_L_tip": {"rotation": (0.06, 0.0, 0.19)},
+                "wing_R_tip": {"rotation": (0.06, 0.0, -0.19)},
             }),
-            (96, {}),
+            (78, {
+                "chest": {"location": (0.0, 0.0, 0.006), "scale": (1.012, 1.008, 1.018)},
+                "head": {"location": (0.0, 0.0, 0.006), "rotation": (0.010, -0.015, 0.006)},
+                "wing_L": {"rotation": (0.04, 0.0, 0.10)},
+                "wing_R": {"rotation": (0.04, 0.0, -0.10)},
+            }),
+            (96, {
+                "wing_L": {"rotation": (0.02, 0.0, 0.04)},
+                "wing_R": {"rotation": (0.02, 0.0, -0.04)},
+            }),
         ],
     )
     walk = create_action(
         armature,
         "Chicken_Walk",
         [
-            (1, {"leg_L": {"rotation": (0.48, 0.0, 0.0)}, "leg_R": {"rotation": (-0.48, 0.0, 0.0)}, "chest": {"rotation": (0.0, 0.0, -0.045)}, "wing_L": {"rotation": (0.0, 0.0, -0.035)}}),
-            (7, {"root": {"location": (0.0, 0.0, 0.038)}, "head": {"rotation": (0.060, -0.035, 0.0)}}),
-            (13, {"leg_L": {"rotation": (-0.48, 0.0, 0.0)}, "leg_R": {"rotation": (0.48, 0.0, 0.0)}, "chest": {"rotation": (0.0, 0.0, 0.045)}, "wing_R": {"rotation": (0.0, 0.0, 0.035)}}),
-            (19, {"root": {"location": (0.0, 0.0, 0.038)}, "head": {"rotation": (0.060, 0.035, 0.0)}}),
-            (25, {"leg_L": {"rotation": (0.48, 0.0, 0.0)}, "leg_R": {"rotation": (-0.48, 0.0, 0.0)}, "chest": {"rotation": (0.0, 0.0, -0.045)}, "wing_L": {"rotation": (0.0, 0.0, -0.035)}}),
+            (1, {
+                "leg_L": {"rotation": (0.52, 0.0, 0.0)},
+                "leg_R": {"rotation": (-0.52, 0.0, 0.0)},
+                "chest": {"rotation": (0.03, 0.0, -0.055)},
+                "wing_L": {"rotation": (-0.16, 0.05, 0.34)},
+                "wing_R": {"rotation": (0.14, -0.04, -0.16)},
+                "wing_L_tip": {"rotation": (-0.08, 0.0, 0.22)},
+                "wing_R_tip": {"rotation": (0.06, 0.0, -0.10)},
+            }),
+            (7, {
+                "root": {"location": (0.0, 0.0, 0.042)},
+                "head": {"rotation": (0.095, -0.035, 0.0)},
+                "wing_L": {"rotation": (0.04, 0.02, 0.24)},
+                "wing_R": {"rotation": (0.04, -0.02, -0.24)},
+                "wing_L_tip": {"rotation": (0.04, 0.0, 0.15)},
+                "wing_R_tip": {"rotation": (0.04, 0.0, -0.15)},
+            }),
+            (13, {
+                "leg_L": {"rotation": (-0.52, 0.0, 0.0)},
+                "leg_R": {"rotation": (0.52, 0.0, 0.0)},
+                "chest": {"rotation": (0.03, 0.0, 0.055)},
+                "wing_L": {"rotation": (0.14, 0.04, 0.16)},
+                "wing_R": {"rotation": (-0.16, -0.05, -0.34)},
+                "wing_L_tip": {"rotation": (0.06, 0.0, 0.10)},
+                "wing_R_tip": {"rotation": (-0.08, 0.0, -0.22)},
+            }),
+            (19, {
+                "root": {"location": (0.0, 0.0, 0.042)},
+                "head": {"rotation": (0.095, 0.035, 0.0)},
+                "wing_L": {"rotation": (0.04, 0.02, 0.24)},
+                "wing_R": {"rotation": (0.04, -0.02, -0.24)},
+                "wing_L_tip": {"rotation": (0.04, 0.0, 0.15)},
+                "wing_R_tip": {"rotation": (0.04, 0.0, -0.15)},
+            }),
+            (25, {
+                "leg_L": {"rotation": (0.52, 0.0, 0.0)},
+                "leg_R": {"rotation": (-0.52, 0.0, 0.0)},
+                "chest": {"rotation": (0.03, 0.0, -0.055)},
+                "wing_L": {"rotation": (-0.16, 0.05, 0.34)},
+                "wing_R": {"rotation": (0.14, -0.04, -0.16)},
+                "wing_L_tip": {"rotation": (-0.08, 0.0, 0.22)},
+                "wing_R_tip": {"rotation": (0.06, 0.0, -0.10)},
+            }),
         ],
     )
     peck = create_action(
         armature,
         "Chicken_Peck",
         [
-            (1, {}),
-            (8, {"chest": {"rotation": (0.08, 0.0, 0.0)}, "head": {"rotation": (0.25, 0.0, 0.0)}}),
-            (12, {"chest": {"rotation": (0.12, 0.0, 0.0)}, "head": {"rotation": (0.40, 0.0, 0.0)}}),
-            (18, {"chest": {"rotation": (0.06, 0.0, 0.0)}, "head": {"rotation": (0.18, 0.0, 0.0)}}),
-            (28, {}),
+            (1, {
+                "wing_L": {"rotation": (0.06, 0.03, 0.12)},
+                "wing_R": {"rotation": (0.06, -0.03, -0.12)},
+                "wing_L_tip": {"rotation": (0.04, 0.0, 0.08)},
+                "wing_R_tip": {"rotation": (0.04, 0.0, -0.08)},
+            }),
+            (6, {
+                "chest": {"rotation": (0.04, 0.0, 0.0)},
+                "head": {"rotation": (0.10, 0.0, 0.0)},
+                "wing_L": {"rotation": (-0.10, -0.04, 0.44)},
+                "wing_R": {"rotation": (-0.10, 0.04, -0.44)},
+                "wing_L_tip": {"rotation": (-0.05, 0.0, 0.28)},
+                "wing_R_tip": {"rotation": (-0.05, 0.0, -0.28)},
+            }),
+            (9, {
+                "chest": {"rotation": (0.09, 0.0, 0.0)},
+                "head": {"rotation": (0.28, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.16, 0.08, 0.64)},
+                "wing_R": {"rotation": (0.16, -0.08, -0.64)},
+                "wing_L_tip": {"rotation": (0.12, 0.05, 0.40)},
+                "wing_R_tip": {"rotation": (0.12, -0.05, -0.40)},
+            }),
+            (12, {
+                "chest": {"rotation": (0.12, 0.0, 0.0)},
+                "head": {"rotation": (0.40, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.28, 0.12, 0.52)},
+                "wing_R": {"rotation": (0.28, -0.12, -0.52)},
+                "wing_L_tip": {"rotation": (0.22, 0.08, 0.34)},
+                "wing_R_tip": {"rotation": (0.22, -0.08, -0.34)},
+            }),
+            (18, {
+                "chest": {"rotation": (0.06, 0.0, 0.0)},
+                "head": {"rotation": (0.18, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.12, 0.04, 0.28)},
+                "wing_R": {"rotation": (0.12, -0.04, -0.28)},
+                "wing_L_tip": {"rotation": (0.08, 0.0, 0.18)},
+                "wing_R_tip": {"rotation": (0.08, 0.0, -0.18)},
+            }),
+            (28, {
+                "wing_L": {"rotation": (0.06, 0.03, 0.12)},
+                "wing_R": {"rotation": (0.06, -0.03, -0.12)},
+                "wing_L_tip": {"rotation": (0.04, 0.0, 0.08)},
+                "wing_R_tip": {"rotation": (0.04, 0.0, -0.08)},
+            }),
         ],
     )
     flap = create_action(
@@ -1224,8 +1352,26 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
         "Chicken_Sit",
         [
             (1, {}),
-            (18, {"root": {"location": (0.0, 0.0, -0.110)}, "leg_L": {"rotation": (-1.05, 0.0, 0.0)}, "leg_R": {"rotation": (-1.05, 0.0, 0.0)}, "chest": {"rotation": (0.08, 0.0, 0.0)}}),
-            (36, {"root": {"location": (0.0, 0.0, -0.110)}, "leg_L": {"rotation": (-1.05, 0.0, 0.0)}, "leg_R": {"rotation": (-1.05, 0.0, 0.0)}, "chest": {"rotation": (0.08, 0.0, 0.0)}}),
+            (18, {
+                "root": {"location": (0.0, 0.0, -0.110)},
+                "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
+                "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
+                "chest": {"rotation": (0.08, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.08, 0.03, 0.14)},
+                "wing_R": {"rotation": (0.08, -0.03, -0.14)},
+                "wing_L_tip": {"rotation": (0.05, 0.0, 0.09)},
+                "wing_R_tip": {"rotation": (0.05, 0.0, -0.09)},
+            }),
+            (36, {
+                "root": {"location": (0.0, 0.0, -0.110)},
+                "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
+                "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
+                "chest": {"rotation": (0.08, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.08, 0.03, 0.14)},
+                "wing_R": {"rotation": (0.08, -0.03, -0.14)},
+                "wing_L_tip": {"rotation": (0.05, 0.0, 0.09)},
+                "wing_R_tip": {"rotation": (0.05, 0.0, -0.09)},
+            }),
         ],
     )
     lay = create_action(
@@ -1237,13 +1383,17 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
                 "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
                 "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
                 "chest": {"rotation": (0.08, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.08, 0.03, 0.14)},
+                "wing_R": {"rotation": (0.08, -0.03, -0.14)},
             }),
             (8, {
                 "root": {"location": (0.0, 0.025, -0.145), "scale": (1.025, 1.025, 0.955)},
                 "chest": {"rotation": (0.12, 0.0, -0.035), "scale": (1.035, 1.035, 0.960)},
                 "head": {"rotation": (-0.10, -0.10, 0.0)},
-                "wing_L": {"rotation": (0.0, 0.0, -0.12)},
-                "wing_R": {"rotation": (0.0, 0.0, 0.12)},
+                "wing_L": {"rotation": (0.10, 0.0, 0.42)},
+                "wing_R": {"rotation": (0.10, 0.0, -0.42)},
+                "wing_L_tip": {"rotation": (0.06, 0.0, 0.26)},
+                "wing_R_tip": {"rotation": (0.06, 0.0, -0.26)},
                 "leg_L": {"rotation": (-1.15, 0.0, 0.0)},
                 "leg_R": {"rotation": (-1.15, 0.0, 0.0)},
             }),
@@ -1251,8 +1401,10 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
                 "root": {"location": (0.0, 0.050, -0.175), "scale": (1.045, 1.045, 0.920)},
                 "chest": {"rotation": (0.16, 0.0, 0.040), "scale": (1.050, 1.050, 0.930)},
                 "head": {"rotation": (-0.18, 0.12, -0.035)},
-                "wing_L": {"rotation": (0.0, 0.0, -0.20)},
-                "wing_R": {"rotation": (0.0, 0.0, 0.20)},
+                "wing_L": {"rotation": (0.16, -0.05, 0.72)},
+                "wing_R": {"rotation": (0.16, 0.05, -0.72)},
+                "wing_L_tip": {"rotation": (0.10, 0.0, 0.44)},
+                "wing_R_tip": {"rotation": (0.10, 0.0, -0.44)},
                 "leg_L": {"rotation": (-1.20, 0.0, 0.0)},
                 "leg_R": {"rotation": (-1.20, 0.0, 0.0)},
             }),
@@ -1260,8 +1412,20 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
                 "root": {"location": (0.0, 0.020, -0.125), "scale": (0.985, 0.985, 1.035)},
                 "chest": {"rotation": (0.05, 0.0, 0.0), "scale": (0.990, 0.990, 1.035)},
                 "head": {"rotation": (0.10, 0.0, 0.0)},
-                "wing_L": {"rotation": (0.0, 0.0, -0.08)},
-                "wing_R": {"rotation": (0.0, 0.0, 0.08)},
+                "wing_L": {"rotation": (-0.06, 0.06, 0.88)},
+                "wing_R": {"rotation": (-0.06, -0.06, -0.88)},
+                "wing_L_tip": {"rotation": (0.08, 0.0, 0.52)},
+                "wing_R_tip": {"rotation": (0.08, 0.0, -0.52)},
+                "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
+                "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
+            }),
+            (29, {
+                "root": {"location": (0.0, 0.008, -0.115)},
+                "chest": {"rotation": (0.07, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.06, 0.0, 0.30)},
+                "wing_R": {"rotation": (0.06, 0.0, -0.30)},
+                "wing_L_tip": {"rotation": (0.04, 0.0, 0.18)},
+                "wing_R_tip": {"rotation": (0.04, 0.0, -0.18)},
                 "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
                 "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
             }),
@@ -1270,6 +1434,8 @@ def create_actions(armature: bpy.types.Object) -> dict[str, bpy.types.Action]:
                 "leg_L": {"rotation": (-1.05, 0.0, 0.0)},
                 "leg_R": {"rotation": (-1.05, 0.0, 0.0)},
                 "chest": {"rotation": (0.08, 0.0, 0.0)},
+                "wing_L": {"rotation": (0.08, 0.03, 0.14)},
+                "wing_R": {"rotation": (0.08, -0.03, -0.14)},
             }),
         ],
     )
@@ -1468,8 +1634,9 @@ def main() -> None:
 
     beak = create_wedge_beak(materials["beak"], materials["beak_detail"])
     comb = create_comb(materials["comb"])
+    wattles = create_wattles(materials["comb"])
     bow_tie = create_bow_tie(materials["tie"])
-    for accent in (beak, comb, bow_tie):
+    for accent in (beak, comb, wattles, bow_tie):
         accent.parent = body_pivot
 
     accessory_sets = [
@@ -1538,7 +1705,7 @@ def main() -> None:
     # The feather shell deforms with the armature, so every rigid facial piece
     # must follow the same head bone. Parenting them only to BodyPivot makes
     # the skinned face move underneath stationary eyes/beak/comb while pecking.
-    for facial_part in (*eyes, beak, comb):
+    for facial_part in (*eyes, beak, comb, wattles):
         parent_to_bone_keep_world(facial_part, armature, "head")
     parent_to_bone_keep_world(bow_tie, armature, "chest")
     for accessory_root in accessory_roots:
@@ -1565,7 +1732,7 @@ def main() -> None:
     right_validation = validate_mesh(right_leg)
     base_triangles = sum(
         triangle_count(obj)
-        for obj in (body, articulated_wing_left, articulated_wing_right, wing_pivot_left, wing_pivot_right, *tail_feathers, left_leg, right_leg, *eyes, beak, comb, bow_tie)
+        for obj in (body, articulated_wing_left, articulated_wing_right, wing_pivot_left, wing_pivot_right, *tail_feathers, left_leg, right_leg, *eyes, beak, comb, wattles, bow_tie)
     )
     accessory_triangles = {
         objects[0].name: sum(triangle_count(obj) for obj in objects[1:] if obj.type == "MESH")
@@ -1614,6 +1781,7 @@ def main() -> None:
         *eyes,
         beak,
         comb,
+        wattles,
         bow_tie,
         *accessory_objects,
         *sockets,

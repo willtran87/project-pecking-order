@@ -92,6 +92,7 @@ func _ready() -> void:
 ## "Fewer interruptions": present every aside as an ambient line that never
 ## blocks input or pauses the shift.
 var ambient_only := false
+var ambient_bottom_left := false
 
 
 func enqueue_dialogue(entry: Dictionary) -> bool:
@@ -397,21 +398,36 @@ func _apply_responsive_layout() -> void:
 			maxf(AMBIENT_HEIGHT, _panel.get_combined_minimum_size().y),
 			viewport_size.y - ambient_margin * 2.0,
 		)
-		_panel.anchor_left = 1.0
-		_panel.anchor_top = 1.0
-		_panel.anchor_right = 1.0
-		_panel.anchor_bottom = 1.0
-		_panel.offset_left = -ambient_margin - ambient_width
-		_panel.offset_right = -ambient_margin
-		_panel.offset_top = -ambient_margin - ambient_height
-		_panel.offset_bottom = -ambient_margin
-		# The bottom of the office contains the selected hen's live controls.
-		# Keep desktop chatter beside the guide, below the top management rail.
-		if viewport_size.x >= 1000.0 and viewport_size.y >= 600.0:
-			_panel.anchor_top = 0.0
-			_panel.anchor_bottom = 0.0
-			_panel.offset_top = 248.0
-			_panel.offset_bottom = 248.0 + ambient_height
+		if ambient_bottom_left and viewport_size.x >= 760.0:
+			var bl_width := minf(380.0, viewport_size.x * 0.34)
+			var bl_height := minf(
+				maxf(116.0, _panel.get_combined_minimum_size().y),
+				viewport_size.y - 96.0,
+			)
+			_panel.anchor_left = 0.0
+			_panel.anchor_top = 1.0
+			_panel.anchor_right = 0.0
+			_panel.anchor_bottom = 1.0
+			_panel.offset_left = ambient_margin
+			_panel.offset_right = ambient_margin + bl_width
+			_panel.offset_top = -68.0 - bl_height
+			_panel.offset_bottom = -68.0
+		else:
+			_panel.anchor_left = 1.0
+			_panel.anchor_top = 1.0
+			_panel.anchor_right = 1.0
+			_panel.anchor_bottom = 1.0
+			_panel.offset_left = -ambient_margin - ambient_width
+			_panel.offset_right = -ambient_margin
+			_panel.offset_top = -ambient_margin - ambient_height
+			_panel.offset_bottom = -ambient_margin
+			# The bottom of the office contains the selected hen's live controls.
+			# Keep desktop chatter beside the guide, below the top management rail.
+			if viewport_size.x >= 1000.0 and viewport_size.y >= 600.0:
+				_panel.anchor_top = 0.0
+				_panel.anchor_bottom = 0.0
+				_panel.offset_top = 248.0
+				_panel.offset_bottom = 248.0 + ambient_height
 		_row.columns = 1
 		_content_margin.add_theme_constant_override("margin_left", 14)
 		_content_margin.add_theme_constant_override("margin_right", 14)
