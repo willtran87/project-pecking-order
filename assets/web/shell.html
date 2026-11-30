@@ -193,14 +193,14 @@ body {
 
 		<script src="$GODOT_URL"></script>
 		<script>
-const GODOT_CONFIG = Object.assign({}, $GODOT_CONFIG, {
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 	// Managed 1x DPR render budget prevents 4K HiDPI fillrate spikes from starving
 	// hardware video decoders in adjacent browser tabs or desktop video apps.
 	canvasResizePolicy: 0,
 	adaptiveCanvas: false,
-});
-const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
-const engine = new Engine(GODOT_CONFIG);
+}));
 
 (function () {
 	const canvasEl = document.getElementById('canvas');
