@@ -193,15 +193,60 @@ body {
 
 		<script src="$GODOT_URL"></script>
 		<script>
-const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_CONFIG = Object.assign({}, $GODOT_CONFIG, {
+	// Managed 1x DPR render budget prevents 4K HiDPI fillrate spikes from starving
+	// hardware video decoders in adjacent browser tabs or desktop video apps.
+	canvasResizePolicy: 0,
+	adaptiveCanvas: false,
+});
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
+	const canvasEl = document.getElementById('canvas');
 	const statusOverlay = document.getElementById('status');
 	const statusProgress = document.getElementById('status-progress');
 	const statusNotice = document.getElementById('status-notice');
 	const statusStage = document.getElementById('status-stage');
+
+	if (canvasEl) {
+		try {
+			// Pre-create WebGL2 context with lightweight attributes and cooperative GPU power state.
+			canvasEl.getContext('webgl2', {
+				alpha: false,
+				depth: true,
+				stencil: false,
+				antialias: false,
+				premultipliedAlpha: true,
+				preserveDrawingBuffer: false,
+				powerPreference: 'default',
+				failIfMajorPerformanceCaveat: false,
+			});
+		} catch (_) {}
+		const applyCanvasBudget = () => {
+			const cssW = Math.max(1, window.innerWidth || 1280);
+			const cssH = Math.max(1, window.innerHeight || 720);
+			canvasEl.style.width = cssW + 'px';
+			canvasEl.style.height = cssH + 'px';
+			let quality = 'balanced';
+			try {
+				quality = JSON.parse(localStorage.getItem('pecking-order.player-preferences') || '{}').preferences?.visual_quality || 'balanced';
+			} catch (_) {}
+			const dpr = quality === 'high' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
+			const maxW = quality === 'high' ? 2560 : (quality === 'low' ? 1280 : 1600);
+			const scale = Math.min(1, maxW / Math.max(1, cssW * dpr));
+			const renderW = Math.max(640, Math.round(cssW * dpr * scale));
+			const renderH = Math.max(360, Math.round(cssH * dpr * scale));
+			if (canvasEl.width !== renderW) canvasEl.width = renderW;
+			if (canvasEl.height !== renderH) canvasEl.height = renderH;
+		};
+		applyCanvasBudget();
+		canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+		window.addEventListener('resize', applyCanvasBudget, { passive: true });
+		document.addEventListener('visibilitychange', () => {
+			try { window.__pecking_order_set_focus_paused?.(document.visibilityState === 'hidden'); } catch (_) {}
+		});
+	}
 
 	let initializing = true;
 	let statusMode = '';

@@ -12,6 +12,25 @@ const Palette := preload("res://core/settings/semantic_color_palette.gd")
 const SurfaceFinish := preload("res://features/office/office_surface_finish.gd")
 const FloorToyActionsScript := preload("res://core/simulation/floor_toy_actions.gd")
 static var _coop_plot_kit_scene: PackedScene
+static var _cached_plot_frame_mesh: Mesh
+static var _cached_blueprint_props_mesh: Mesh
+static var _cached_banker_lamp_mesh: Mesh
+static var _cached_egg_nest_mesh: Mesh
+static var _cached_egg_shell_mesh: Mesh
+static var _cached_coffee_urn_mesh: Mesh
+static var _cached_water_cooler_trim_mesh: Mesh
+static var _cached_egg_scale_trim_mesh: Mesh
+static var _cached_basket_trim_mesh: Mesh
+static var _cached_copier_detail_mesh: Mesh
+static var _cached_copier_lid_handle_mesh: Mesh
+static var _cached_break_sofa_trim_mesh: Mesh
+static var _cached_windmill_rotor_mesh: Mesh
+static var _cached_ceiling_fan_hub_mesh: Mesh
+static var _cached_ceiling_fan_rotor_mesh: Mesh
+static var _cached_intake_counter_trim_mesh: Mesh
+static var _cached_file_cabinet_trim_mesh: Mesh
+static var _cached_open_file_drawer_mesh: Mesh
+static var _kit_meshes_initialized := false
 
 const COFFEE_URN_WORLD := Vector3(-10.85, 1.35, -2.35)
 const BREAK_COUCH_WORLD := Vector3(-9.80, 0.35, 0.0)
@@ -81,9 +100,6 @@ var _collectible_eggs: Array[Dictionary] = []
 var _coffee_dragging := false
 var _coffee_press_active := false
 var _coffee_press_origin := Vector2.ZERO
-var _couch_drag_worker_id := -1
-var _couch_dragging := false
-var _couch_press_origin := Vector2.ZERO
 
 var _click_press_active := false
 var _click_press_origin := Vector2.ZERO
@@ -95,6 +111,33 @@ var _copier_jam_active := false
 var _copier_jam_hits_left := 0
 var _copier_jammed_this_shift := false
 var _copier_shift_elapsed := 0.0
+
+var _clock_hour_hand: Node3D
+var _clock_minute_hand: Node3D
+var _copier_lid: Node3D
+var _copier_lid_rest_pos := Vector3.ZERO
+var _copier_lid_rest_rot := Vector3.ZERO
+var _egg_scale_needle: Node3D
+var _egg_scale_pan: Node3D
+var _egg_scale_pan_rest_pos := Vector3.ZERO
+var _intake_bell: Node3D
+var _intake_bell_rest_pos := Vector3.ZERO
+var _intake_stamp: Node3D
+var _intake_stamp_rest_pos := Vector3.ZERO
+var _egg_weigh_pulse := 0.0
+var _office_plant_leaves: Array[Node3D] = []
+var _office_plant_leaf_rests: Array[Vector3] = []
+var _windmill_rotor: Node3D
+var _window_clouds: Array[Node3D] = []
+var _window_cloud_rest_positions: Array[Vector3] = []
+var _ceiling_fan_rotors: Array[Node3D] = []
+var _open_file_drawers: Array[Node3D] = []
+var _open_file_drawer_rests: Array[Vector3] = []
+var _desk_mug_steams: Array[Dictionary] = []
+var _feed_scoop_node: Node3D
+var _feed_scoop_rest_rot := Vector3.ZERO
+var _feed_waterer_node: Node3D
+var _feed_waterer_rest_rot := Vector3.ZERO
 
 var _overdue_pressure_seconds := 0.0
 var _fox_raid_cooldown := 12.0
@@ -111,6 +154,7 @@ func configure(owner_office: Node) -> void:
 	_build_dynamic_intake_stack()
 	_build_hen_plot_squares()
 	_build_desk_inbox_props()
+	_build_room_hero_props_and_actuators()
 	_build_copier_jam_prop()
 	if office != null and office._simulation != null:
 		office._simulation.snapshot_changed.connect(_on_snapshot_changed)
@@ -149,11 +193,18 @@ func boot_continuous_economy() -> void:
 	if int(office._simulation.day) == 1 and int(office._simulation.eggs_total) == 0 and not office._simulation.continuous_economy_mode:
 		_purge_worker_views_from(1)
 	office._simulation.enable_continuous_economy()
+	if office._office_storytelling != null and (office._office_storytelling.get("_desk_positions") as Array).size() < 6:
+		office._office_storytelling.configure(
+			office._desk_positions,
+			Vector3(9.55, 0.0, 5.35),
+			Vector3(9.4, 0.0, -6.85),
+		)
+	office._apply_office_capacity_visibility(int(office._simulation.office_capacity), false)
 	if office._character_dialogue_previous_snapshot is Dictionary:
 		(office._character_dialogue_previous_snapshot as Dictionary).clear()
 	if office._character_dialogue_ui != null:
 		office._character_dialogue_ui.clear_session()
-	_hide_legacy_asymmetric_zones()
+	_sync_uniform_plot_zones()
 	if _hen_plots_root != null:
 		_hen_plots_root.visible = true
 	if office._west_lease_partition != null:
@@ -249,16 +300,30 @@ func _purge_worker_views_from(min_worker_id: int) -> void:
 			_worker_tell_labels.erase(wid)
 
 
-func _hide_legacy_asymmetric_zones() -> void:
-	if office == null or office._office_storytelling == null:
+func _sync_uniform_plot_zones() -> void:
+	if office == null:
 		return
-	var zm_root := office._office_storytelling.find_child("FarmBureauZoneMarkers", true, false) as Node3D
-	if zm_root == null:
-		return
-	for z_name in ["Zone_MainLayingFloor", "Zone_WestPerch04", "Zone_WestPerch05"]:
-		var z_node := zm_root.find_child(z_name, false, false) as Node3D
-		if z_node != null:
-			z_node.visible = false
+	if office._office_storytelling != null:
+		var zm_root := office._office_storytelling.find_child("FarmBureauZoneMarkers", true, false) as Node3D
+		if zm_root != null:
+			for z_name in [
+				"Zone_OpeningPerch00",
+				"Zone_OpeningPerch01",
+				"Zone_OpeningPerch02",
+				"Zone_OpeningPerch03",
+				"Zone_WestPerch04",
+				"Zone_WestPerch05",
+			]:
+				var z_node := zm_root.find_child(z_name, false, false) as Node3D
+				if z_node != null:
+					z_node.visible = true
+	for ws_val in office._workstations_by_index.values():
+		var ws := ws_val as Node3D
+		if ws == null or not is_instance_valid(ws):
+			continue
+		for rug_part_name in ["PerchRug", "RugSeam", "RugFrontSeam", "RugWovenInlay"]:
+			for rug_node in ws.find_children(rug_part_name, "GeometryInstance3D", true, false):
+				(rug_node as Node3D).visible = not _continuous_active
 
 
 func _install_unified_top_bar() -> void:
@@ -526,9 +591,10 @@ func _build_stats_tab(outer: VBoxContainer) -> void:
 	help_lbl.text = (
 		"FLOOR CONTROLS\n"
 		+ "• Click any working hen for an instant Peck Boost\n"
-		+ "• Drag files onto matching colored desks (+25% speed)\n"
-		+ "• Sweep eggs or click smoking copier / fox for bonus cash\n"
-		+ "• Space pauses anytime  ·  V toggles this Coop Hub"
+		+ "• Click Coffee Urn ($3) or Break Couch to refresh tired hens\n"
+		+ "• Click or drag files onto matching colored desks (+25% speed)\n"
+		+ "• Glide cursor over eggs or click copier / fox for bonus cash\n"
+		+ "• Right-drag / Scroll to pan & zoom  ·  Space pauses  ·  V toggles Hub"
 	)
 	help_card.add_child(help_lbl)
 
@@ -896,9 +962,300 @@ func _instantiate_plot_kit() -> Node3D:
 	return null
 
 
+func _ensure_kit_meshes_cached() -> void:
+	if _kit_meshes_initialized:
+		return
+	_kit_meshes_initialized = true
+	var kit := _instantiate_plot_kit()
+	if kit == null:
+		return
+	var frame_inst := kit.find_child("PlotTimberFrame", true, false) as MeshInstance3D
+	if frame_inst != null:
+		_cached_plot_frame_mesh = frame_inst.mesh
+	var bp_inst := kit.find_child("BlueprintPlotProps", true, false) as MeshInstance3D
+	if bp_inst != null:
+		_cached_blueprint_props_mesh = bp_inst.mesh
+	var lamp_inst := kit.find_child("BankerDeskLamp", true, false) as MeshInstance3D
+	if lamp_inst != null:
+		_cached_banker_lamp_mesh = lamp_inst.mesh
+	var nest_inst := kit.find_child("WovenEggNestMesh", true, false) as MeshInstance3D
+	if nest_inst != null:
+		_cached_egg_nest_mesh = nest_inst.mesh
+	var shell_inst := kit.find_child("SculptedEggShellMesh", true, false) as MeshInstance3D
+	if shell_inst != null:
+		_cached_egg_shell_mesh = shell_inst.mesh
+	var urn_inst := kit.find_child("SculptedCoffeeUrnMesh", true, false) as MeshInstance3D
+	if urn_inst != null:
+		_cached_coffee_urn_mesh = urn_inst.mesh
+	var cooler_inst := kit.find_child("SculptedWaterCoolerTrimMesh", true, false) as MeshInstance3D
+	if cooler_inst != null:
+		_cached_water_cooler_trim_mesh = cooler_inst.mesh
+	var scale_inst := kit.find_child("SculptedEggScaleTrimMesh", true, false) as MeshInstance3D
+	if scale_inst != null:
+		_cached_egg_scale_trim_mesh = scale_inst.mesh
+	var basket_inst := kit.find_child("SculptedExecutiveBasketTrimMesh", true, false) as MeshInstance3D
+	if basket_inst != null:
+		_cached_basket_trim_mesh = basket_inst.mesh
+	var copier_inst := kit.find_child("SculptedCopierDetailMesh", true, false) as MeshInstance3D
+	if copier_inst != null:
+		_cached_copier_detail_mesh = copier_inst.mesh
+	var copier_lid_inst := kit.find_child("SculptedCopierLidHandleMesh", true, false) as MeshInstance3D
+	if copier_lid_inst != null:
+		_cached_copier_lid_handle_mesh = copier_lid_inst.mesh
+	var sofa_inst := kit.find_child("SculptedBreakSofaTrimMesh", true, false) as MeshInstance3D
+	if sofa_inst != null:
+		_cached_break_sofa_trim_mesh = sofa_inst.mesh
+	var windmill_inst := kit.find_child("SculptedWindmillRotorMesh", true, false) as MeshInstance3D
+	if windmill_inst != null:
+		_cached_windmill_rotor_mesh = windmill_inst.mesh
+	var fan_hub_inst := kit.find_child("SculptedCeilingFanHubMesh", true, false) as MeshInstance3D
+	if fan_hub_inst != null:
+		_cached_ceiling_fan_hub_mesh = fan_hub_inst.mesh
+	var fan_rotor_inst := kit.find_child("SculptedCeilingFanRotorMesh", true, false) as MeshInstance3D
+	if fan_rotor_inst != null:
+		_cached_ceiling_fan_rotor_mesh = fan_rotor_inst.mesh
+	var intake_trim_inst := kit.find_child("SculptedIntakeCounterTrimMesh", true, false) as MeshInstance3D
+	if intake_trim_inst != null:
+		_cached_intake_counter_trim_mesh = intake_trim_inst.mesh
+	var cab_trim_inst := kit.find_child("SculptedFileCabinetTrimMesh", true, false) as MeshInstance3D
+	if cab_trim_inst != null:
+		_cached_file_cabinet_trim_mesh = cab_trim_inst.mesh
+	var cab_drw_inst := kit.find_child("SculptedOpenFileDrawerMesh", true, false) as MeshInstance3D
+	if cab_drw_inst != null:
+		_cached_open_file_drawer_mesh = cab_drw_inst.mesh
+	kit.free()
+
+
+func _build_room_hero_props_and_actuators() -> void:
+	if office == null:
+		return
+	_ensure_kit_meshes_cached()
+	var breakroom := office.find_child("BaselineBreakroom", true, false) as Node3D
+	if breakroom != null:
+		if _cached_coffee_urn_mesh != null:
+			var urn_mesh := MeshInstance3D.new()
+			urn_mesh.name = "SculptedCoffeeUrnMesh"
+			urn_mesh.mesh = _cached_coffee_urn_mesh
+			urn_mesh.position = Vector3(-10.99, 1.00, -2.35)
+			urn_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			breakroom.add_child(urn_mesh)
+		if _cached_water_cooler_trim_mesh != null:
+			var cooler_trim := MeshInstance3D.new()
+			cooler_trim.name = "SculptedWaterCoolerTrimMesh"
+			cooler_trim.mesh = _cached_water_cooler_trim_mesh
+			cooler_trim.position = Vector3(-11.05, 0.95, -3.15)
+			cooler_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			breakroom.add_child(cooler_trim)
+		if _cached_break_sofa_trim_mesh != null:
+			var sofa_trim := MeshInstance3D.new()
+			sofa_trim.name = "SculptedBreakSofaTrimMesh"
+			sofa_trim.mesh = _cached_break_sofa_trim_mesh
+			sofa_trim.position = Vector3(-11.31, 0.0, 1.18)
+			sofa_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			breakroom.add_child(sofa_trim)
+	var egg_basket := office.find_child("ExecutiveEggBasket", true, false) as Node3D
+	if egg_basket != null and _cached_basket_trim_mesh != null:
+		var basket_trim := MeshInstance3D.new()
+		basket_trim.name = "SculptedExecutiveBasketTrimMesh"
+		basket_trim.mesh = _cached_basket_trim_mesh
+		basket_trim.position = Vector3(9.40, 0.0, -6.85)
+		basket_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		egg_basket.add_child(basket_trim)
+	var claim_intake := office.find_child("ClaimIntake", true, false) as Node3D
+	if claim_intake != null:
+		if _cached_intake_counter_trim_mesh != null:
+			var counter_trim := MeshInstance3D.new()
+			counter_trim.name = "SculptedIntakeCounterTrimMesh"
+			counter_trim.mesh = _cached_intake_counter_trim_mesh
+			counter_trim.position = Vector3(9.55, 0.0, 5.35)
+			counter_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			claim_intake.add_child(counter_trim)
+		if _cached_egg_scale_trim_mesh != null:
+			var scale_trim := MeshInstance3D.new()
+			scale_trim.name = "SculptedEggScaleTrimMesh"
+			scale_trim.mesh = _cached_egg_scale_trim_mesh
+			scale_trim.position = Vector3(10.10, 1.11, 5.73)
+			scale_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			claim_intake.add_child(scale_trim)
+		_egg_scale_needle = claim_intake.find_child("EggScaleNeedle", true, false) as Node3D
+		_egg_scale_pan = claim_intake.find_child("EggScalePan", true, false) as Node3D
+		if _egg_scale_pan != null:
+			_egg_scale_pan_rest_pos = _egg_scale_pan.position
+		_intake_bell = claim_intake.find_child("IntakeServiceBell", true, false) as Node3D
+		if _intake_bell != null:
+			_intake_bell_rest_pos = _intake_bell.position
+		_intake_stamp = claim_intake.find_child("IntakeStampHandle", true, false) as Node3D
+		if _intake_stamp != null:
+			_intake_stamp_rest_pos = _intake_stamp.position
+	_clock_hour_hand = office.find_child("OfficeClockHourHand", true, false) as Node3D
+	_clock_minute_hand = office.find_child("OfficeClockMinuteHand", true, false) as Node3D
+	_copier_lid = office.find_child("CopierLid", true, false) as Node3D
+	if _copier_lid != null:
+		_copier_lid_rest_pos = _copier_lid.position
+		_copier_lid_rest_rot = _copier_lid.rotation_degrees
+		if _cached_copier_lid_handle_mesh != null:
+			var lid_handle := MeshInstance3D.new()
+			lid_handle.name = "SculptedCopierLidHandleMesh"
+			lid_handle.mesh = _cached_copier_lid_handle_mesh
+			lid_handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_copier_lid.add_child(lid_handle)
+	var office_shell := office.find_child("OfficeShell", true, false) as Node3D
+	if office_shell != null:
+		if _cached_copier_detail_mesh != null:
+			var copier_detail := MeshInstance3D.new()
+			copier_detail.name = "SculptedCopierDetailMesh"
+			copier_detail.mesh = _cached_copier_detail_mesh
+			copier_detail.position = Vector3(10.25, 0.0, 0.0)
+			copier_detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			office_shell.add_child(copier_detail)
+		if _cached_windmill_rotor_mesh != null:
+			var tower_mat := StandardMaterial3D.new()
+			tower_mat.albedo_color = Color("7b8688")
+			tower_mat.roughness = 0.55
+			tower_mat.metallic = 0.35
+			var leg_mesh := BoxMesh.new()
+			leg_mesh.size = Vector3(0.024, 0.44, 0.018)
+			for side_s in [-1.0, 1.0]:
+				var tower_leg := MeshInstance3D.new()
+				tower_leg.name = "PastureWindmillLeg_%d" % int(side_s)
+				tower_leg.mesh = leg_mesh
+				tower_leg.position = Vector3(6.08 + side_s * 0.055, 1.48, -8.652)
+				tower_leg.rotation_degrees.z = side_s * 9.5
+				tower_leg.material_override = tower_mat
+				tower_leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				office_shell.add_child(tower_leg)
+			var rotor := MeshInstance3D.new()
+			rotor.name = "SculptedWindmillRotorMesh"
+			rotor.mesh = _cached_windmill_rotor_mesh
+			rotor.position = Vector3(6.08, 1.69, -8.644)
+			rotor.scale = Vector3.ONE * 0.62
+			rotor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			office_shell.add_child(rotor)
+			_windmill_rotor = rotor
+		_window_clouds.clear()
+		_window_cloud_rest_positions.clear()
+		var cloud_mat := StandardMaterial3D.new()
+		cloud_mat.albedo_color = Color("ebe6d5")
+		cloud_mat.roughness = 0.92
+		var cloud_sphere := SphereMesh.new()
+		cloud_sphere.radius = 0.22
+		cloud_sphere.height = 0.16
+		cloud_sphere.radial_segments = 14
+		cloud_sphere.rings = 8
+		for c_idx in 3:
+			var win_x: float = [-1.80, 1.85, 5.50][c_idx]
+			var cloud_root := Node3D.new()
+			cloud_root.name = "WindowPastureCloud_%d" % c_idx
+			cloud_root.position = Vector3(win_x - 0.18 + float(c_idx % 2) * 0.24, 1.79 + float(c_idx % 2) * 0.03, -8.695)
+			office_shell.add_child(cloud_root)
+			for puff_i in 2:
+				var puff := MeshInstance3D.new()
+				puff.mesh = cloud_sphere
+				puff.position = Vector3(float(puff_i) * 0.18 - 0.09, float(puff_i) * 0.02, 0.0)
+				puff.scale = Vector3(1.15 if puff_i == 0 else 0.85, 0.62, 0.12)
+				puff.material_override = cloud_mat
+				puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				cloud_root.add_child(puff)
+			_window_clouds.append(cloud_root)
+			_window_cloud_rest_positions.append(cloud_root.position)
+		# Twin overhead vintage brass & cane-walnut ceiling fans (> 2.5m clearance)
+		_ceiling_fan_rotors.clear()
+		if _cached_ceiling_fan_hub_mesh != null and _cached_ceiling_fan_rotor_mesh != null:
+			for f_idx in 2:
+				var fan_x: float = -3.0 if f_idx == 0 else 3.0
+				var fan_root := Node3D.new()
+				fan_root.name = "BureauCeilingFan_%d" % f_idx
+				fan_root.position = Vector3(fan_x, 3.36, 0.10)
+				office_shell.add_child(fan_root)
+				var hub := MeshInstance3D.new()
+				hub.name = "SculptedCeilingFanHubMesh"
+				hub.mesh = _cached_ceiling_fan_hub_mesh
+				hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				fan_root.add_child(hub)
+				var f_rotor := MeshInstance3D.new()
+				f_rotor.name = "SculptedCeilingFanRotorMesh"
+				f_rotor.mesh = _cached_ceiling_fan_rotor_mesh
+				f_rotor.rotation.y = float(f_idx) * 0.78
+				f_rotor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				fan_root.add_child(f_rotor)
+				_ceiling_fan_rotors.append(f_rotor)
+		# Sculpted FileCabinet cornice/lock trim + actuated sliding top dossier drawers
+		_open_file_drawers.clear()
+		_open_file_drawer_rests.clear()
+		var cab_specs: Array = [[office_shell, 8.20], [office._archive_presentation as Node3D, -9.90]]
+		for spec_v in cab_specs:
+			var spec := spec_v as Array
+			var cab_parent := spec[0] as Node3D
+			var cab_x := float(spec[1])
+			if cab_parent == null:
+				continue
+			if _cached_file_cabinet_trim_mesh != null:
+				var c_trim := MeshInstance3D.new()
+				c_trim.name = "SculptedFileCabinetTrimMesh"
+				c_trim.mesh = _cached_file_cabinet_trim_mesh
+				c_trim.position = Vector3(cab_x, 0.0, -8.25)
+				c_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				cab_parent.add_child(c_trim)
+			if _cached_open_file_drawer_mesh != null:
+				var o_drw := MeshInstance3D.new()
+				o_drw.name = "SculptedOpenFileDrawerMesh"
+				o_drw.mesh = _cached_open_file_drawer_mesh
+				o_drw.position = Vector3(cab_x, 1.54, -7.86)
+				o_drw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				cab_parent.add_child(o_drw)
+				_open_file_drawers.append(o_drw)
+				_open_file_drawer_rests.append(o_drw.position)
+	# Pooled steaming desk CoffeeMug wisps for all 6 workstations (parented under _egg_layer)
+	_desk_mug_steams.clear()
+	if office._egg_layer != null:
+		var wisp_sphere := SphereMesh.new()
+		wisp_sphere.radius = 0.032
+		wisp_sphere.height = 0.085
+		wisp_sphere.radial_segments = 10
+		wisp_sphere.rings = 6
+		var wisp_mat := StandardMaterial3D.new()
+		wisp_mat.albedo_color = Color(0.94, 0.91, 0.84, 0.55)
+		wisp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wisp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for d_idx in 6:
+			var ws := office._workstations_by_index.get(d_idx) as Node3D
+			if ws == null:
+				continue
+			var mug_node := ws.find_child("CoffeeMug", true, false) as Node3D
+			var mug_world := (ws.position + mug_node.position) if mug_node != null else (ws.position + Vector3(0.40, 1.00, 0.40))
+			var puffs: Array[MeshInstance3D] = []
+			for p_i in 2:
+				var wisp := MeshInstance3D.new()
+				wisp.name = "DeskMugSteam_%d_%d" % [d_idx, p_i]
+				wisp.mesh = wisp_sphere
+				wisp.material_override = wisp_mat
+				wisp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				wisp.visible = false
+				office._egg_layer.add_child(wisp)
+				puffs.append(wisp)
+			_desk_mug_steams.append({"desk": d_idx, "ws": ws, "origin": mug_world, "puffs": puffs})
+	# Feed Party station scoop & waterer actuation handles
+	if office._feed_party_station != null:
+		_feed_scoop_node = (office._feed_party_station as Node).find_child("FeedScoop_Bowl", true, false) as Node3D
+		if _feed_scoop_node != null:
+			_feed_scoop_rest_rot = _feed_scoop_node.rotation
+		_feed_waterer_node = (office._feed_party_station as Node).find_child("Waterer_Reservoir", true, false) as Node3D
+		if _feed_waterer_node != null:
+			_feed_waterer_rest_rot = _feed_waterer_node.rotation
+	_office_plant_leaves.clear()
+	_office_plant_leaf_rests.clear()
+	for leaf_pattern in ["PlantLeaf", "DeskPlantLeaf", "BreakroomPlantLeaf_*"]:
+		for leaf_val in office.find_children(leaf_pattern, "MeshInstance3D", true, false):
+			var leaf := leaf_val as Node3D
+			if leaf != null:
+				_office_plant_leaves.append(leaf)
+				_office_plant_leaf_rests.append(leaf.rotation)
+
+
 func _build_hen_plot_squares() -> void:
 	if office == null:
 		return
+	_ensure_kit_meshes_cached()
 	_hen_plots_root = Node3D.new()
 	_hen_plots_root.name = "UniformHenPlotGrid"
 	_hen_plots_root.visible = false
@@ -955,25 +1312,22 @@ func _build_hen_plot_squares() -> void:
 			plot.add_child(iz)
 
 		var blueprint_props: MeshInstance3D = null
-		var kit := _instantiate_plot_kit()
-		if kit != null:
-			var frame_mesh := kit.find_child("PlotTimberFrame", true, false) as MeshInstance3D
-			if frame_mesh != null:
-				frame_mesh.get_parent().remove_child(frame_mesh)
-				frame_mesh.owner = null
-				frame_mesh.position = Vector3(0.0, 0.012, 0.0)
-				frame_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				plot.add_child(frame_mesh)
-			var bp_mesh := kit.find_child("BlueprintPlotProps", true, false) as MeshInstance3D
-			if bp_mesh != null:
-				bp_mesh.get_parent().remove_child(bp_mesh)
-				bp_mesh.owner = null
-				bp_mesh.position = Vector3(0.0, 0.022, 0.0)
-				bp_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				bp_mesh.visible = false
-				plot.add_child(bp_mesh)
-				blueprint_props = bp_mesh
-			kit.free()
+		if _cached_plot_frame_mesh != null:
+			var frame_mesh := MeshInstance3D.new()
+			frame_mesh.name = "PlotTimberFrame"
+			frame_mesh.mesh = _cached_plot_frame_mesh
+			frame_mesh.position = Vector3(0.0, 0.012, 0.0)
+			frame_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			plot.add_child(frame_mesh)
+		if _cached_blueprint_props_mesh != null:
+			var bp_mesh := MeshInstance3D.new()
+			bp_mesh.name = "BlueprintPlotProps"
+			bp_mesh.mesh = _cached_blueprint_props_mesh
+			bp_mesh.position = Vector3(0.0, 0.022, 0.0)
+			bp_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bp_mesh.visible = false
+			plot.add_child(bp_mesh)
+			blueprint_props = bp_mesh
 
 		var plot_lbl := Label3D.new()
 		plot_lbl.name = "PlotSquareLabel"
@@ -998,23 +1352,21 @@ func _build_hen_plot_squares() -> void:
 func _build_desk_inbox_props() -> void:
 	if office == null:
 		return
+	_ensure_kit_meshes_cached()
 	var folder_mesh := BoxMesh.new()
 	folder_mesh.size = Vector3(0.46, 0.042, 0.56)
 	for desk_idx in office._workstations_by_index.keys():
 		var ws := office._workstations_by_index[desk_idx] as Node3D
 		if ws == null or not is_instance_valid(ws):
 			continue
-		var kit := _instantiate_plot_kit()
-		if kit != null:
-			var lamp := kit.find_child("BankerDeskLamp", true, false) as MeshInstance3D
-			if lamp != null:
-				lamp.get_parent().remove_child(lamp)
-				lamp.owner = null
-				lamp.position = Vector3(-0.96, 0.94, -0.22)
-				lamp.rotation_degrees.y = 24.0
-				lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				ws.add_child(lamp)
-			kit.free()
+		if _cached_banker_lamp_mesh != null:
+			var lamp := MeshInstance3D.new()
+			lamp.name = "BankerDeskLamp"
+			lamp.mesh = _cached_banker_lamp_mesh
+			lamp.position = Vector3(-0.96, 0.94, -0.22)
+			lamp.rotation_degrees.y = 24.0
+			lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ws.add_child(lamp)
 		var tray_root := Node3D.new()
 		tray_root.name = "PhysicalDeskInbox"
 		tray_root.position = Vector3(-0.88, 1.05, 0.14)
@@ -1077,7 +1429,7 @@ func _on_snapshot_changed(snapshot: Dictionary) -> void:
 		_copier_shift_elapsed = 0.0
 		_set_copier_jam(false)
 	if _continuous_active:
-		_hide_legacy_asymmetric_zones()
+		_sync_uniform_plot_zones()
 		_snap_employed_hens_to_desks()
 		_update_hen_plot_squares(snapshot)
 	_update_specialty_desk_colors_and_inboxes(snapshot)
@@ -1106,7 +1458,7 @@ func _update_specialty_desk_colors_and_inboxes(snapshot: Dictionary) -> void:
 				if s_idx < inbox_lanes.size():
 					var q_lane := StringName(String(inbox_lanes[s_idx]))
 					mat.albedo_color = Palette.lane_color(q_lane, color_mode).lightened(0.18)
-		var cache_key := "%s|%s" % [String(spec), String(color_mode)]
+		var cache_key := "%s|%s|%s" % [String(spec), String(color_mode), str(_continuous_active)]
 		if _desk_specialty_cache.get(desk_idx, "") == cache_key:
 			continue
 		var workstation := office._workstations_by_index.get(desk_idx) as Node3D
@@ -1318,6 +1670,10 @@ func _execute_floor_action(action_id: StringName, worker_id: int) -> void:
 	office._publish_status_copy(String(receipt.get("label", "")), false)
 
 
+func _ensure_egg_meshes_cached() -> void:
+	_ensure_kit_meshes_cached()
+
+
 func _on_egg_produced(worker_id: int, quality: StringName, _value_cents: int) -> void:
 	if office == null or quality == &"cracked":
 		return
@@ -1326,6 +1682,8 @@ func _on_egg_produced(worker_id: int, quality: StringName, _value_cents: int) ->
 	var view := office._worker_views.get(worker_id) as ChickenView
 	if view == null or not is_instance_valid(view) or office._egg_layer == null:
 		return
+	_ensure_egg_meshes_cached()
+	_egg_weigh_pulse = 1.0
 	var bonus_dollars: int = FloorToyActionsScript.sweep_bonus_dollars(office._simulation)
 	var auto_sweep: bool = FloorToyActionsScript.incremental_level(office._simulation, &"auto_sweeper") > 0
 	var egg_node := Node3D.new()
@@ -1333,22 +1691,28 @@ func _on_egg_produced(worker_id: int, quality: StringName, _value_cents: int) ->
 	egg_node.global_position = view.home_world_position() + Vector3(0.56, 1.16, -0.22)
 	office._egg_layer.add_child(egg_node)
 	var nest_cup := MeshInstance3D.new()
-	var nest_torus := TorusMesh.new()
-	nest_torus.inner_radius = 0.09
-	nest_torus.outer_radius = 0.19
-	nest_torus.rings = 14
-	nest_torus.ring_segments = 8
-	nest_cup.mesh = nest_torus
-	nest_cup.position = Vector3(0.0, -0.14, 0.0)
+	if _cached_egg_nest_mesh != null:
+		nest_cup.mesh = _cached_egg_nest_mesh
+	else:
+		var nest_torus := TorusMesh.new()
+		nest_torus.inner_radius = 0.09
+		nest_torus.outer_radius = 0.19
+		nest_torus.rings = 14
+		nest_torus.ring_segments = 8
+		nest_cup.mesh = nest_torus
+	nest_cup.position = Vector3(0.0, -0.15, 0.0)
 	var straw_mat := StandardMaterial3D.new()
-	straw_mat.albedo_color = Color("d8b263") if quality == &"golden" else Color("b99252")
-	straw_mat.roughness = 0.86
+	straw_mat.albedo_color = Color("dfc070") if quality == &"golden" else Color("c49d59")
+	straw_mat.roughness = 0.84
 	nest_cup.material_override = straw_mat
 	nest_cup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	egg_node.add_child(nest_cup)
 	var shell := MeshInstance3D.new()
-	shell.mesh = ProceduralPrimitiveCache.sphere(0.5, 1.0, 20, 14)
-	shell.scale = Vector3(0.31, 0.42, 0.31)
+	if _cached_egg_shell_mesh != null:
+		shell.mesh = _cached_egg_shell_mesh
+	else:
+		shell.mesh = ProceduralPrimitiveCache.sphere(0.5, 1.0, 20, 14)
+		shell.scale = Vector3(0.31, 0.42, 0.31)
 	var col := Color("ffd65c") if quality == &"golden" else Color("f6efe0")
 	shell.material_override = office._emissive_material(col, 0.58 if quality == &"golden" else 0.24)
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1387,12 +1751,157 @@ func _on_egg_produced(worker_id: int, quality: StringName, _value_cents: int) ->
 	})
 
 
+func _process_room_actuation(delta: float) -> void:
+	var reduced := bool(office._prefers_reduced_motion()) if office != null and office.has_method("_prefers_reduced_motion") else false
+	_egg_weigh_pulse = move_toward(_egg_weigh_pulse, 0.0, delta * 1.45)
+
+	# 1. Live Wall Clock Hands driven by authoritative shift time (minute_of_day)
+	if office._simulation != null and (_clock_hour_hand != null or _clock_minute_hand != null):
+		var mins := float(office._simulation.minute_of_day) + (0.0 if reduced else fmod(_elapsed * 0.25, 1.0))
+		var hour_ang := -((fmod(mins, 720.0) / 720.0) * TAU - PI * 0.5)
+		var min_ang := -((fmod(mins, 60.0) / 60.0) * TAU - PI * 0.5)
+		var cx := 9.95
+		var cy := 3.03
+		if _clock_hour_hand != null and is_instance_valid(_clock_hour_hand):
+			_clock_hour_hand.position = Vector3(cx + cos(hour_ang) * 0.075, cy + sin(hour_ang) * 0.075, -8.45)
+			_clock_hour_hand.rotation = Vector3(0.0, 0.0, hour_ang)
+		if _clock_minute_hand != null and is_instance_valid(_clock_minute_hand):
+			_clock_minute_hand.position = Vector3(cx + cos(min_ang) * 0.095, cy + sin(min_ang) * 0.095, -8.44)
+			_clock_minute_hand.rotation = Vector3(0.0, 0.0, min_ang - PI * 0.5)
+
+	# 2. Actuated Intake Egg Grading Scale, Service Bell & Rubber Stamp
+	if _egg_scale_needle != null and is_instance_valid(_egg_scale_needle):
+		if reduced or _egg_weigh_pulse <= 0.001:
+			_egg_scale_needle.rotation_degrees.z = -24.0
+		else:
+			var flutter := sin(_elapsed * 22.0) * 8.0 * _egg_weigh_pulse
+			_egg_scale_needle.rotation_degrees.z = lerpf(-24.0, 36.0, sin(_egg_weigh_pulse * PI * 0.5)) + flutter
+	if _egg_scale_pan != null and is_instance_valid(_egg_scale_pan):
+		var pan_dip := 0.0 if reduced else -sin(_egg_weigh_pulse * PI) * 0.032
+		_egg_scale_pan.position = _egg_scale_pan_rest_pos + Vector3(0.0, pan_dip, 0.0)
+	if _intake_bell != null and is_instance_valid(_intake_bell):
+		var bell_hop := 0.0 if reduced else absf(sin(_elapsed * 30.0)) * 0.018 * _egg_weigh_pulse
+		_intake_bell.position = _intake_bell_rest_pos + Vector3(0.0, bell_hop, 0.0)
+	if _intake_stamp != null and is_instance_valid(_intake_stamp):
+		var stamp_press := 0.0 if reduced else -pow(sin(_egg_weigh_pulse * PI), 2.0) * 0.075
+		_intake_stamp.position = _intake_stamp_rest_pos + Vector3(0.0, stamp_press, 0.0)
+
+	# 3. Actuated Office Copier Lid (chatters ajar on Copier Jam; subtle scan pulse during active shift)
+	if _copier_lid != null and is_instance_valid(_copier_lid):
+		if reduced:
+			_copier_lid.position = _copier_lid_rest_pos
+			_copier_lid.rotation_degrees = _copier_lid_rest_rot
+		elif _copier_jam_active:
+			var rattle := absf(sin(_elapsed * 26.0))
+			_copier_lid.position = _copier_lid_rest_pos + Vector3(0.0, 0.035 + rattle * 0.018, 0.0)
+			_copier_lid.rotation_degrees = _copier_lid_rest_rot + Vector3(-11.0 - rattle * 8.5, 0.0, sin(_elapsed * 31.0) * 1.6)
+		else:
+			var scan_lift := pow(maxf(0.0, sin(_elapsed * 0.95)), 4.0) * 2.2
+			_copier_lid.position = _copier_lid_rest_pos + Vector3(0.0, scan_lift * 0.004, 0.0)
+			_copier_lid.rotation_degrees = _copier_lid_rest_rot + Vector3(-scan_lift, 0.0, 0.0)
+
+	# 4. Gentle Indoor Foliage Sway & Continuous Percolating Coffee Urn Steam
+	for l_idx in _office_plant_leaves.size():
+		var leaf := _office_plant_leaves[l_idx]
+		if leaf == null or not is_instance_valid(leaf):
+			continue
+		leaf.rotation = _office_plant_leaf_rests[l_idx]
+		if not reduced:
+			leaf.rotation.x += sin(_elapsed * 0.88 + float(l_idx) * 1.15) * 0.028
+			leaf.rotation.z += cos(_elapsed * 0.64 + float(l_idx) * 0.92) * 0.022
+
+	# 5. Outdoor Farm Pasture Windmill & Drifting Sky Clouds
+	if _windmill_rotor != null and is_instance_valid(_windmill_rotor):
+		if reduced:
+			_windmill_rotor.rotation.z = 0.0
+		else:
+			_windmill_rotor.rotation.z = fmod(_windmill_rotor.rotation.z - delta * 0.92, TAU)
+	for c_idx in _window_clouds.size():
+		var cloud := _window_clouds[c_idx]
+		if cloud == null or not is_instance_valid(cloud):
+			continue
+		var c_rest := _window_cloud_rest_positions[c_idx]
+		cloud.position = c_rest if reduced else c_rest + Vector3(sin(_elapsed * 0.14 + float(c_idx) * 2.1) * 0.34, 0.0, 0.0)
+
+	# 6. Overhead Brass Ceiling Fans, Sliding File Cabinet Drawers, Corkboard Note Breeze & Feed Party Slosh
+	var fan_rate := 2.35 + (0.95 if _intake_overdue_count > 0 else 0.0)
+	for f_idx in _ceiling_fan_rotors.size():
+		var f_rot := _ceiling_fan_rotors[f_idx]
+		if f_rot != null and is_instance_valid(f_rot) and not reduced:
+			f_rot.rotation.y = fmod(f_rot.rotation.y + delta * fan_rate * (1.0 if f_idx == 0 else -0.94), TAU)
+	for d_idx in _open_file_drawers.size():
+		var drw := _open_file_drawers[d_idx]
+		if drw == null or not is_instance_valid(drw):
+			continue
+		var d_rest := _open_file_drawer_rests[d_idx]
+		if reduced:
+			drw.position = d_rest
+		else:
+			var d_cyc := fposmod(_elapsed * 0.55 + float(d_idx) * 6.4, 13.5)
+			var slide_out := smoothstep(1.8, 3.1, d_cyc) * (1.0 - smoothstep(6.8, 8.2, d_cyc)) * 0.28
+			drw.position = d_rest + Vector3(0.0, 0.0, slide_out)
+	for n_idx in office._breakroom_pinned_notes.size():
+		var p_note := office._breakroom_pinned_notes[n_idx] as Node3D
+		if p_note != null and is_instance_valid(p_note):
+			p_note.rotation.x = 0.0 if reduced else sin(_elapsed * 2.1 + float(n_idx) * 1.4) * 0.038
+	var feed_vis := office._feed_party_station != null and bool((office._feed_party_station as Node3D).visible)
+	if _feed_scoop_node != null and is_instance_valid(_feed_scoop_node):
+		_feed_scoop_node.rotation = _feed_scoop_rest_rot if (reduced or not feed_vis) else _feed_scoop_rest_rot + Vector3(sin(_elapsed * 6.5) * 0.075, 0.0, cos(_elapsed * 5.2) * 0.055)
+	if _feed_waterer_node != null and is_instance_valid(_feed_waterer_node):
+		_feed_waterer_node.rotation = _feed_waterer_rest_rot if (reduced or not feed_vis) else _feed_waterer_rest_rot + Vector3(sin(_elapsed * 4.4) * 0.028, 0.0, cos(_elapsed * 3.8) * 0.028)
+
+	# 7. Steaming Desk CoffeeMugs on Active Occupied Workstations
+	for entry_v in _desk_mug_steams:
+		var entry := entry_v as Dictionary
+		var ws := entry.get("ws") as Node3D
+		var puffs := entry.get("puffs") as Array
+		var d_i := int(entry.get("desk", -1))
+		var mug_active := (
+			not reduced
+			and ws != null
+			and is_instance_valid(ws)
+			and ws.is_visible_in_tree()
+		)
+		var origin := entry.get("origin", Vector3.ZERO) as Vector3
+		for p_i in puffs.size():
+			var wisp := puffs[p_i] as MeshInstance3D
+			if wisp == null or not is_instance_valid(wisp):
+				continue
+			wisp.visible = mug_active
+			if mug_active:
+				var prog := fposmod(_elapsed * 0.42 + float(p_i) * 0.50 + float(d_i) * 0.29, 1.0)
+				wisp.position = origin + Vector3(
+					sin(_elapsed * 1.3 + float(d_i + p_i)) * 0.026,
+					0.13 + prog * 0.24,
+					cos(_elapsed * 1.1 + float(d_i)) * 0.022,
+				)
+				var sc := (1.0 - absf(prog - 0.45) * 1.35)
+				sc = clampf(sc, 0.25, 1.0)
+				wisp.scale = Vector3(sc, 0.65 + prog * 0.65, sc)
+
+	if _continuous_active and not reduced:
+		for s_idx in office._breakroom_coffee_steam.size():
+			var steam := office._breakroom_coffee_steam[s_idx] as Node3D
+			if steam == null or not is_instance_valid(steam):
+				continue
+			steam.visible = true
+			var s_prog := fposmod(_elapsed * 0.34 + float(s_idx) * 0.33, 1.0)
+			steam.position = Vector3(
+				-10.99 + sin(_elapsed * 0.85 + float(s_idx)) * 0.045,
+				1.76 + s_prog * 0.46,
+				-2.35 + cos(_elapsed * 0.62 + float(s_idx)) * 0.032,
+			)
+			var s_scale := 0.52 + s_prog * 0.58
+			steam.scale = Vector3(0.052 * s_scale, 0.13 * (0.68 + s_prog), 0.052 * s_scale)
+
+
 func _process(delta: float) -> void:
 	if office == null:
 		return
 	_elapsed += delta
 	if _continuous_active:
 		_update_income_rate_readout(delta)
+	_process_room_actuation(delta)
 	if _intake_stack_root != null and is_instance_valid(_intake_stack_root):
 		if _intake_overdue_count > 0:
 			_intake_stack_root.rotation_degrees.z = sin(_elapsed * 7.5) * 2.1
@@ -1616,16 +2125,30 @@ func _unhandled_input(event: InputEvent) -> void:
 				_coffee_press_origin = pointer
 				get_viewport().set_input_as_handled()
 				return
-			var tired_id := _find_tired_hen_at(camera, pointer)
-			if tired_id >= 0:
-				_couch_drag_worker_id = tired_id
-				_couch_dragging = false
-				_couch_press_origin = pointer
+			if not camera.is_position_behind(BREAK_COUCH_WORLD) and pointer.distance_to(camera.unproject_position(BREAK_COUCH_WORLD)) <= 86.0:
+				var couch_target := _find_most_fatigued_hen()
+				if couch_target >= 0:
+					_execute_floor_action(&"couch_break", couch_target)
+				else:
+					office._publish_status_copy("FLOCK IS FRESH  ·  NO BREAK NEEDED", false)
+					if office._audio_feedback != null:
+						office._audio_feedback.play_ui_tick()
 				get_viewport().set_input_as_handled()
 				return
 			if _continuous_active:
-				_click_press_active = true
-				_click_press_origin = pointer
+				if event is InputEventMouseButton:
+					var clicked_hen := _find_nearest_hen_or_desk(camera, pointer, 72.0)
+					if clicked_hen >= 0:
+						_execute_floor_action(&"click_peck_boost", clicked_hen)
+						get_viewport().set_input_as_handled()
+						return
+					if _is_pointer_on_next_unlock_square(camera, pointer):
+						_on_buy_incremental_pressed(&"expand_flock")
+						get_viewport().set_input_as_handled()
+						return
+				else:
+					_click_press_active = true
+					_click_press_origin = pointer
 			return
 
 		if _coffee_press_active:
@@ -1637,28 +2160,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				var target_hen := _find_nearest_hen_or_desk(camera, pointer, 96.0)
 				if target_hen >= 0:
 					_execute_floor_action(&"deliver_coffee", target_hen)
-			get_viewport().set_input_as_handled()
-			return
-
-		if _couch_drag_worker_id >= 0:
-			var dragged_wid := _couch_drag_worker_id
-			var was_couch_drag := _couch_dragging
-			_couch_drag_worker_id = -1
-			_couch_dragging = false
-			_drag_ghost.visible = false
-			if was_couch_drag:
-				if not camera.is_position_behind(BREAK_COUCH_WORLD) and pointer.distance_to(camera.unproject_position(BREAK_COUCH_WORLD)) <= 135.0:
-					_execute_floor_action(&"couch_break", dragged_wid)
-			elif _continuous_active:
-				_execute_floor_action(&"click_peck_boost", dragged_wid)
-			elif office._camera_controller != null:
-				office._camera_controller.focus_worker(dragged_wid)
+			else:
+				var best_coffee_hen := _find_best_coffee_target_hen()
+				if best_coffee_hen >= 0:
+					_execute_floor_action(&"deliver_coffee", best_coffee_hen)
 			get_viewport().set_input_as_handled()
 			return
 
 		if _click_press_active:
 			_click_press_active = false
-			if pointer.distance_to(_click_press_origin) <= 8.0 and _continuous_active and office._dispatch_lane == &"":
+			if pointer.distance_to(_click_press_origin) <= 14.0 and _continuous_active and office._dispatch_lane == &"":
 				var clicked_hen := _find_nearest_hen_or_desk(camera, pointer, 72.0)
 				if clicked_hen >= 0:
 					_execute_floor_action(&"click_peck_boost", clicked_hen)
@@ -1672,7 +2183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion or event is InputEventScreenDrag:
 		if _coffee_press_active:
 			_hover_pill.visible = false
-			if not _coffee_dragging and pointer.distance_to(_coffee_press_origin) >= 6.0:
+			if not _coffee_dragging and pointer.distance_to(_coffee_press_origin) >= 14.0:
 				_coffee_dragging = true
 			if _coffee_dragging:
 				_drag_ghost.visible = true
@@ -1685,16 +2196,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				)
 			get_viewport().set_input_as_handled()
 			return
-		if _couch_drag_worker_id >= 0:
-			_hover_pill.visible = false
-			if not _couch_dragging and pointer.distance_to(_couch_press_origin) >= 10.0:
-				_couch_dragging = true
-			if _couch_dragging:
-				_drag_ghost.visible = true
-				_drag_ghost.global_position = pointer + Vector2(16.0, 14.0)
-				_drag_ghost_label.text = "DRAG %s  →  LEFT BREAK COUCH" % _worker_name(_couch_drag_worker_id)
-			get_viewport().set_input_as_handled()
-			return
 		_update_world_prop_hover_pill(camera, pointer)
 
 
@@ -1703,23 +2204,34 @@ func _update_world_prop_hover_pill(camera: Camera3D, pointer: Vector2) -> void:
 		_hover_pill.visible = false
 		return
 	var over_urn := not camera.is_position_behind(COFFEE_URN_WORLD) and pointer.distance_to(camera.unproject_position(COFFEE_URN_WORLD)) <= 56.0
+	var keep_steam := over_urn or (_continuous_active and not bool(office._prefers_reduced_motion()))
 	for steam_val in office._breakroom_coffee_steam:
 		var steam := steam_val as Node3D
 		if steam != null and is_instance_valid(steam):
-			steam.visible = over_urn
+			steam.visible = keep_steam
 	var copy := ""
 	if _copier_jam_active and not camera.is_position_behind(COPIER_WORLD) and pointer.distance_to(camera.unproject_position(COPIER_WORLD)) <= 68.0:
 		copy = "COPIER JAMMED!  ·  CLICK TO WHACK"
 	elif over_urn:
-		copy = "COFFEE URN ($3)  ·  DRAG MUG TO HEN"
-	elif not camera.is_position_behind(INTAKE_STACK_WORLD) and pointer.distance_to(camera.unproject_position(INTAKE_STACK_WORLD)) <= 54.0:
-		copy = "INTAKE (%d FILES)  ·  DRAG TO MATCHING DESK" % _queue_total_cached
-	elif not camera.is_position_behind(BREAK_COUCH_WORLD) and pointer.distance_to(camera.unproject_position(BREAK_COUCH_WORLD)) <= 84.0:
-		copy = "BREAK COUCH  ·  DROP TIRED HENS HERE"
+		var coffee_hen := _find_best_coffee_target_hen()
+		copy = (
+			"COFFEE URN ($3)  ·  CLICK TO SERVE %s (OR DRAG)" % _worker_name(coffee_hen)
+			if coffee_hen >= 0 else
+			"COFFEE URN ($3)  ·  CLICK TO SERVE COFFEE"
+		)
+	elif not camera.is_position_behind(INTAKE_STACK_WORLD) and pointer.distance_to(camera.unproject_position(INTAKE_STACK_WORLD)) <= 44.0:
+		copy = "INTAKE (%d FILES)  ·  CLICK TO PICK TRAY (OR DRAG)" % _queue_total_cached
+	elif not camera.is_position_behind(BREAK_COUCH_WORLD) and pointer.distance_to(camera.unproject_position(BREAK_COUCH_WORLD)) <= 86.0:
+		var rest_hen := _find_most_fatigued_hen()
+		copy = (
+			"BREAK COUCH  ·  CLICK TO REST %s" % _worker_name(rest_hen)
+			if rest_hen >= 0 else
+			"BREAK COUCH  ·  FLOCK IS WELL RESTED"
+		)
 	elif _continuous_active:
 		var hover_hen := _find_nearest_hen_or_desk(camera, pointer, 60.0)
 		if hover_hen >= 0:
-			copy = "CLICK TO BOOST PECK  ·  DRAG FLOOR TO PAN"
+			copy = "CLICK TO BOOST PECK  ·  RIGHT-DRAG TO PAN"
 		elif _is_pointer_on_next_unlock_square(camera, pointer):
 			var next_cost := FloorToyActionsScript.incremental_cost_cents(office._simulation, &"expand_flock") / 100
 			copy = "CLICK TO UNLOCK NEXT HEN SQUARE ($%d)" % next_cost
@@ -1734,8 +2246,6 @@ func _update_world_prop_hover_pill(camera: Camera3D, pointer: Vector2) -> void:
 func _cancel_floor_drags() -> void:
 	_coffee_press_active = false
 	_coffee_dragging = false
-	_couch_drag_worker_id = -1
-	_couch_dragging = false
 	_click_press_active = false
 	if _drag_ghost != null:
 		_drag_ghost.visible = false
@@ -1743,24 +2253,36 @@ func _cancel_floor_drags() -> void:
 		_hover_pill.visible = false
 
 
-func _find_tired_hen_at(camera: Camera3D, pointer: Vector2) -> int:
+func _find_most_fatigued_hen() -> int:
 	if office == null or office._simulation == null:
 		return -1
 	var best_id := -1
-	var best_dist := 42.0
+	var best_score := 0.0
 	for w_val in office._simulation.workers:
 		var w := w_val as ChickenState
-		if w == null or not w.employed or (w.fatigue < 48.0 and w.stress < 58.0):
+		if w == null or not w.employed:
 			continue
-		var view := office._worker_views.get(w.id) as ChickenView
-		if view == null or not is_instance_valid(view):
+		if w.fatigue <= 4.0 and w.stress <= 6.0:
 			continue
-		var world_pt := view.global_position + Vector3.UP * 0.95
-		if camera.is_position_behind(world_pt):
+		var score := w.fatigue + w.stress * 0.85
+		if score > best_score:
+			best_score = score
+			best_id = w.id
+	return best_id
+
+
+func _find_best_coffee_target_hen() -> int:
+	if office == null or office._simulation == null:
+		return -1
+	var best_id := -1
+	var best_score := -1.0
+	for w_val in office._simulation.workers:
+		var w := w_val as ChickenState
+		if w == null or not w.employed:
 			continue
-		var d := pointer.distance_to(camera.unproject_position(world_pt))
-		if d <= best_dist:
-			best_dist = d
+		var score := w.fatigue + w.stress * 0.75 + maxf(0.0, 100.0 - w.morale) * 0.4
+		if score > best_score:
+			best_score = score
 			best_id = w.id
 	return best_id
 

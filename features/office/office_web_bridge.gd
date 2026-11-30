@@ -2477,8 +2477,8 @@ func _serialize_web_diagnostic_state(snapshot: Dictionary) -> void:
 		"coordinate_system": "Canvas origin is top-left; +x right, +y down; authored stage 1280x720.",
 		"mode": "godot_canvas",
 		"controls": [
-			"click hen",
-			"middle-drag, touch-drag, WASD, arrows, or left stick to pan",
+			"click hen (double-click to zoom)",
+			"right-drag, middle-drag, touch-drag, WASD, arrows, or left stick to pan",
 			"wheel, pinch, plus/minus, or right stick to zoom",
 			"Home, Escape, or right click for office overview",
 			"route file",
