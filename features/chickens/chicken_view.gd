@@ -284,6 +284,12 @@ var _eyes: Array[Node3D] = []
 var _eye_rest_scales: Array[Vector3] = []
 var _comb: Node3D
 var _comb_rest_rotation := Vector3.ZERO
+var _wattles: MeshInstance3D
+var _wattles_rest_rotation := Vector3.ZERO
+var _wattles_anchor_local := Vector3.ZERO
+var _wattles_anchor_parent := Vector3.ZERO
+var _lower_beak: Node3D
+var _lower_beak_rest_basis := Basis.IDENTITY
 var _tail_feather_pivot: Node3D
 var _tail_feather_rest_rotation := Vector3.ZERO
 var _secondary_motion_accessories: Array[Node3D] = []
@@ -355,11 +361,50 @@ var _expression_marks: Array[Sprite3D] = []
 var _was_strained := false
 var _known_career_level := -1
 static var _expression_textures: Dictionary = {}
+static var _shared_break_meshes: Dictionary = {}
+static var _shared_break_materials: Dictionary = {}
 var _expression_wings_applied := false
+var _peck_comb_velocity := 0.0
+var _peck_comb_offset := 0.0
+var _previous_peck_strength := 0.0
+var _previous_route_yaw := 0.0
+var _turn_bank_angle := 0.0
+const MICROMANAGED_EMPLOYEE_BARKS: Array[String] = [
+	"WORKING ON IT!",
+	"EYES ON SCREEN!",
+	"ALMOST FILED!",
+	"YES BOSS!",
+	"TYPING FAST!",
+]
 var _expression_left_base := Quaternion.IDENTITY
 var _expression_right_base := Quaternion.IDENTITY
 var _expression_left_tip_base := Quaternion.IDENTITY
 var _expression_right_tip_base := Quaternion.IDENTITY
+var _micromanaged_active := false
+var _micromanaged_blend := 0.0
+var _micromanaged_elapsed := 0.0
+var _micromanaged_barked := false
+var _micromanaged_serial := 0
+var _micromanaged_observer_world := Vector3.ZERO
+
+
+func set_micromanaged_by_rooster(active: bool, observer_world: Vector3 = Vector3.ZERO) -> void:
+	if active:
+		if not _micromanaged_active:
+			_micromanaged_active = true
+			_micromanaged_elapsed = 0.0
+			_micromanaged_barked = false
+			_micromanaged_serial += 1
+		_micromanaged_observer_world = observer_world
+	elif _micromanaged_active:
+		var was_watched_long_enough := _micromanaged_elapsed >= 0.75
+		_micromanaged_active = false
+		if was_watched_long_enough and is_seated_at_workstation():
+			play_emotion(&"relief")
+
+
+func is_micromanaged() -> bool:
+	return _micromanaged_active or _micromanaged_blend > 0.15
 
 
 func configure(worker_snapshot: Dictionary) -> void:
@@ -408,26 +453,13 @@ func configure_break_interaction(
 	_break_activity_phase = &"approach"
 	if _break_cup_body == null or _break_cup_handle == null:
 		return
-	var cup_color := (
-		Color("d7eef0")
-		if interaction_kind == &"water" else
-		Color("c9895e")
-	)
-	var cup_material := StandardMaterial3D.new()
-	cup_material.albedo_color = cup_color
-	cup_material.roughness = 0.58
-	_break_cup_body.material_override = cup_material
-	_break_cup_handle.material_override = cup_material
+	_ensure_shared_break_resources()
+	var mat_key := &"cup_water" if interaction_kind == &"water" else &"cup_coffee"
+	var liq_key := &"liq_water" if interaction_kind == &"water" else &"liq_coffee"
+	_break_cup_body.material_override = _shared_break_materials[mat_key]
+	_break_cup_handle.material_override = _shared_break_materials[mat_key]
 	if _break_cup_liquid != null:
-		var liquid_material := StandardMaterial3D.new()
-		liquid_material.albedo_color = (
-			Color("6fa9b1")
-			if interaction_kind == &"water" else
-			Color("633b28")
-		)
-		liquid_material.roughness = 0.30
-		liquid_material.metallic = 0.08
-		_break_cup_liquid.material_override = liquid_material
+		_break_cup_liquid.material_override = _shared_break_materials[liq_key]
 
 
 func break_interaction_state() -> Dictionary:
@@ -867,7 +899,17 @@ func _physics_process(delta: float) -> void:
 	if _predator_captured:
 		return
 	var route_delta := delta * (1.0 if _route_uses_realtime_staging() else _route_time_scale)
-	_phase += route_delta if _is_walking and not _ordinary_route_progress_blocked() else delta
+	var micromanaged_target := 1.0 if _micromanaged_active and is_seated_at_workstation() else 0.0
+	_micromanaged_blend = move_toward(_micromanaged_blend, micromanaged_target, delta * 5.2)
+	if _micromanaged_active and is_seated_at_workstation():
+		_micromanaged_elapsed += delta
+		if not _micromanaged_barked and _micromanaged_elapsed >= 0.52:
+			_micromanaged_barked = true
+			if _short_bark_label != null and not _short_bark_label.visible:
+				var bark_idx := posmod(worker_id + _micromanaged_serial, MICROMANAGED_EMPLOYEE_BARKS.size())
+				play_short_bark(MICROMANAGED_EMPLOYEE_BARKS[bark_idx], &"risk")
+	var peck_haste := (1.0 + 0.36 * _micromanaged_blend) if (_work_state == ChickenState.WorkState.WORKING and not _is_walking) else 1.0
+	_phase += route_delta if _is_walking and not _ordinary_route_progress_blocked() else (delta * peck_haste)
 	_state_elapsed += delta
 	var mood_blend := 1.0 - exp(-16.0 * delta)
 	_display_stress = _stress if _display_stress < 0.0 else lerpf(_display_stress, _stress, mood_blend)
@@ -919,12 +961,17 @@ func _physics_process(delta: float) -> void:
 			)
 			* _expressive_work_playback_scale()
 		)
-		# The authored beak and the desk's contact signal share one phase.
-		# Sampling this existing clip adds no tracks, players or timers.
+		# The authored beak and the desk's contact signal share one ballistic phase.
+		# Drive the full coil -> whip-strike -> tactile rebound -> inspect curve.
 		if _active_model_animation == ANIMATION_PECK and _destination_kind == &"home" and not _is_walking:
-			var contact := _priority_peck_contact_strength() if _priority_peck_timeline_active else _ambient_peck_wave()
-			_animation_player.seek(_animation_player.current_animation_length * (11.0 / 27.0) * contact * contact * _work_blend, true)
-	_animate_secondary_motion()
+			var anim_len := _animation_player.current_animation_length
+			if _priority_peck_timeline_active:
+				var contact := _priority_peck_contact_strength()
+				_animation_player.seek(anim_len * lerpf(4.5 / 27.0, 10.5 / 27.0, contact * contact) * _work_blend, true)
+			else:
+				var clip_norm := _ambient_peck_clip_normalized()
+				_animation_player.seek(anim_len * clip_norm * _work_blend, true)
+	_animate_secondary_motion(presentation_delta)
 	_apply_wing_actuation()
 	_apply_expression_pose()
 	_apply_support_contact()
@@ -1216,6 +1263,14 @@ func _update_pose_blends(delta: float) -> void:
 	) else 0.0
 	_seat_blend = move_toward(_seat_blend, seat_target, delta * (2.8 if seat_target > _seat_blend else 3.8))
 	_walk_blend = move_toward(_walk_blend, 1.0 if _is_walking and _seat_blend <= 0.08 and not _ordinary_route_progress_blocked() else 0.0, delta * 5.5)
+	if _reduced_motion or delta <= 0.0001:
+		_turn_bank_angle = 0.0
+		_previous_route_yaw = rotation.y
+	else:
+		var yaw_rate := wrapf(rotation.y - _previous_route_yaw, -PI, PI) / maxf(delta, 0.004)
+		_previous_route_yaw = rotation.y
+		var bank_target := clampf(-yaw_rate * 0.038, -0.14, 0.14) * _walk_blend
+		_turn_bank_angle = lerpf(_turn_bank_angle, bank_target, minf(1.0, delta * 10.0))
 	_work_blend = move_toward(
 		_work_blend,
 		1.0 if _work_state == ChickenState.WorkState.WORKING and seat_target > 0.0 else 0.0,
@@ -1249,16 +1304,29 @@ func _reset_pose() -> void:
 
 
 func _apply_walk_pose() -> void:
-	var stride := sin(_phase * 9.5) * _walk_blend
+	var gait_angle := _phase * 9.5 + float(worker_id) * 0.55
+	var stride := sin(gait_angle) * _walk_blend
 	var footfall := absf(stride)
 	var stand_ease := _seat_blend * _seat_blend * (3.0 - 2.0 * _seat_blend)
-	_body_pivot.position.y = lerpf(0.045 + footfall * 0.065, 0.55, stand_ease)
-	_body_pivot.position.z = lerpf(0.0, 0.025, stand_ease)
-	_body_pivot.rotation.x = lerpf(0.025, -0.07, stand_ease)
-	_body_pivot.rotation.z = stride * 0.052 * (1.0 - stand_ease)
-	_head_pivot.rotation.x = -0.08 + absf(stride) * 0.08
-	_leg_left.rotation.x = lerpf(stride * 0.68, -0.82, stand_ease)
-	_leg_right.rotation.x = lerpf(-stride * 0.68, -0.82, stand_ease)
+	var free_walk := 1.0 - stand_ease
+	var hop_arc := sin(_seat_blend * PI) * (0.0 if _reduced_motion else 0.088)
+	_body_pivot.position.y = lerpf(0.045 + footfall * 0.068, 0.55, stand_ease) + hop_arc
+	_body_pivot.position.z = lerpf(sin(gait_angle * 2.0) * 0.018 * _walk_blend, 0.025, stand_ease)
+	_body_pivot.rotation.x = lerpf(0.032 + footfall * 0.028, -0.07, stand_ease) + sin(_seat_blend * PI) * 0.08
+	_body_pivot.rotation.y = -stride * 0.045 * free_walk
+	_body_pivot.rotation.z = (stride * 0.064 + _turn_bank_angle) * free_walk
+	# Authentic avian thrust-and-hold head bob + horizon-leveling counter-roll on turns
+	var head_thrust := sin(gait_angle * 2.0 - 0.55) * _walk_blend * free_walk
+	_head_pivot.position = _head_rest_position + Vector3(0.0, footfall * 0.014 * free_walk, head_thrust * 0.038)
+	_head_pivot.rotation.x = -0.065 + head_thrust * 0.095 - sin(_seat_blend * PI) * 0.10
+	_head_pivot.rotation.z = (-stride * 0.045 - _turn_bank_angle * 0.68) * free_walk
+	# Crisp alternating foot-lift clearance arc
+	var left_lift := maxf(0.0, cos(gait_angle)) * _walk_blend * free_walk
+	var right_lift := maxf(0.0, -cos(gait_angle)) * _walk_blend * free_walk
+	_leg_left.rotation.x = lerpf(stride * 0.72, -0.82, stand_ease)
+	_leg_right.rotation.x = lerpf(-stride * 0.72, -0.82, stand_ease)
+	_leg_left.position = _leg_left_rest + Vector3(0.0, left_lift * 0.068, left_lift * 0.032)
+	_leg_right.position = _leg_right_rest + Vector3(0.0, right_lift * 0.068, right_lift * 0.032)
 
 
 func _apply_panic_pose() -> void:
@@ -1279,10 +1347,11 @@ func _apply_seated_pose() -> void:
 	# the manager chicken. Procedural work feedback stays on the connected torso
 	# and head so it cannot disturb that known-good body-side silhouette.
 	var seat := _seat_blend * _seat_blend * (3.0 - 2.0 * _seat_blend)
-	var sit_crouch := sin(_seat_blend * PI) * 0.045
-	_body_pivot.position.y = 0.55 * seat - sit_crouch
+	# Crisp hop-onto-perch arc as the hen springs onto the 0.54 m chair cushion!
+	var perch_hop := sin(_seat_blend * PI) * (0.0 if _reduced_motion else 0.078)
+	_body_pivot.position.y = 0.55 * seat + perch_hop
 	_body_pivot.position.z = 0.035 * seat
-	_body_pivot.rotation.x = lerpf(0.0, -0.075, seat)
+	_body_pivot.rotation.x = lerpf(0.0, -0.075, seat) + sin(_seat_blend * PI) * (0.0 if _reduced_motion else 0.065)
 	_leg_left.rotation.x = lerpf(0.0, -0.82, seat)
 	_leg_right.rotation.x = lerpf(0.0, -0.82, seat)
 
@@ -1292,28 +1361,36 @@ func _apply_seated_pose() -> void:
 
 	match ChickenState.WorkState.WORKING if _work_blend > 0.001 else _work_state:
 		ChickenState.WorkState.WORKING:
-			# A sharp contact beat framed by slower anticipation and recoil makes
-			# pecking readable without separating the face from the feather shell.
+			# Organic avian ballistic peck: saccadic target fixation & neck coil,
+			# rapid whip-snap downward beak strike, tactile key rebound, and varied
+			# scan/double-tap clusters across the keyboard width.
 			var priority_contact := _priority_peck_contact_strength()
 			var peck_cycle := (
 				priority_contact
 				if _priority_peck_timeline_active
 				else _ambient_peck_wave()
 			)
+			var coil := (
+				_priority_peck_coil_strength()
+				if _priority_peck_timeline_active
+				else _ambient_peck_coil()
+			) * _work_blend
 			var peck := peck_cycle * peck_cycle * _work_blend
 			_desk_peck_strength = peck
 			var assist_emphasis := (
-				(0.075 if _peck_assist_rating == &"perfect" else 0.045)
+				(0.082 if _peck_assist_rating == &"perfect" else 0.050)
 				* priority_contact
 			)
-			_body_pivot.rotation.x += (0.12 + peck * 0.155) * _work_blend
-			_body_pivot.position.z -= peck * 0.040
-			_body_pivot.position.y -= peck * (0.018 + assist_emphasis * 0.10)
-			# Apply this input to the real head bone after the imported clip.
-			_head_pivot.rotation.x += peck * 0.30
-			# Read the actual need from posture, without adding another floating
-			# meter. A static slouch survives reduced motion; frustration gets a
-			# small head tilt. Contact timing, feet and the connected face stay intact.
+			var key_aim := _sample_peck_key_aim() * _work_blend
+			# Chest stays attentively leaned over the desk while neck coils & strikes
+			_body_pivot.rotation.x += (0.145 - coil * 0.020 + peck * 0.165) * _work_blend
+			_body_pivot.rotation.y += key_aim.x * 0.22
+			_body_pivot.position.z += (-coil * 0.015 + peck * 0.032) * _work_blend
+			_body_pivot.position.y += coil * 0.014 - peck * (0.022 + assist_emphasis * 0.10)
+			# Saccadic avian head-fixation: locks onto target key before snapping down
+			_head_pivot.rotation.x += -coil * 0.13 + peck * 0.35
+			_head_pivot.rotation.y += key_aim.x
+			_head_pivot.rotation.z += key_aim.y
 			var tired := smoothstep(40.0, 85.0, _display_fatigue)
 			var strained := smoothstep(45.0, 85.0, _display_stress)
 			_body_pivot.position.y -= tired * 0.055 * seat
@@ -1325,11 +1402,106 @@ func _apply_seated_pose() -> void:
 			_head_pivot.rotation.x = sin(_phase * 1.4 * _temperament_motion_scale + worker_id) * 0.045
 
 
+func _organic_peck_beat_phase() -> Vector3:
+	# Returns Vector3(beat_index, u_in_beat, is_scan_pause) for organic clustered pecking.
+	var rate := 1.72 * _temperament_focus_scale
+	var raw := _phase * rate + float(worker_id) * 0.77
+	var beat_idx := floorf(raw)
+	var u := raw - beat_idx
+	# Every 5th/6th beat is a brief inquisitive avian reading/cock-head beat so hens
+	# type in lively organic bursts — unless the manager is breathing down her neck!
+	var cluster_len := 5 + posmod(worker_id, 2)
+	var is_scan := 1.0 if (not _reduced_motion and _micromanaged_blend < 0.45 and posmod(int(beat_idx) + worker_id * 2, cluster_len) == cluster_len - 1) else 0.0
+	return Vector3(beat_idx, u, is_scan)
+
+
 func _ambient_peck_wave() -> float:
-	return maxf(
-		0.0,
-		sin(_phase * 10.6 * _temperament_focus_scale + worker_id * 0.31),
-	) * (1.0 - HenExpressionScript.work_check(_phase, worker_id)) * (1.0 - _social_attention * 0.85) * _reaction_work_blend
+	var beat := _organic_peck_beat_phase()
+	if beat.z > 0.5:
+		return 0.0
+	var u := beat.y
+	var strike := 0.0
+	if u >= 0.32 and u <= 0.48:
+		# Fast whip-snap ballistic downward strike (peaks cleanly at 1.0 >= 0.93)
+		strike = smoothstep(0.32, 0.47, u)
+	elif u > 0.48 and u <= 0.66:
+		# Crisp elastic rebound off the keycap back below 0.20 (re-arms <= 0.24)
+		strike = 1.0 - smoothstep(0.48, 0.64, u) * 0.84
+	elif u > 0.66 and u < 0.88:
+		# Subtle tactile settle
+		strike = 0.16 * (1.0 - smoothstep(0.66, 0.88, u))
+	var check_pause := HenExpressionScript.work_check(_phase, worker_id) * (1.0 - _micromanaged_blend)
+	var gate := (1.0 - check_pause) * (1.0 - _social_attention * 0.85) * _reaction_work_blend
+	return strike * gate
+
+
+func _ambient_peck_coil() -> float:
+	if _reduced_motion:
+		return 0.0
+	var beat := _organic_peck_beat_phase()
+	var check_pause := HenExpressionScript.work_check(_phase, worker_id) * (1.0 - _micromanaged_blend)
+	var gate := (1.0 - check_pause) * (1.0 - _social_attention * 0.85) * _reaction_work_blend
+	if beat.z > 0.5:
+		# Gentle inquisitive upward head poise while scanning the claim sheet
+		return sin(beat.y * PI) * 0.65 * gate
+	if beat.y < 0.34:
+		return sin((beat.y / 0.34) * PI) * gate
+	return 0.0
+
+
+func _ambient_peck_clip_normalized() -> float:
+	var beat := _organic_peck_beat_phase()
+	var check_pause := HenExpressionScript.work_check(_phase, worker_id) * (1.0 - _micromanaged_blend)
+	var gate := (1.0 - check_pause) * (1.0 - _social_attention * 0.85) * _reaction_work_blend
+	if beat.z > 0.5 or gate <= 0.02:
+		return (19.0 / 27.0) * sin(beat.y * PI) * 0.25 * gate
+	var u := beat.y
+	var frame_norm := 0.0
+	if u < 0.32:
+		frame_norm = lerpf(0.0, 5.0 / 27.0, smoothstep(0.0, 0.32, u))
+	elif u <= 0.48:
+		frame_norm = lerpf(5.0 / 27.0, 10.5 / 27.0, smoothstep(0.32, 0.48, u))
+	else:
+		frame_norm = lerpf(10.5 / 27.0, 1.0, smoothstep(0.48, 0.96, u))
+	return frame_norm * gate
+
+
+func _sample_peck_key_aim() -> Vector2:
+	if _reduced_motion:
+		return Vector2.ZERO
+	if _priority_peck_timeline_active:
+		# Sweeping 3-key flourish: left key -> right key -> centered power strike!
+		var hit_idx := clampi(_priority_peck_next_contact, 0, 2)
+		var sweep_yaw: float = [-0.14, 0.13, 0.0][hit_idx]
+		var sweep_cock: float = [0.07, -0.07, 0.0][hit_idx]
+		return Vector2(sweep_yaw, sweep_cock)
+	var beat := _organic_peck_beat_phase()
+	var b_cur := beat.x
+	var b_prev := b_cur - 1.0
+	var cur_yaw := sin(b_cur * 2.399 + float(worker_id) * 1.73) * 0.145
+	var prev_yaw := sin(b_prev * 2.399 + float(worker_id) * 1.73) * 0.145
+	var cur_cock := cos(b_cur * 1.618 + float(worker_id) * 0.91) * 0.068
+	var prev_cock := cos(b_prev * 1.618 + float(worker_id) * 0.91) * 0.068
+	# Avian saccade-and-lock: snap to new target early in coil, hold rock-steady during strike!
+	var lock_t := smoothstep(0.02, 0.22, beat.y)
+	var gate := (1.0 - HenExpressionScript.work_check(_phase, worker_id)) * (1.0 - _social_attention * 0.85) * _reaction_work_blend
+	if beat.z > 0.5:
+		# Quick curious scan across the line during reading beat
+		cur_yaw = sin((beat.y * 1.6 + b_cur) * 2.1) * 0.18
+		cur_cock *= 1.35
+	return Vector2(lerpf(prev_yaw, cur_yaw, lock_t), lerpf(prev_cock, cur_cock, lock_t)) * gate
+
+
+func _priority_peck_coil_strength() -> float:
+	if not _priority_peck_timeline_active or _reduced_motion:
+		return 0.0
+	var coil := 0.0
+	for contact_time in PRIORITY_PECK_CONTACT_TIMES:
+		var offset := _priority_peck_elapsed - contact_time
+		if offset >= -0.115 and offset < -PRIORITY_PECK_ANTICIPATION_SECONDS * 0.45:
+			var t := inverse_lerp(-0.115, -PRIORITY_PECK_ANTICIPATION_SECONDS * 0.45, offset)
+			coil = maxf(coil, sin(clampf(t, 0.0, 1.0) * PI))
+	return coil
 
 
 func _expressive_work_playback_scale() -> float:
@@ -1500,13 +1672,19 @@ func _apply_break_pose() -> void:
 
 
 func _apply_feeding_pose() -> void:
-	# The attendance sockets keep the breast outside the trough; the soft forward
-	# tilt brings only the beak over the feed instead of clipping the whole bird.
-	var peck := maxf(0.0, sin(_phase * 9.5 + worker_id * 0.7))
-	_body_pivot.position.y = 0.045 - peck * 0.025
-	_body_pivot.position.z = peck * 0.045
-	# The model faces +Z, so a positive pitch leans toward the trough.
-	_body_pivot.rotation.x = 0.16 + peck * 0.24
+	# Organic trough feeding: rapid avian coil-and-dab with slight lateral seed picking.
+	var feed_rate := 2.15
+	var raw := _phase * feed_rate + float(worker_id) * 0.73
+	var b_idx := floorf(raw)
+	var u := raw - b_idx
+	var peck := smoothstep(0.26, 0.44, u) * (1.0 - smoothstep(0.46, 0.72, u))
+	var coil := sin(minf(1.0, u / 0.26) * PI) if u < 0.26 else 0.0
+	var seed_yaw := sin(b_idx * 2.2 + float(worker_id)) * 0.14
+	_body_pivot.position.y = 0.045 + coil * 0.014 - peck * 0.032
+	_body_pivot.position.z = peck * 0.048 - coil * 0.012
+	_body_pivot.rotation.x = 0.185 - coil * 0.020 + peck * 0.25
+	_head_pivot.rotation.x = -coil * 0.12 + peck * 0.24
+	_head_pivot.rotation.y = seed_yaw
 
 
 func _begin_feed_party_route() -> void:
@@ -1769,6 +1947,25 @@ func _apply_expression_pose() -> void:
 	if _priority_peck_timeline_active and not _reduced_motion:
 		var boost_contact := _priority_peck_contact_strength()
 		_expression.wings = maxf(_expression.wings, 0.38 * boost_contact + 0.14 * absf(sin(_priority_peck_elapsed * 22.0)))
+	if _micromanaged_blend > 0.01:
+		# Nervous sweat drops & tense hunched shoulders whenever the manager hovers behind her chair
+		_expression.strain = maxf(_expression.strain, 0.84 * _micromanaged_blend)
+		_expression.body.x += 0.068 * _micromanaged_blend
+		_expression.lift -= 0.018 * _micromanaged_blend
+		if not _reduced_motion:
+			if _micromanaged_elapsed < 0.64:
+				# Startled over-the-shoulder double-take at the looming manager!
+				var glance_env := sin(clampf(_micromanaged_elapsed / 0.64, 0.0, 1.0) * PI) * _micromanaged_blend
+				var mgr_dir := _visual_root.global_basis.inverse() * (_micromanaged_observer_world - global_position)
+				var shoulder_sign := 1.0 if mgr_dir.x >= 0.0 else -1.0
+				_expression.head.y = lerpf(_expression.head.y, shoulder_sign * 0.78, glance_env)
+				_expression.head.x -= 0.15 * glance_env
+				_expression.eyes = maxf(_expression.eyes, 1.0 + 0.16 * glance_env)
+				_expression.wings = maxf(_expression.wings, 0.26 * glance_env)
+			else:
+				# Eyes glued forward on screen with nervous micro-fidgets
+				_expression.head.z += sin(_phase * 15.0 + float(worker_id)) * 0.028 * _micromanaged_blend
+				_expression.wings = maxf(_expression.wings, 0.10 * _micromanaged_blend * absf(sin(_phase * 11.0)))
 	_body_pivot.rotation += _expression.body
 	_body_pivot.position.y += _expression.lift
 	_body_pivot.scale.x *= _expression.breath
@@ -1895,7 +2092,73 @@ func _on_management_pick_mouse_exited() -> void:
 	set_dispatch_forecast_hovered(false)
 
 
+static func _ensure_shared_break_resources() -> void:
+	if not _shared_break_meshes.is_empty():
+		return
+	var cup_mesh := CylinderMesh.new()
+	cup_mesh.top_radius = 0.09
+	cup_mesh.bottom_radius = 0.075
+	cup_mesh.height = 0.17
+	cup_mesh.radial_segments = 12
+	_shared_break_meshes[&"cup_body"] = cup_mesh
+
+	var handle_mesh := TorusMesh.new()
+	handle_mesh.inner_radius = 0.025
+	handle_mesh.outer_radius = 0.060
+	handle_mesh.rings = 8
+	handle_mesh.ring_segments = 5
+	_shared_break_meshes[&"cup_handle"] = handle_mesh
+
+	var liquid_mesh := CylinderMesh.new()
+	liquid_mesh.top_radius = 0.068
+	liquid_mesh.bottom_radius = 0.068
+	liquid_mesh.height = 0.008
+	liquid_mesh.radial_segments = 12
+	_shared_break_meshes[&"cup_liquid"] = liquid_mesh
+
+	var steam_mesh := SphereMesh.new()
+	steam_mesh.radius = 0.022
+	steam_mesh.height = 0.065
+	steam_mesh.radial_segments = 8
+	steam_mesh.rings = 4
+	_shared_break_meshes[&"steam"] = steam_mesh
+
+	var cover_half_mesh := BoxMesh.new()
+	cover_half_mesh.size = Vector3(0.27, 0.012, 0.33)
+	_shared_break_meshes[&"mag_cover"] = cover_half_mesh
+
+	var page_mesh := BoxMesh.new()
+	page_mesh.size = Vector3(0.25, 0.018, 0.31)
+	_shared_break_meshes[&"mag_page"] = page_mesh
+
+	var print_mesh := BoxMesh.new()
+	print_mesh.size = Vector3(0.13, 0.007, 0.014)
+	_shared_break_meshes[&"mag_print"] = print_mesh
+
+	var spine_mesh := BoxMesh.new()
+	spine_mesh.size = Vector3(0.025, 0.026, 0.33)
+	_shared_break_meshes[&"mag_spine"] = spine_mesh
+
+	var masthead_mesh := BoxMesh.new()
+	masthead_mesh.size = Vector3(0.17, 0.008, 0.062)
+	_shared_break_meshes[&"mag_masthead"] = masthead_mesh
+
+	for pair in [[&"cup_water", Color("d7eef0"), 0.58, 0.0], [&"cup_coffee", Color("c9895e"), 0.58, 0.0], [&"liq_water", Color("6fa9b1"), 0.30, 0.08], [&"liq_coffee", Color("633b28"), 0.30, 0.08], [&"mag_page", Color("eee6cf"), 0.88, 0.0], [&"mag_cover", Color("c7634d"), 0.72, 0.0], [&"mag_masthead", Color("3f746f"), 0.68, 0.0]]:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = pair[1] as Color
+		m.roughness = float(pair[2])
+		m.metallic = float(pair[3])
+		_shared_break_materials[pair[0] as StringName] = m
+	var steam_mat := StandardMaterial3D.new()
+	steam_mat.albedo_color = Color("eee8d7")
+	steam_mat.emission_enabled = true
+	steam_mat.emission = Color("b8aa94")
+	steam_mat.emission_energy_multiplier = 0.28
+	_shared_break_materials[&"steam"] = steam_mat
+
+
 func _build_break_interaction_prop() -> void:
+	_ensure_shared_break_resources()
 	_break_cup = Node3D.new()
 	_break_cup.name = "BreakInteractionCup"
 	_break_cup.visible = false
@@ -1903,23 +2166,13 @@ func _build_break_interaction_prop() -> void:
 
 	_break_cup_body = MeshInstance3D.new()
 	_break_cup_body.name = "BreakInteractionCupBody"
-	var cup_mesh := CylinderMesh.new()
-	cup_mesh.top_radius = 0.09
-	cup_mesh.bottom_radius = 0.075
-	cup_mesh.height = 0.17
-	cup_mesh.radial_segments = 12
-	_break_cup_body.mesh = cup_mesh
+	_break_cup_body.mesh = _shared_break_meshes[&"cup_body"]
 	_break_cup_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_break_cup.add_child(_break_cup_body)
 
 	_break_cup_handle = MeshInstance3D.new()
 	_break_cup_handle.name = "BreakInteractionCupHandle"
-	var handle_mesh := TorusMesh.new()
-	handle_mesh.inner_radius = 0.025
-	handle_mesh.outer_radius = 0.060
-	handle_mesh.rings = 8
-	handle_mesh.ring_segments = 5
-	_break_cup_handle.mesh = handle_mesh
+	_break_cup_handle.mesh = _shared_break_meshes[&"cup_handle"]
 	_break_cup_handle.position = Vector3(-0.078, 0.0, 0.0)
 	_break_cup_handle.rotation_degrees.z = 90.0
 	_break_cup_handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1927,61 +2180,36 @@ func _build_break_interaction_prop() -> void:
 
 	_break_cup_liquid = MeshInstance3D.new()
 	_break_cup_liquid.name = "BreakInteractionCupLiquid"
-	var liquid_mesh := CylinderMesh.new()
-	liquid_mesh.top_radius = 0.068
-	liquid_mesh.bottom_radius = 0.068
-	liquid_mesh.height = 0.008
-	liquid_mesh.radial_segments = 12
-	_break_cup_liquid.mesh = liquid_mesh
+	_break_cup_liquid.mesh = _shared_break_meshes[&"cup_liquid"]
 	_break_cup_liquid.position.y = 0.086
 	_break_cup_liquid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_break_cup.add_child(_break_cup_liquid)
 	for steam_index in 2:
 		var steam := MeshInstance3D.new()
 		steam.name = "BreakInteractionCupSteam_%02d" % steam_index
-		var steam_mesh := SphereMesh.new()
-		steam_mesh.radius = 0.022
-		steam_mesh.height = 0.065
-		steam_mesh.radial_segments = 8
-		steam_mesh.rings = 4
-		steam.mesh = steam_mesh
-		var steam_material := StandardMaterial3D.new()
-		steam_material.albedo_color = Color("eee8d7")
-		steam_material.emission_enabled = true
-		steam_material.emission = Color("b8aa94")
-		steam_material.emission_energy_multiplier = 0.28
-		steam.material_override = steam_material
+		steam.mesh = _shared_break_meshes[&"steam"]
+		steam.material_override = _shared_break_materials[&"steam"]
 		steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_break_cup.add_child(steam)
 		_break_cup_steam.append(steam)
 
-	# Browsing now uses a physical open periodical between the wings instead of
-	# relying on a downward head tilt to imply what the hen is doing.
 	_break_magazine = Node3D.new()
 	_break_magazine.name = "BreakInteractionMagazine"
 	_break_magazine.visible = false
 	add_child(_break_magazine)
-	var page_material := StandardMaterial3D.new()
-	page_material.albedo_color = Color("eee6cf")
-	page_material.roughness = 0.88
-	var cover_material := StandardMaterial3D.new()
-	cover_material.albedo_color = Color("c7634d")
-	cover_material.roughness = 0.72
+	var page_material := _shared_break_materials[&"mag_page"] as StandardMaterial3D
+	var cover_material := _shared_break_materials[&"mag_cover"] as StandardMaterial3D
 	for page_index in 2:
 		var cover_half := MeshInstance3D.new()
 		cover_half.name = "BreakInteractionMagazineCover_%02d" % page_index
-		var cover_half_mesh := BoxMesh.new()
-		cover_half_mesh.size = Vector3(0.27, 0.012, 0.33)
-		cover_half.mesh = cover_half_mesh
+		cover_half.mesh = _shared_break_meshes[&"mag_cover"]
 		cover_half.position = Vector3(-0.145 if page_index == 0 else 0.145, -0.017, 0.0)
 		cover_half.material_override = cover_material
 		cover_half.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_break_magazine.add_child(cover_half)
 		var page := MeshInstance3D.new()
 		page.name = "BreakInteractionMagazinePage_%02d" % page_index
-		var page_mesh := BoxMesh.new()
-		page_mesh.size = Vector3(0.25, 0.018, 0.31)
-		page.mesh = page_mesh
+		page.mesh = _shared_break_meshes[&"mag_page"]
 		page.position.x = -0.135 if page_index == 0 else 0.135
 		page.material_override = page_material
 		page.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1993,9 +2221,7 @@ func _build_break_interaction_prop() -> void:
 		for line_index in 3:
 			var print_line := MeshInstance3D.new()
 			print_line.name = "BreakInteractionMagazinePrint_%02d_%02d" % [page_index, line_index]
-			var print_mesh := BoxMesh.new()
-			print_mesh.size = Vector3(0.13, 0.007, 0.014)
-			print_line.mesh = print_mesh
+			print_line.mesh = _shared_break_meshes[&"mag_print"]
 			print_line.position = Vector3(
 				-0.135 if page_index == 0 else 0.135,
 				0.014,
@@ -2006,22 +2232,15 @@ func _build_break_interaction_prop() -> void:
 			_break_magazine.add_child(print_line)
 	var magazine_spine := MeshInstance3D.new()
 	magazine_spine.name = "BreakInteractionMagazineSpine"
-	var spine_mesh := BoxMesh.new()
-	spine_mesh.size = Vector3(0.025, 0.026, 0.33)
-	magazine_spine.mesh = spine_mesh
+	magazine_spine.mesh = _shared_break_meshes[&"mag_spine"]
 	magazine_spine.material_override = cover_material
 	magazine_spine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_break_magazine.add_child(magazine_spine)
 	var magazine_masthead := MeshInstance3D.new()
 	magazine_masthead.name = "BreakInteractionMagazineMasthead"
-	var masthead_mesh := BoxMesh.new()
-	masthead_mesh.size = Vector3(0.17, 0.008, 0.062)
-	magazine_masthead.mesh = masthead_mesh
+	magazine_masthead.mesh = _shared_break_meshes[&"mag_masthead"]
 	magazine_masthead.position = Vector3(-0.135, 0.018, -0.092)
-	var masthead_material := StandardMaterial3D.new()
-	masthead_material.albedo_color = Color("3f746f")
-	masthead_material.roughness = 0.68
-	magazine_masthead.material_override = masthead_material
+	magazine_masthead.material_override = _shared_break_materials[&"mag_masthead"] as StandardMaterial3D
 	magazine_masthead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_break_magazine.add_child(magazine_masthead)
 	configure_break_interaction(_break_interaction_kind, _break_interaction_face_point)
@@ -3496,6 +3715,15 @@ func _cache_secondary_motion_parts() -> void:
 	_comb = _visual_root.find_child("Comb", true, false) as Node3D
 	if _comb != null:
 		_comb_rest_rotation = _comb.rotation
+	_wattles = _visual_root.find_child("Wattles", true, false) as MeshInstance3D
+	if _wattles != null:
+		_wattles_rest_rotation = _wattles.rotation
+		var w_aabb := _wattles.get_aabb()
+		_wattles_anchor_local = Vector3(w_aabb.get_center().x, w_aabb.position.y + w_aabb.size.y * 0.85, w_aabb.get_center().z)
+		_wattles_anchor_parent = _wattles.transform * _wattles_anchor_local
+	_lower_beak = _visual_root.find_child("LowerBeak", true, false) as Node3D
+	if _lower_beak != null:
+		_lower_beak_rest_basis = _lower_beak.basis
 	_tail_feather_pivot = _visual_root.find_child("TailFeatherPivot", true, false) as Node3D
 	if _tail_feather_pivot != null:
 		_tail_feather_rest_rotation = _tail_feather_pivot.rotation
@@ -3512,7 +3740,7 @@ func _cache_secondary_motion_parts() -> void:
 		)
 
 
-func _animate_secondary_motion() -> void:
+func _animate_secondary_motion(step_delta: float = 0.016) -> void:
 	# A fast close-and-open blink gives the glossy eyes life without creating a
 	# separate eyelid mesh. Each worker's offset keeps the flock unsynchronized.
 	var blink_period := (4.2 + worker_id * 0.17) / _temperament_motion_scale
@@ -3524,6 +3752,17 @@ func _animate_secondary_motion() -> void:
 		var rest_scale := _eye_rest_scales[eye_index]
 		_eyes[eye_index].scale = Vector3(rest_scale.x, rest_scale.y * eye_openness, rest_scale.z)
 
+	# Damped secondary follow-through spring driven by ballistic peck deceleration
+	var clamped_dt := clampf(step_delta, 0.001, 0.05)
+	var peck_impulse := (_desk_peck_strength - _previous_peck_strength) / clamped_dt
+	_previous_peck_strength = _desk_peck_strength
+	if not _reduced_motion:
+		_peck_comb_velocity += (-peck_impulse * 0.022 - _peck_comb_offset * 155.0 - _peck_comb_velocity * 14.5) * clamped_dt
+		_peck_comb_offset = clampf(_peck_comb_offset + _peck_comb_velocity * clamped_dt, -0.14, 0.14)
+	else:
+		_peck_comb_velocity = 0.0
+		_peck_comb_offset = 0.0
+
 	var breath := 1.0 + sin(_phase * 2.15 * _temperament_motion_scale + worker_id * 0.7) * 0.006
 	_body_pivot.scale.x *= breath
 	_body_pivot.scale.z *= breath
@@ -3531,14 +3770,48 @@ func _animate_secondary_motion() -> void:
 		_comb.rotation = _comb_rest_rotation
 		var comb_motion := 2.8 if _panic_active else (1.65 if _is_walking else 1.0)
 		var comb_energy := 0.022 + clampf(_stress / 100.0, 0.0, 1.0) * 0.030
-		_comb.rotation.z += sin(_phase * 3.1 * comb_motion + worker_id) * comb_energy
-		_comb.rotation.x += sin(_phase * 2.3 * comb_motion + worker_id * 0.4) * comb_energy * 0.42
+		_comb.rotation.z += sin(_phase * 3.1 * comb_motion + worker_id) * comb_energy + _peck_comb_offset * 0.35
+		_comb.rotation.x += sin(_phase * 2.3 * comb_motion + worker_id * 0.4) * comb_energy * 0.42 + _peck_comb_offset
+	if _wattles != null:
+		var w_rot := _wattles_rest_rotation
+		if not _reduced_motion:
+			var w_motion := 2.6 if _panic_active else (1.75 if _is_walking else 1.0)
+			var w_energy := 0.026 + clampf(_stress / 100.0, 0.0, 1.0) * 0.032
+			w_rot.x += -_peck_comb_offset * 1.15 + sin(_phase * 3.4 * w_motion + worker_id * 0.6) * w_energy
+			w_rot.z += (-_head_pivot.rotation.y * 0.09 + cos(_phase * 2.9 * w_motion + worker_id) * w_energy * 0.35)
+		_wattles.rotation = w_rot
+		_wattles.position = _wattles_anchor_parent - _wattles.transform.basis * _wattles_anchor_local
+	if _lower_beak != null:
+		var jaw_open := 0.0
+		if not _reduced_motion:
+			if _short_bark_label != null and _short_bark_label.visible:
+				jaw_open = maxf(jaw_open, 0.08 + absf(sin(_phase * 25.0 + float(worker_id))) * 0.30)
+			if _social_speaking and _social_attention > 0.04:
+				jaw_open = maxf(jaw_open, _social_attention * (0.06 + absf(sin(_phase * 17.5 + float(worker_id) * 1.3)) * 0.24))
+			if _is_break_interaction_active() and _break_interaction_kind in [&"coffee", &"water"] and _break_activity_phase == &"sip":
+				jaw_open = maxf(jaw_open, 0.12 + absf(sin(_phase * 12.0)) * 0.15)
+			if _destination_kind == &"feed_party" and not _is_walking:
+				jaw_open = maxf(jaw_open, absf(sin(_phase * 22.0 + float(worker_id))) * 0.26)
+			if _panic_active:
+				jaw_open = maxf(jaw_open, 0.20 + absf(sin(_phase * 28.0 + float(worker_id))) * 0.24)
+			if _lay_feedback_active:
+				jaw_open = maxf(jaw_open, 0.14 + absf(sin(_lay_feedback_elapsed * 14.0)) * 0.20)
+			if _expression.vocal > 0.001:
+				jaw_open = maxf(jaw_open, _expression.vocal * 0.34)
+			if _priority_peck_timeline_active:
+				jaw_open = maxf(jaw_open, _priority_peck_contact_strength() * 0.16)
+		_lower_beak.basis = _lower_beak_rest_basis * Basis(Vector3.RIGHT, jaw_open) if jaw_open > 0.001 else _lower_beak_rest_basis
 	if _tail_feather_pivot != null:
 		_tail_feather_pivot.rotation = _tail_feather_rest_rotation
 		var tail_motion := 2.9 if _panic_active else (1.55 if _is_walking else 1.0)
 		var tail_energy := 0.045 + clampf(_stress / 100.0, 0.0, 1.0) * 0.040
-		_tail_feather_pivot.rotation.x += sin(_phase * 2.8 * tail_motion + worker_id * 0.52) * tail_energy
-		_tail_feather_pivot.rotation.z += sin(_phase * 3.5 * tail_motion + worker_id) * tail_energy * 0.55
+		# Avian angular-momentum counterbalance + brisk tail-fan flutter on feather-ruffle
+		var peck_counter := -_desk_peck_strength * 0.15 if not _reduced_motion else 0.0
+		var walk_wag := sin(_phase * 9.5 + float(worker_id) * 0.55) * 0.13 * _walk_blend if not _reduced_motion else 0.0
+		var ruffle_fan := _expression.ruffle if not _reduced_motion else 0.0
+		_tail_feather_pivot.rotation.x += sin(_phase * 2.8 * tail_motion + worker_id * 0.52) * tail_energy + peck_counter + ruffle_fan * 0.14
+		_tail_feather_pivot.rotation.y += walk_wag + sin(_phase * 42.0) * 0.22 * ruffle_fan
+		_tail_feather_pivot.rotation.z += sin(_phase * 3.5 * tail_motion + worker_id) * tail_energy * 0.55 - walk_wag * 0.45
 
 	for accessory_index in _secondary_motion_accessories.size():
 		var accessory := _secondary_motion_accessories[accessory_index]

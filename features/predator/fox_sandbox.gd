@@ -1,17 +1,22 @@
 extends Node3D
 
 ## A minimal, playable fox-motion sandbox. Run fox_sandbox.tscn directly
-## (F6 in Godot) to inspect the same model and walk animation used in-office.
+## (F6 in Godot) to inspect the digitigrade walk, sneak prowl, and sprint gaits.
 
 const FOX_MODEL := preload("res://assets/models/predator_fox.glb")
-const MOVE_SPEED := 3.6
-const TURN_SPEED := 10.0
+const WALK_SPEED := 3.6
+const SNEAK_SPEED := 1.75
+const SPRINT_SPEED := 5.8
+const TURN_SPEED := 10.5
 const CAMERA_OFFSET := Vector3(3.8, 4.0, 5.0)
 
 var _fox_root: Node3D
 var _fox_model: Node3D
 var _fox_animation: AnimationPlayer
 var _camera: Camera3D
+var _current_velocity := Vector3.ZERO
+var _prev_yaw := 0.0
+var _bank_roll := 0.0
 
 
 func _ready() -> void:
@@ -34,16 +39,33 @@ func _process(delta: float) -> void:
 		input.y = 1.0
 	if Input.is_key_pressed(KEY_R):
 		_fox_root.global_position = Vector3.ZERO
+		_current_velocity = Vector3.ZERO
 
-	var direction := Vector3(input.x, 0.0, input.y)
-	if direction.length_squared() > 0.001:
-		direction = direction.normalized()
-		_fox_root.global_position += direction * MOVE_SPEED * delta
-		var target_yaw := atan2(direction.x, direction.z)
+	var sneaking := Input.is_key_pressed(KEY_CTRL)
+	var sprinting := Input.is_key_pressed(KEY_SHIFT) and not sneaking
+	var top_speed := SNEAK_SPEED if sneaking else (SPRINT_SPEED if sprinting else WALK_SPEED)
+	var desired_vel := Vector3(input.x, 0.0, input.y).normalized() * top_speed if input.length_squared() > 0.001 else Vector3.ZERO
+	_current_velocity = _current_velocity.move_toward(desired_vel, delta * 16.0)
+	var speed := _current_velocity.length()
+
+	if speed > 0.08:
+		_fox_root.global_position += _current_velocity * delta
+		var target_yaw := atan2(_current_velocity.x, _current_velocity.z)
 		_fox_root.rotation.y = lerp_angle(_fox_root.rotation.y, target_yaw, minf(TURN_SPEED * delta, 1.0))
-		_play_fox_animation(&"Fox_CarryWalk")
+		if sneaking:
+			_play_fox_animation(&"Fox_SneakProwl", clampf(speed / SNEAK_SPEED, 0.65, 1.25))
+		elif sprinting and speed > 4.1:
+			_play_fox_animation(&"Fox_SprintRun", clampf(speed / SPRINT_SPEED * 1.45, 0.95, 1.65))
+		else:
+			_play_fox_animation(&"Fox_CarryWalk", clampf(speed / 2.65, 0.75, 1.55))
 	else:
-		_play_fox_animation(&"Fox_Idle")
+		_play_fox_animation(&"Fox_Idle", 1.0)
+
+	if delta > 0.0001 and _fox_model != null:
+		var yaw_rate := wrapf(_fox_root.rotation.y - _prev_yaw, -PI, PI) / maxf(delta, 0.005)
+		_prev_yaw = _fox_root.rotation.y
+		_bank_roll = lerpf(_bank_roll, clampf(-yaw_rate * 0.042, -0.18, 0.18) * clampf(speed / WALK_SPEED, 0.0, 1.2), minf(1.0, delta * 10.0))
+		_fox_model.rotation.z = _bank_roll
 
 	var target_camera_position := _fox_root.global_position + CAMERA_OFFSET
 	_camera.global_position = _camera.global_position.lerp(target_camera_position, minf(delta * 4.5, 1.0))
@@ -61,15 +83,15 @@ func _build_empty_space() -> void:
 	world_environment.environment = environment
 	add_child(world_environment)
 
-	var floor := MeshInstance3D.new()
+	var floor_inst := MeshInstance3D.new()
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(42.0, 42.0)
-	floor.mesh = floor_mesh
+	floor_inst.mesh = floor_mesh
 	var floor_material := StandardMaterial3D.new()
 	floor_material.albedo_color = Color("2b4250")
 	floor_material.roughness = 0.88
-	floor.material_override = floor_material
-	add_child(floor)
+	floor_inst.material_override = floor_material
+	add_child(floor_inst)
 
 	var key_light := DirectionalLight3D.new()
 	key_light.rotation_degrees = Vector3(-55.0, -32.0, 0.0)
@@ -102,16 +124,17 @@ func _build_fox() -> void:
 		if prop != null:
 			prop.visible = false
 	_fox_animation = _fox_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	_play_fox_animation(&"Fox_Idle")
+	_play_fox_animation(&"Fox_Idle", 1.0)
 
 
-func _play_fox_animation(requested_name: StringName) -> void:
+func _play_fox_animation(requested_name: StringName, speed: float = 1.0) -> void:
 	if _fox_animation == null:
 		return
+	_fox_animation.speed_scale = speed
 	for available_name in _fox_animation.get_animation_list():
 		if String(available_name).ends_with(String(requested_name)):
 			if _fox_animation.current_animation != available_name:
-				_fox_animation.play(available_name, 0.12)
+				_fox_animation.play(available_name, 0.16)
 			return
 
 
@@ -121,13 +144,13 @@ func _build_overlay() -> void:
 	var panel := ColorRect.new()
 	panel.color = Color(0.035, 0.060, 0.090, 0.88)
 	panel.position = Vector2(24.0, 24.0)
-	panel.size = Vector2(450.0, 108.0)
+	panel.size = Vector2(490.0, 118.0)
 	canvas.add_child(panel)
 	var label := Label.new()
-	label.position = Vector2(22.0, 16.0)
-	label.size = Vector2(410.0, 80.0)
-	label.text = "FOX MOTION SANDBOX\nWASD / Arrow keys: move and swagger\nR: reset position"
-	label.add_theme_font_size_override("font_size", 20)
+	label.position = Vector2(22.0, 14.0)
+	label.size = Vector2(450.0, 92.0)
+	label.text = "FOX MOTION SANDBOX\nWASD / Arrows: trot · Ctrl: sneak prowl · Shift: sprint\nR: reset position"
+	label.add_theme_font_size_override("font_size", 19)
 	label.add_theme_color_override("font_color", Color("f5d58a"))
 	panel.add_child(label)
 

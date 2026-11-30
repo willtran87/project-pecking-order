@@ -129,6 +129,61 @@ func _run() -> void:
 	_check(office.find_children("LivePeckworkPaper_*", "MeshInstance3D", true, false).size() == 30, "each workstation should expose a five-sheet live peckwork stack", failures)
 	_check(office.find_children("StressNotice", "MeshInstance3D", true, false).size() == 6, "each workstation should have a stress-state storytelling prop", failures)
 
+	var encounter := PredatorEncounter.new()
+	root.add_child(encounter)
+	var raid_started := encounter.start_basket_raid(
+		Vector3(6.0, 0.0, 4.0),
+		[Vector3(3.0, 0.0, 4.0), Vector3(1.5, 0.0, 3.65)],
+		2,
+	)
+	_check(raid_started and encounter.is_raid_active(), "predator encounter should start a basket raid cleanly", failures)
+	var fox_skeletons := encounter.find_children("*", "Skeleton3D", true, false)
+	var fox_skeleton := fox_skeletons[0] as Skeleton3D if not fox_skeletons.is_empty() else null
+	var fox_waistcoat := encounter.find_child("FoxWaistcoat", true, false) as MeshInstance3D
+	var fox_jaw_socket := encounter.find_child("JawGripSocket", true, false) as Node3D
+	_check(
+		fox_skeleton != null
+		and fox_skeleton.find_bone("paw_FL") >= 0
+		and fox_skeleton.find_bone("paw_BL") >= 0
+		and fox_skeleton.find_bone("tail_tip") >= 0,
+		"predator fox rig should expose digitigrade paw and multi-segment brush tail bones",
+		failures,
+	)
+	_check(
+		fox_waistcoat != null and fox_waistcoat.skin != null,
+		"predator fox waistcoat should be skinned to the vertebral rig",
+		failures,
+	)
+	_check(fox_jaw_socket != null, "predator fox rig should preserve JawGripSocket for victim carry", failures)
+	var fox_anim_map: Dictionary = encounter.get("_fox_animation_map")
+	for clip_name in [
+		&"Fox_Idle",
+		&"Fox_CarryWalk",
+		&"Fox_SneakProwl",
+		&"Fox_SprintRun",
+		&"Fox_NeckGrabShake",
+		&"Fox_PickupRotateShake",
+	]:
+		_check(
+			fox_anim_map.has(clip_name),
+			"predator fox should import canonical action %s" % String(clip_name),
+			failures,
+		)
+	_check(
+		String(encounter.get("_active_fox_clip")).ends_with("Fox_SneakProwl"),
+		"basket raid approach should play the crouched Fox_SneakProwl gait",
+		failures,
+	)
+	await process_frame
+	encounter.shoo_hit(true)
+	_check(
+		not encounter.is_raid_active()
+		and String(encounter.get("_active_fox_clip")).ends_with("Fox_SprintRun"),
+		"shooing the raiding fox should transition to the rotary Fox_SprintRun bound",
+		failures,
+	)
+	encounter.queue_free()
+
 	if not failures.is_empty():
 		for failure in failures:
 			push_error("VISUAL_SYSTEMS_TEST_FAILED: %s" % failure)

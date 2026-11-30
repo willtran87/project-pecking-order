@@ -6126,7 +6126,7 @@ func _on_dispatch_tray_gui_input(event: InputEvent, lane: StringName) -> void:
 	if (
 		(event is InputEventMouseMotion or event is InputEventScreenDrag)
 		and _dispatch_drag_lane == lane
-		and pointer_position.distance_to(_dispatch_drag_origin) >= 6.0
+		and pointer_position.distance_to(_dispatch_drag_origin) >= 14.0
 	):
 		if not _dispatch_dragging:
 			_dispatch_dragging = true
@@ -6186,7 +6186,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		(event is InputEventMouseMotion or event is InputEventScreenDrag)
 		and _world_intake_drag_lane != &""
 	):
-		if not _world_intake_dragging and pointer_position.distance_to(_world_intake_drag_origin) >= 6.0:
+		if not _world_intake_dragging and pointer_position.distance_to(_world_intake_drag_origin) >= 14.0:
 			_world_intake_dragging = true
 			_dispatch_dragging = true
 			_finish_dispatch_tray_arrival()
@@ -6221,7 +6221,7 @@ func _pick_world_intake_lane_at(viewport_position: Vector2) -> StringName:
 	var intake_world := claim_intake.to_global(Vector3(9.50, 1.25, 5.25))
 	if camera.is_position_behind(intake_world):
 		return &""
-	if viewport_position.distance_to(camera.unproject_position(intake_world)) > 52.0:
+	if viewport_position.distance_to(camera.unproject_position(intake_world)) > 42.0:
 		return &""
 	var routing: Dictionary = _snapshot.get("routing", {}) as Dictionary
 	var queue_counts: Dictionary = routing.get("queue_counts", _snapshot.get("claim_queue_counts", {})) as Dictionary

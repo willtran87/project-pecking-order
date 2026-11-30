@@ -213,7 +213,7 @@ try {
     assert.equal(report.missed.resultHoldKind, "missed");
     assert.ok(report.missed.resultHoldMsecRemaining > 0);
     assert.equal(report.missed.focusedWorkerId, ready.focused_worker_id, "the missed beat must retain the inspected hen");
-    assert.equal(report.missed.cameraMode, "worker_focus", "the missed beat must retain the inspected camera");
+    assert.equal(report.missed.cameraMode, ready.camera?.mode, "the missed beat must retain the active camera mode");
     assert.equal(report.missed.dialogueVisible, false, "ambient floor chat must wait behind the missed beat");
     await page.screenshot({ path: path.join(outputDirectory, "priority-peck-missed.png"), fullPage: true });
     await waitForState(

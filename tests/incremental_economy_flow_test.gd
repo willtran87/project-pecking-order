@@ -81,6 +81,62 @@ func _run() -> void:
 		failures,
 	)
 
+	# Close right-side Coop Hub so floor clicks hit world props unblocked
+	toys.call("toggle_hub")
+	await process_frame
+	var cam_3d := office.find_child("ManagementCamera", true, false) as Camera3D
+	var cam_ctrl := office.get("_camera_controller") as ManagementCameraController
+	live_sim.workers[0].fatigue = 72.0
+	live_sim.workers[0].stress = 64.0
+	live_sim.advance_tick(false)
+	var tired_hen_view := views[0] as Node3D
+	var hen_screen := cam_3d.unproject_position(tired_hen_view.global_position + Vector3.UP * 0.95)
+	var progress_before_click := float(live_sim.workers[0].work_progress)
+	var hen_press := InputEventMouseButton.new()
+	hen_press.button_index = MOUSE_BUTTON_LEFT
+	hen_press.position = hen_screen
+	hen_press.pressed = true
+	toys.call("_unhandled_input", hen_press)
+	_check(
+		float(live_sim.workers[0].work_progress) > progress_before_click
+		and cam_ctrl.camera_mode() == "home",
+		"clicking a tired hen must immediately peck-boost without starting a couch drag or zooming",
+		failures,
+	)
+
+	var couch_screen := cam_3d.unproject_position(Vector3(-9.80, 0.35, 0.0))
+	var fatigue_before_couch := float(live_sim.workers[0].fatigue)
+	var couch_press := InputEventMouseButton.new()
+	couch_press.button_index = MOUSE_BUTTON_LEFT
+	couch_press.position = couch_screen
+	couch_press.pressed = true
+	toys.call("_unhandled_input", couch_press)
+	_check(
+		float(live_sim.workers[0].fatigue) < fatigue_before_couch,
+		"clicking the Break Couch should directly rest the most fatigued hen",
+		failures,
+	)
+
+	live_sim.workers[1].fatigue = 65.0
+	var cash_before_coffee := int(live_sim.revenue_cents)
+	var urn_screen := cam_3d.unproject_position(Vector3(-10.85, 1.35, -2.35))
+	var urn_press := InputEventMouseButton.new()
+	urn_press.button_index = MOUSE_BUTTON_LEFT
+	urn_press.position = urn_screen
+	urn_press.pressed = true
+	toys.call("_unhandled_input", urn_press)
+	var urn_release := InputEventMouseButton.new()
+	urn_release.button_index = MOUSE_BUTTON_LEFT
+	urn_release.position = urn_screen
+	urn_release.pressed = false
+	toys.call("_unhandled_input", urn_release)
+	_check(
+		int(live_sim.revenue_cents) == cash_before_coffee - 300
+		and float(live_sim.workers[1].fatigue) < 65.0,
+		"clicking the Coffee Urn without dragging should auto-serve coffee ($3) to the neediest hen",
+		failures,
+	)
+
 	# Verify Settings Clear & Restart Coop resets cleanly back to Square 1 (1/6, $25.00)
 	office.call("_on_settings_requested")
 	await process_frame

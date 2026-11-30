@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 from pathlib import Path
 
 import bpy
@@ -320,7 +321,7 @@ def create_sack(
         vertices=20,
         root=root,
     )
-    # Deliberate fold on the bag top.
+    # Deliberate fold + tied rope carry-ears on the bag top.
     rounded_cube(
         f"{prefix}_Fold",
         (x + 0.09, y, 1.22),
@@ -330,6 +331,16 @@ def create_sack(
         rotation=(0.0, -0.22, 0.05),
         root=root,
     )
+    for ear_s in (-1.0, 1.0):
+        uv_sphere(
+            f"{prefix}_CornerEar_{'L' if ear_s < 0 else 'R'}",
+            (x + ear_s * 0.24, y, 0.25),
+            (0.085, 0.075, 0.065),
+            canvas,
+            root=root,
+            segments=12,
+            rings=8,
+        )
 
 
 def join_objects(objects: list[bpy.types.Object], name: str, root: bpy.types.Object) -> bpy.types.Object:
@@ -520,15 +531,24 @@ def build_asset() -> bpy.types.Object:
     create_sack("FeedSack_A", -1.15, 0.67, math.radians(-4.0), canvas, corporate_green, galvanized_dark, twine, root)
     create_sack("FeedSack_B", -0.48, 0.72, math.radians(5.0), canvas, corporate_green, galvanized_dark, twine, root)
 
-    # Poultry waterer: reservoir, cap, and annular-looking red drinking tray.
+    # Poultry waterer: reservoir, internal water ripples, cap, and annular-looking red drinking tray.
     cylinder("Waterer_Tray", (0.92, 0.67, 0.22), 0.43, 0.13, red, vertices=32, root=root)
     cylinder("Waterer_TrayInset", (0.92, 0.67, 0.30), 0.32, 0.055, galvanized_dark, vertices=32, root=root)
+    cylinder("Waterer_DrinkingMoat", (0.92, 0.67, 0.275), 0.395, 0.025, water, vertices=32, root=root)
     cylinder("Waterer_Reservoir", (0.92, 0.67, 0.66), 0.28, 0.72, water, vertices=32, root=root)
+    for rib_z in (0.48, 0.66, 0.84):
+        cylinder(f"Waterer_FluteRing_{rib_z:.2f}", (0.92, 0.67, rib_z), 0.288, 0.024, water, vertices=28, root=root)
     cylinder("Waterer_Cap", (0.92, 0.67, 1.04), 0.17, 0.10, red, vertices=28, root=root)
     cylinder("Waterer_Handle", (0.92, 0.67, 1.14), 0.025, 0.30, galvanized_dark, vertices=16, rotation=(0.0, math.radians(90.0), 0.0), root=root)
 
+    # Riveted corner gussets on the galvanized trough rim
+    for gx in (-1.30, 1.30):
+        for gy in (-0.61, 0.21):
+            rounded_cube(f"Trough_CornerGusset_{gx:+.1f}_{gy:+.1f}", (gx, gy, 0.71), (0.14, 0.14, 0.055), galvanized, bevel=0.015, root=root)
+
     # Galvanized scoop rests beside the trough, with its broad bowl facing the camera.
     uv_sphere("FeedScoop_Bowl", (1.44, 0.42, 0.27), (0.24, 0.12, 0.095), galvanized, root=root, segments=24, rings=12)
+    uv_sphere("FeedScoop_GrainFill", (1.45, 0.41, 0.295), (0.18, 0.088, 0.048), pellet_light, root=root, segments=16, rings=8)
     cylinder(
         "FeedScoop_Handle",
         (1.27, 0.57, 0.50),
@@ -687,7 +707,8 @@ def main() -> None:
     verify(root)
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_PATH))
     export_asset(root)
-    render_preview(root)
+    if "--export-only" not in sys.argv:
+        render_preview(root)
     print(f"Saved source: {SOURCE_PATH}")
     print(f"Exported model: {MODEL_PATH}")
     print(f"Rendered preview: {PREVIEW_PATH}")

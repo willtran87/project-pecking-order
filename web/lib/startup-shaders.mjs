@@ -75,6 +75,7 @@ function prepare(canvas, manifest, runtimeKey, quality) {
   const compile = gl.compileShader.bind(gl);
   const metrics = { prepared: 0, hits: 0, misses: 0, rejected: 0, released: 0, closed: false, gameplayHits: 0, retained: 0 };
   let startupFinished = false;
+  let sliceHandle = 0;
   const info = p => {
     if (!records.has(p)) records.set(p, { shaders: new Map(), attributes: new Map(), feedback: null });
     return records.get(p);
@@ -89,6 +90,10 @@ function prepare(canvas, manifest, runtimeKey, quality) {
   function close() {
     if (metrics.closed) return;
     metrics.closed = true;
+    if (sliceHandle && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(sliceHandle);
+      sliceHandle = 0;
+    }
     // A stage created before cleanup may be linked by Godot later. Compile
     // these unmatched stages before removing the optional bridge.
     if (!gl.isContextLost()) for (const stage of pendingStages) compile(stage.shader);
@@ -106,9 +111,23 @@ function prepare(canvas, manifest, runtimeKey, quality) {
     canvas.removeEventListener('webglcontextlost', close);
   }
   try {
+    const entriesByKey = new Map();
     for (const p of manifest.programs) {
       const key = programKey(p.vertex, p.fragment, p.attributes, p.feedback);
-      if (pool.has(key)) continue;
+      if (entriesByKey.has(key)) continue;
+      entriesByKey.set(key, p);
+      knownSources.get(gl.VERTEX_SHADER).add(p.vertex);
+      knownSources.get(gl.FRAGMENT_SHADER).add(p.fragment);
+    }
+    const pendingKeys = [...entriesByKey.keys()];
+    const cancelSlice = () => {
+      if (sliceHandle && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(sliceHandle);
+      sliceHandle = 0;
+    };
+    function compileEntry(key) {
+      if (metrics.closed || gl.isContextLost() || pool.has(key)) return true;
+      const p = entriesByKey.get(key);
+      if (!p) return true;
       const copies = [];
       pool.set(key, copies);
       // Equal source does not imply shared uniforms: every engine program
@@ -120,7 +139,7 @@ function prepare(canvas, manifest, runtimeKey, quality) {
           if (vertex) gl.deleteShader(vertex);
           if (fragment) gl.deleteShader(fragment);
           if (program) gl.deleteProgram(program);
-          close(); return null;
+          close(); return false;
         }
         gl.shaderSource(vertex, p.vertex); gl.compileShader(vertex);
         gl.shaderSource(fragment, p.fragment); gl.compileShader(fragment);
@@ -128,12 +147,39 @@ function prepare(canvas, manifest, runtimeKey, quality) {
         for (const [index, name] of p.attributes) gl.bindAttribLocation(program, index, name);
         if (p.feedback) gl.transformFeedbackVaryings(program, ...p.feedback);
         gl.linkProgram(program);
-        copies.push({ program, vertex, fragment, gameplay: p.gameplay === true, vertexSource: p.vertex, fragmentSource: p.fragment }); metrics.prepared++;
+        copies.push({ program, vertex, fragment, gameplay: p.gameplay === true, vertexSource: p.vertex, fragmentSource: p.fragment });
+        metrics.prepared++;
       }
-      knownSources.get(gl.VERTEX_SHADER).add(p.vertex);
-      knownSources.get(gl.FRAGMENT_SHADER).add(p.fragment);
+      return true;
     }
-    gl.flush();
+    function drainAllPending() {
+      cancelSlice();
+      while (pendingKeys.length) {
+        if (!compileEntry(pendingKeys.shift())) return false;
+      }
+      gl.flush();
+      return true;
+    }
+    if (typeof requestAnimationFrame === 'function' && pendingKeys.length > 4) {
+      // Drip 3 programs per animation frame while WASM/PCK downloads stream in so
+      // ANGLE/D3D11 never stalls hardware video decoders in adjacent apps.
+      for (let i = 0; i < 4 && pendingKeys.length; i++) {
+        if (!compileEntry(pendingKeys.shift())) return null;
+      }
+      gl.flush();
+      const stepSlice = () => {
+        sliceHandle = 0;
+        if (metrics.closed || startupFinished || gl.isContextLost() || !pendingKeys.length) return;
+        for (let i = 0; i < 3 && pendingKeys.length; i++) {
+          if (!compileEntry(pendingKeys.shift())) return;
+        }
+        gl.flush();
+        if (pendingKeys.length) sliceHandle = requestAnimationFrame(stepSlice);
+      };
+      sliceHandle = requestAnimationFrame(stepSlice);
+    } else if (!drainAllPending()) {
+      return null;
+    }
     wrap('createShader', original => type => {
       const shader = original(type);
       if (shader) shaders.set(shader, { type, source: '', shader, id: undefined });
@@ -173,6 +219,7 @@ function prepare(canvas, manifest, runtimeKey, quality) {
       metrics, close,
       finishStartup() {
         if (metrics.closed || startupFinished) return;
+        drainAllPending();
         startupFinished = true;
         // First-use gameplay programs must survive the loading screen. Release
         // unused opening variants immediately; the retained pool never grows.
@@ -216,6 +263,7 @@ function prepare(canvas, manifest, runtimeKey, quality) {
         if (!vertex || !fragment) return fallback();
         const key = programKey(vertex.source, fragment.source,
           [...record.attributes].map(([name, index]) => [index, name]), record.feedback);
+        if (!pool.has(key) && entriesByKey.has(key)) compileEntry(key);
         const copies = pool.get(key);
         const prepared = copies?.shift();
         records.delete(originalProgram);

@@ -469,8 +469,8 @@ var _environment: Environment
 var _office_sun: DirectionalLight3D
 var _bounce_light: DirectionalLight3D
 var _office_fill_lights: Array[OmniLight3D] = []
-var _directional_shadow_atlas_size := HIGH_DIRECTIONAL_SHADOW_ATLAS_SIZE
-var _worker_presentation_rate_hz := HIGH_WORKER_PRESENTATION_RATE_HZ
+var _directional_shadow_atlas_size := BALANCED_DIRECTIONAL_SHADOW_ATLAS_SIZE
+var _worker_presentation_rate_hz := BALANCED_WORKER_PRESENTATION_RATE_HZ
 var _management_camera: Camera3D
 var _camera_controller: ManagementCameraController
 var _management_presence: ManagementPresence
@@ -898,6 +898,8 @@ func _ready() -> void:
 	_boot_mark(&"preferences")
 	_build_environment()
 	_boot_mark(&"environment")
+	if DisplayServer.get_name() != "headless" and not _is_capture_launch() and not _playtest_mode_requested():
+		_simulation.enable_continuous_economy()
 	_build_office()
 	_boot_mark(&"office")
 	_predator_encounter = PredatorEncounterScript.new() as PredatorEncounter
@@ -908,11 +910,11 @@ func _ready() -> void:
 	_office_storytelling.set_lazy_hidden_optional_visuals(OS.has_feature("web"))
 	var shared_snapshot := _simulation.snapshot()
 	_office_storytelling.set_office_physical_presentation(
-		_office_capacity_from_snapshot(shared_snapshot.duplicate(true)),
+		MAXIMUM_OFFICE_CAPACITY if _simulation.continuous_economy_mode else _office_capacity_from_snapshot(shared_snapshot.duplicate(true)),
 		_capacity_marker_context_revealed,
 	)
 	_office_storytelling.configure(
-		_active_desk_positions(_office_capacity_from_snapshot(shared_snapshot)),
+		_desk_positions if _simulation.continuous_economy_mode else _active_desk_positions(_office_capacity_from_snapshot(shared_snapshot)),
 		Vector3(9.55, 0.0, 5.35),
 		Vector3(9.4, 0.0, -6.85),
 	)
@@ -928,6 +930,8 @@ func _ready() -> void:
 	animated_decor.append_array(_breakroom_coffee_steam)
 	animated_decor.append_array(_breakroom_plant_leaves)
 	animated_decor.append_array(_breakroom_pinned_notes)
+	for prop_name in ["OfficeClockHourHand", "OfficeClockMinuteHand", "CopierLid", "PlantLeaf"]:
+		for prop_node in _core_office_presentation.find_children(prop_name, "Node3D", true, false): animated_decor.append(prop_node as Node3D)
 	for moving_prop in [_breakroom_lounge_pouf, _breakroom_magazine, _breakroom_magazine_pages, _west_lease_partition]:
 		if moving_prop != null:
 			animated_decor.append(moving_prop)
@@ -1930,29 +1934,18 @@ func _apply_visual_quality(quality: StringName) -> void:
 			if _office_sun != null:
 				_office_sun.shadow_enabled = true
 				_office_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+				_office_sun.directional_shadow_blend_splits = true
 			if _office_atmosphere != null:
 				_office_atmosphere.set_atmosphere_enabled(true)
 		_:
 			viewport.scaling_3d_scale = 1.0
 			viewport.msaa_3d = Viewport.MSAA_DISABLED
-			# The authored chicken clips are sampled at a film-like 30 Hz while
-			# route movement, peck contacts, lay release, and the economy retain
-			# their full physics cadence. This removes duplicate Web skeleton and
-			# accessory writes without changing simulation responsiveness.
 			_set_worker_presentation_rate_hz(BALANCED_WORKER_PRESENTATION_RATE_HZ)
-			# The 4096 atlas is valuable for High's four showcase cascades. The
-			# bounded orthographic office needs one 2048 map at Balanced, matching
-			# Godot's own mobile atlas default while retaining every grounding
-			# shadow and avoiding an extra scaled-composite pass on WebGL.
 			_set_directional_shadow_atlas_size(BALANCED_DIRECTIONAL_SHADOW_ATLAS_SIZE)
 			if _office_sun != null:
 				_office_sun.shadow_enabled = true
-				# The management camera is orthographic and the playable office
-				# fits inside one bounded shadow volume. A second cascade renders
-				# the same dense desk/signage scene again without contributing
-				# perspective-distance detail. Balanced keeps one authored
-				# shadow map; High retains the four-split showcase treatment.
 				_office_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+				_office_sun.directional_shadow_blend_splits = false
 			if _office_atmosphere != null:
 				_office_atmosphere.set_atmosphere_enabled(true)
 
@@ -4331,11 +4324,12 @@ func _apply_live_hud_presentation(compact: bool) -> void:
 	if _flockwatch_panel != null:
 		_flockwatch_panel.offset_top = routing_top + 52.0
 	if _camera_controller != null and _intent_focus_worker_id >= 0:
+		var zoomed_worker := _camera_controller.camera_mode() == "worker_focus"
 		_camera_controller.set_safe_viewport_insets(
 			0.0,
 			FLOCKWATCH_DRAWER_SAFE_RIGHT if _flockwatch_open else 0.0,
-			maxf(104.0, _live_hud_routing_top() + 8.0),
-			300.0 if compact else 250.0,
+			maxf(104.0, _live_hud_routing_top() + 8.0) if zoomed_worker else 0.0,
+			(300.0 if compact else 250.0) if zoomed_worker else 0.0,
 		)
 	_refresh_flockwatch_toggle_layout()
 	_apply_physical_hud_layout()
@@ -5569,7 +5563,7 @@ func _on_decision_requested(decision: Dictionary) -> void:
 	if decision_category == &"flock_petition":
 		var sponsor_worker_id := int(decision.get("sponsor_worker_id", -1))
 		if _camera_controller != null and sponsor_worker_id >= 0:
-			_camera_controller.focus_worker(sponsor_worker_id)
+			_camera_controller.select_worker(sponsor_worker_id, false)
 		_configure_decision_petition_glance(decision)
 	_decision_preview.text = String(decision.get(
 		"selection_prompt",
@@ -6217,17 +6211,8 @@ func _on_decision_resolved(result: Dictionary) -> void:
 					StringName(result.get("choice_id", &"")),
 					int(result.get("selected_level", 0)),
 				)
-				if installed and _camera_controller != null and not bool(_first_clutch.get("route_first_lesson", false)):
-					# The installation is a brief payoff, not a permanent camera mode.
-					# Event focus returns to overview unless the player pans, zooms,
-					# or selects another subject during the reveal.
-					_camera_controller.show_overview()
-					_camera_controller.show_event_focus(
-						_workstation_feedback.install_focus_point_global(desk_index),
-						"FIRST CLUTCH REINVESTMENT",
-						1.5,
-						true,
-					)
+				if installed and _office_atmosphere != null:
+					_office_atmosphere.pulse_strategy_reward()
 		elif _audio_feedback != null:
 			_audio_feedback.play_policy_stamp()
 		if restore_farmer_review and not _last_workday_report.is_empty():
@@ -6273,7 +6258,7 @@ func _on_decision_resolved(result: Dictionary) -> void:
 					specialty,
 				]
 				if _camera_controller != null:
-					_camera_controller.focus_worker(target_worker_id)
+					_camera_controller.select_worker(target_worker_id, false)
 			else:
 				_ticker_label.text = "FIRST CLUTCH ORIENTATION. Inspect a hen, then choose 1x when ready."
 	elif kind == &"incident":
@@ -6366,12 +6351,12 @@ func _on_workday_completed(report: Dictionary) -> void:
 			push_error("Probation shift could not be recorded: %s" % str(campaign_result.get("errors", [])))
 	_campaign_review_stage = &"farmer"
 	_save_campaign_checkpoint("workday_completed")
-	_play_shift_highlight_replay(report)
+	_play_shift_highlight_replay(report, false)
 	_show_farmer_review(report)
 	_refresh_commendations_from_authority()
 
 
-func _play_shift_highlight_replay(report: Dictionary) -> void:
+func _play_shift_highlight_replay(report: Dictionary, zoom_camera: bool = true) -> void:
 	var highlight := report.get("hen_highlight", {}) as Dictionary
 	var replay := highlight.get("highlight_replay", {}) as Dictionary
 	var worker_id := int(highlight.get("worker_id", -1))
@@ -6384,7 +6369,7 @@ func _play_shift_highlight_replay(report: Dictionary) -> void:
 		String(highlight.get("worker_name", "HEN")).to_upper(),
 		int(highlight.get("eggs", 0)),
 	]
-	if _camera_controller != null:
+	if zoom_camera and _camera_controller != null:
 		_camera_controller.show_event_focus(
 			worker_view.global_position + Vector3.UP * 0.82,
 			label,
@@ -6400,7 +6385,7 @@ func _on_review_replay_highlight_pressed() -> void:
 		return
 	_day_review_scrim.visible = false
 	_refresh_floor_input_context()
-	_play_shift_highlight_replay(_last_workday_report)
+	_play_shift_highlight_replay(_last_workday_report, true)
 	_publish_status_copy("REPLAYING THE SHIFT'S HEN HIGHLIGHT.", false)
 	await get_tree().create_timer(2.4).timeout
 	if (
@@ -6494,16 +6479,7 @@ func _on_capital_blueprint_close_requested() -> void:
 	_publish_web_diagnostic_state(_simulation.snapshot())
 
 
-func _on_capital_blueprint_preview_requested(facility_id: StringName) -> void:
-	var focus := _facility_focus_file(facility_id)
-	if focus.is_empty() or _camera_controller == null:
-		return
-	_camera_controller.focus_point(
-		focus.get("point", EXPANDED_OVERVIEW_TARGET) as Vector3,
-		String(focus.get("label", "CAPITAL PARCEL")),
-		0.35,
-		float(focus.get("size", 11.5)),
-	)
+func _on_capital_blueprint_preview_requested(_facility_id: StringName) -> void:
 	_publish_web_diagnostic_state(_simulation.snapshot())
 
 
@@ -6587,8 +6563,6 @@ func _on_campus_expansion_requested() -> void:
 	if not presented_pending_reveal:
 		_campus_portfolio_ui.call("show_portfolio", _simulation.snapshot())
 	_set_capital_modal_interaction(true)
-	if _camera_controller != null and not presented_pending_reveal:
-		_camera_controller.focus_point(CAMPUS_PORTFOLIO_FOCUS, "CAMPUS PORTFOLIO", 0.35, 19.5)
 	if not presented_pending_reveal:
 		_ticker_label.text = "CAMPUS PORTFOLIO OPEN. Compare three deeds, four modules, contractor capacity, utilities, and named campus duty."
 	_publish_web_diagnostic_state(_simulation.snapshot())
@@ -6600,8 +6574,6 @@ func _on_campus_portfolio_close_requested() -> void:
 	if _capital_blueprint_ui != null:
 		_capital_blueprint_ui.call("show_blueprint", _simulation.snapshot())
 	_set_capital_modal_interaction(true)
-	if _camera_controller != null:
-		_camera_controller.show_overview()
 	_ticker_label.text = "CAPITAL BLUEPRINT OPEN. The campus portfolio remains filed with every permanent project."
 	_publish_web_diagnostic_state(_simulation.snapshot())
 
@@ -6619,8 +6591,6 @@ func _on_campus_portfolio_north_details_requested() -> void:
 	_campus_expansion_ui.call("set_restore_focus", restore_button)
 	_campus_expansion_ui.call("show_planner", _simulation.snapshot())
 	_set_capital_modal_interaction(true)
-	if _camera_controller != null:
-		_camera_controller.focus_point(NORTH_MEADOW_FOCUS, "NORTH MEADOW", 0.35, 13.5)
 	_ticker_label.text = "NORTH MEADOW DETAILS OPEN. File the shared routes, power trunk, cold loop, and routing pod."
 	_publish_web_diagnostic_state(_simulation.snapshot())
 
@@ -6636,16 +6606,12 @@ func _on_campus_expansion_close_requested() -> void:
 		if _campus_portfolio_ui != null:
 			_campus_portfolio_ui.call("show_portfolio", _simulation.snapshot())
 		_set_capital_modal_interaction(true)
-		if _camera_controller != null:
-			_camera_controller.focus_point(CAMPUS_PORTFOLIO_FOCUS, "CAMPUS PORTFOLIO", 0.35, 19.5)
 		_ticker_label.text = "CAMPUS PORTFOLIO OPEN. North Meadow utilities now feed every filed parcel."
 		_publish_web_diagnostic_state(_simulation.snapshot())
 		return
 	if _capital_blueprint_ui != null:
 		_capital_blueprint_ui.call("show_blueprint", _simulation.snapshot())
 	_set_capital_modal_interaction(true)
-	if _camera_controller != null:
-		_camera_controller.show_overview()
 	_ticker_label.text = "CAPITAL BLUEPRINT OPEN. North Meadow remains filed with the permanent campus plan."
 	_publish_web_diagnostic_state(_simulation.snapshot())
 
@@ -6806,9 +6772,6 @@ func _resolve_campus_portfolio_action(
 		if _campus_portfolio_ui != null:
 			_campus_portfolio_ui.call("hide_portfolio", false)
 		_show_campus_portfolio_reveal(receipt, result, snapshot)
-	elif _camera_controller != null:
-		var fallback_focus := ORCHARD_ROW_FOCUS if parcel_id == &"orchard_row" else CREEKSIDE_YARD_FOCUS
-		_camera_controller.focus_point(fallback_focus, "CAMPUS FILE ALREADY CURRENT", 0.30, 14.5)
 	_save_campaign_checkpoint(checkpoint_reason)
 	_publish_web_diagnostic_state(snapshot)
 
@@ -7115,8 +7078,6 @@ func _resolve_campus_authorization(result: Dictionary, checkpoint_reason: String
 	_ticker_label.text = String(result.get("outcome", "NORTH MEADOW FILING COMMISSIONED."))
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	if _camera_controller != null:
-		_camera_controller.focus_point(NORTH_MEADOW_FOCUS, "NORTH MEADOW FILED", 0.30, 13.5)
 	_save_campaign_checkpoint(checkpoint_reason)
 	_publish_web_diagnostic_state(snapshot)
 
@@ -8083,7 +8044,7 @@ func _focus_adaptive_route_recovery() -> void:
 	if _flockwatch_open:
 		_set_flockwatch_open(false)
 	if _camera_controller != null:
-		_camera_controller.focus_worker(worker_id)
+		_camera_controller.select_worker(worker_id, false)
 	_routing_ui.visible = not _blocking_management_surface_open()
 	var target := _routing_ui.focus_hen_dossier(worker_id)
 	if target != null:
@@ -8326,7 +8287,7 @@ func _refresh_priority_peck_precision_focus(snapshot: Dictionary) -> void:
 		var reached_worker_id := int(candidate.get("worker_id", -1))
 		_finish_next_moment("NEXT MOMENT REACHED  ·  PRIORITY PECK READY", true)
 		if reached_worker_id >= 0 and _camera_controller != null:
-			_camera_controller.focus_worker(reached_worker_id)
+			_camera_controller.select_worker(reached_worker_id, false)
 	var result_hold_active := (
 		Time.get_ticks_msec() < _priority_peck_result_hold_until_msec
 		and _priority_peck_result_hold_worker_id >= 0
@@ -8565,7 +8526,7 @@ func _request_peck_assist_from_input() -> void:
 			_audio_feedback.play_denied(&"peck_window")
 		return
 	if _camera_controller != null:
-		_camera_controller.focus_worker(worker_id)
+		_camera_controller.select_worker(worker_id, false)
 	if _routing_ui != null:
 		_routing_ui.arm_peck_result_focus_handoff(worker_id)
 	_on_peck_assist_requested(worker_id)
@@ -8841,18 +8802,8 @@ func _on_feed_order_requested(order_id: StringName) -> void:
 	)
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	# The stock receipt is already durable in Operations; now reveal the physical
-	# consequence. Collapse only that inline ledger so the delivered sacks and
-	# hopper change are readable, without introducing a second modal or input mode.
-	if _flockwatch_open:
-		_set_flockwatch_open(false)
-	if _camera_controller != null:
-		_camera_controller.show_event_focus(
-			FLOCK_PROVISIONS_COOP_FOCUS,
-			"PROVISIONS DELIVERY FILED",
-			1.35,
-			true,
-		)
+	if _office_atmosphere != null:
+		_office_atmosphere.pulse_strategy_reward()
 	_save_campaign_checkpoint("feed_order_%s" % String(order_id))
 
 
@@ -8872,15 +8823,8 @@ func _on_farmgate_dispatch_mandate_requested(mandate_id: StringName) -> void:
 	_ticker_label.text = String(result.get("outcome", "Farmgate dispatch mandate filed."))
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	# Filing happens inside the Farmgate ledger. Keep that reading context stable;
-	# the depot camera remains useful only for authorizations made from the floor.
-	if _camera_controller != null and not _flockwatch_open:
-		_camera_controller.show_event_focus(
-			FARMGATE_DISPATCH_DEPOT_FOCUS,
-			"FARMGATE ROUTE FILED",
-			1.35,
-			true,
-		)
+	if _office_atmosphere != null:
+		_office_atmosphere.pulse_strategy_reward()
 	_queue_character_dialogue(
 		CharacterDialogueCatalogScript.beat_for_farmgate_dispatch(result, _simulation.day)
 	)
@@ -8918,14 +8862,8 @@ func _on_farmer_relations_campaign_requested(campaign_id: StringName) -> void:
 	_ticker_label.text = String(result.get("outcome", "Public campaign filed in the Gallery."))
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	# Filing happens inside the ledger. Do not pull the camera away (which also
-	# closes Flockwatch) while the player is reading the permanent receipt.
-	if _camera_controller != null and not _flockwatch_open:
-		_camera_controller.show_event_focus(
-			FARMER_RELATIONS_GALLERY_FOCUS,
-			"PUBLIC CREDIT HUNG",
-			1.35,
-		)
+	if _office_atmosphere != null:
+		_office_atmosphere.pulse_strategy_reward()
 	_queue_character_dialogue(
 		CharacterDialogueCatalogScript.beat_for_farmer_relations_campaign(
 			result,
@@ -9135,16 +9073,9 @@ func _handle_staffing_action_result(result: Dictionary, checkpoint_reason: Strin
 				_audio_feedback.play_policy_stamp()
 			_:
 				_audio_feedback.play_decision_resolved()
-	if checkpoint_reason == &"capacity_expanded" and _camera_controller != null:
-		var capacity := _office_capacity_from_snapshot(_simulation.snapshot())
-		if capacity > 0:
-			_camera_controller.show_event_focus(
-				desk_position(capacity - 1) + Vector3.UP * 1.0,
-				"PERCH %d COMMISSIONED" % capacity,
-				1.40,
-				true,
-			)
 	if checkpoint_reason == &"capacity_expanded":
+		if _office_atmosphere != null:
+			_office_atmosphere.pulse_strategy_reward()
 		_begin_capacity_commissioning_beat(result)
 	_save_campaign_checkpoint(String(checkpoint_reason))
 
@@ -9658,14 +9589,8 @@ func _on_career_sponsorship_requested(worker_id: int, lane_id: StringName) -> vo
 	_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	if _camera_controller != null and _worker_views.has(worker_id):
-		var worker_view := _worker_views[worker_id] as ChickenView
-		if worker_view != null and is_instance_valid(worker_view):
-			_camera_controller.show_event_focus(
-				worker_view.global_position + Vector3.UP * 0.95,
-				"CAREER SPONSORSHIP FILED",
-				0.95,
-			)
+	if _office_atmosphere != null:
+		_office_atmosphere.pulse_strategy_reward()
 	_ticker_label.text = String(simulation_receipt.get(
 		"outcome",
 		"CAREER SPONSORSHIP FILED. One training shift precedes the permanent credential.",
@@ -10352,7 +10277,7 @@ func _open_first_hen_file(worker_id: int, focus_camera: bool = true) -> void:
 	_save_campaign_checkpoint("first_hen_file_opened")
 	_publish_web_diagnostic_state(snapshot)
 	if focus_camera and _camera_controller != null:
-		_camera_controller.focus_worker(target_worker_id)
+		_camera_controller.select_worker(target_worker_id, false)
 	if not bool(_first_clutch.get("route_first_lesson", false)):
 		_queue_character_dialogue(CharacterDialogueCatalogScript.opening_beat(_simulation.day))
 	_on_announcement_posted(
@@ -10404,7 +10329,7 @@ func _on_first_clutch_focus_requested(worker_id: int) -> void:
 	):
 		return
 	_set_flockwatch_open(false)
-	_camera_controller.focus_worker(worker_id)
+	_camera_controller.select_worker(worker_id, false)
 	_ticker_label.text = "INDUCTION FILE RESTORED. Continue with this hen's live dossier."
 
 
@@ -12689,7 +12614,7 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 		if _blocking_management_surface_open():
 			return
 		var lesson_worker_id := maxi(0, _active_playbook_focused_worker_id)
-		_camera_controller.focus_worker(lesson_worker_id)
+		_camera_controller.select_worker(lesson_worker_id, false)
 		_routing_ui.set_focus(lesson_worker_id)
 		_routing_ui.begin_care_lesson()
 		_publish_status_copy("OPTIONAL CHECK-IN · Try the highlighted choice, or Later.", false)
@@ -12724,7 +12649,7 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 			if teammate != null:
 				_hen_bark(teammate, "OUR MOVE!", &"team")
 		if _camera_controller != null and int(result.get("worker_id", -1)) >= 0:
-			_camera_controller.focus_worker(int(result.get("worker_id", -1)))
+			_camera_controller.select_worker(int(result.get("worker_id", -1)), false)
 		if _office_atmosphere != null:
 			_office_atmosphere.pulse_strategy_reward()
 	if String(result.get("playbook_kind", "")) in ["proposal", "toy", "rescue", "intervention"]:
@@ -12809,7 +12734,7 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 		if signature_view != null and is_instance_valid(signature_view):
 			signature_view.play_signature_feedback(StringName(result.get("action_id", &"")))
 		if _camera_controller != null and signature_worker_id >= 0:
-			_camera_controller.focus_worker(signature_worker_id)
+			_camera_controller.select_worker(signature_worker_id, false)
 	if kind == &"teamwork":
 		var authority_key := "playbook:%d" % int(result.get("receipt_serial", 0))
 		for teammate_id in [int(result.get("worker_id", -1)), int(result.get("partner_id", -1))]:
@@ -12824,7 +12749,7 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 				"fatigue_delta": 0.0,
 			})
 		if _camera_controller != null and int(result.get("worker_id", -1)) >= 0:
-			_camera_controller.focus_worker(int(result.get("worker_id", -1)))
+			_camera_controller.select_worker(int(result.get("worker_id", -1)), false)
 	if kind == &"reward" and _office_atmosphere != null:
 		_office_atmosphere.pulse_farmer_review()
 	if not bool(result.get("practice", false)):
@@ -13193,11 +13118,12 @@ func _refresh_flockwatch_camera_insets(is_open: bool) -> void:
 		# Keep the inspected hen and zoom authoritative while reserving screen room
 		# for the ledger. The controller shifts the unchanged subject into the safe
 		# left-hand region and eases it back when the drawer closes.
+		var zoomed_worker := _intent_focus_worker_id >= 0 and _camera_controller.camera_mode() == "worker_focus"
 		_camera_controller.set_safe_viewport_insets(
 			0.0,
 			FLOCKWATCH_DRAWER_SAFE_RIGHT if is_open else 0.0,
-			maxf(104.0, _live_hud_routing_top() + 8.0) if _intent_focus_worker_id >= 0 else 0.0,
-			(300.0 if _compact_physical_hud else 250.0) if _intent_focus_worker_id >= 0 else 0.0,
+			maxf(104.0, _live_hud_routing_top() + 8.0) if zoomed_worker else 0.0,
+			(300.0 if _compact_physical_hud else 250.0) if zoomed_worker else 0.0,
 		)
 
 func _set_flockwatch_open(is_open: bool, restore_focus: bool = false) -> void:
@@ -13527,7 +13453,7 @@ func _apply_flockwatch_toggle_scale(scale: float) -> void:
 func _on_pecking_order_worker_selected(worker_id: int) -> void:
 	_set_flockwatch_open(false)
 	if _camera_controller != null:
-		_camera_controller.focus_worker(worker_id)
+		_camera_controller.select_worker(worker_id, false)
 
 
 func _on_world_worker_selected(worker_id: int) -> void:
@@ -14656,8 +14582,6 @@ func _on_egg_laid(
 			var streak_tween := _presentation_tween()
 			_quality_streak_label.modulate = Color("ffe39a")
 			streak_tween.tween_property(_quality_streak_label, "modulate", Color.WHITE, 0.65)
-	if quality == &"golden" and _camera_controller != null:
-		_camera_controller.show_event_focus(worker_view.global_position + Vector3.UP * 0.82, "GOLDEN EGG", 1.55)
 	var before_snapshot := after_snapshot.duplicate()
 	before_snapshot["eggs_today"] = maxi(
 		0,
@@ -14841,7 +14765,12 @@ func _set_inspected_cubicle_cutaway(worker_id: int) -> void:
 func _on_camera_focus_changed(label: String, worker_id: int) -> void:
 	var dispatch_committed := false
 	_intent_focus_worker_id = worker_id
-	_set_inspected_cubicle_cutaway(worker_id)
+	var zoomed_worker := (
+		worker_id >= 0
+		and _camera_controller != null
+		and _camera_controller.camera_mode() == "worker_focus"
+	)
+	_set_inspected_cubicle_cutaway(worker_id if zoomed_worker else -1)
 	for view_worker_id in _worker_views:
 		var intent_view := _worker_views.get(view_worker_id) as ChickenView
 		if intent_view != null and is_instance_valid(intent_view):
@@ -14862,7 +14791,11 @@ func _on_camera_focus_changed(label: String, worker_id: int) -> void:
 		_priority_peck_result_hold_worker_id = -1
 		_priority_peck_result_hold_claim_id = -1
 		_priority_peck_result_hold_kind = &""
-	var focused := worker_id >= 0 or not label.is_empty()
+	var focused := (
+		_camera_controller != null
+		and _camera_controller.has_close_focus()
+		and (worker_id >= 0 or not label.is_empty())
+	)
 	var focus_position := Vector3(INF, INF, INF)
 	if focused and _camera_controller != null:
 		focus_position = _camera_controller.focus_world_position()

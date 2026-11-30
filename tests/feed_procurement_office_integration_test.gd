@@ -126,6 +126,7 @@ func _run() -> void:
 	var input_actions_before := InputMap.get_actions().duplicate()
 	var modal_node_count_before := _modal_node_count(office)
 	var fund_before := simulation.revenue_cents
+	var camera_mode_before_order := camera.camera_mode()
 	_stage = "authorizing inline order"
 	if local_button != null:
 		local_button.pressed.emit()
@@ -153,14 +154,9 @@ func _run() -> void:
 	_check(procurement_visual.visible_stock_sack_count() == 1 and procurement_visual.lot_ids() == [1], "the physical room should materialize exactly the canonical lot", failures)
 	_check(is_equal_approx(procurement_visual.stock_fill_ratio(), 7.0 / 18.0), "physical hopper fill should mirror canonical stock and capacity", failures)
 	_check(inventory_label != null and "STOCK 7 / 18 SCOOPS" in inventory_label.text, "the inline Flockwatch inventory should refresh with the same stock", failures)
-	_check(camera.current_focus_label == "PROVISIONS DELIVERY FILED", "the accepted order should request the authored delivery camera shot", failures)
-	_check(camera.focus_world_position().is_equal_approx(EXPECTED_FOCUS), "the delivery camera should target the exact physical room focus", failures)
-
-	# Static event focus intentionally clears the side ledger so the physical room
-	# is visible; the same inline surface must remain available without a modal.
 	_check(
-		not flockwatch.visible and operations_scroll.is_ancestor_of(procurement_ui),
-		"delivery focus should only collapse the existing inline Operations ledger",
+		flockwatch.visible and operations_scroll.is_ancestor_of(procurement_ui) and camera.camera_mode() == camera_mode_before_order,
+		"authorizing an inline order should keep Flockwatch open and avoid hijacking the camera",
 		failures,
 	)
 	_check(campaign_ui == null or not campaign_ui.is_modal_open(), "authorization should not open a campaign modal", failures)
