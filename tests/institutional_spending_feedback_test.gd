@@ -23,7 +23,6 @@ func _run() -> void:
 	simulation.pending_decision.clear()
 	simulation.revenue_cents = 100_000
 	office.call("_on_snapshot_changed", simulation.snapshot())
-	office.call("_set_campaign_modal_open", false)
 	office.call("_open_flockwatch_page", FlockwatchNavigation.PAGE_FLOCK)
 	var internship_ui := office.find_child(
 		"InternshipProgramUI",

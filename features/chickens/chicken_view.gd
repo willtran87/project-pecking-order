@@ -30,6 +30,8 @@ signal priority_peck_contact(
 signal lay_release_reached(worker_id: int)
 
 const ChickenModel := preload("res://assets/models/chicken_employee.glb")
+const PlushFeatherSheenShader := preload("res://assets/shaders/plush_feather_sheen.gdshader")
+const ContactShadowShader := preload("res://assets/shaders/contact_shadow.gdshader")
 const WALK_SPEED := 2.15
 const CAMPUS_COMMUTE_SPEED_MULTIPLIER := 1.75
 const PANIC_RUN_SPEED := 4.35
@@ -363,6 +365,12 @@ var _known_career_level := -1
 static var _expression_textures: Dictionary = {}
 static var _shared_break_meshes: Dictionary = {}
 static var _shared_break_materials: Dictionary = {}
+static var _plush_sheen_material: ShaderMaterial
+static var _foot_shadow_material: ShaderMaterial
+static var _foot_shadow_mesh: QuadMesh
+var _foot_contact_shadow: MeshInstance3D
+var _juice_squash_offset := 0.0
+var _juice_squash_velocity := 0.0
 var _expression_wings_applied := false
 var _peck_comb_velocity := 0.0
 var _peck_comb_offset := 0.0
@@ -862,10 +870,19 @@ func play_peck_assist_feedback(rating: StringName) -> void:
 	_priority_peck_timeline_active = true
 	_priority_peck_elapsed = 0.0
 	_priority_peck_next_contact = 0
+	trigger_joy_hop(1.15 if rating == &"perfect" else 0.82)
 	# Restart the authored clip so the procedural three-peck emphasis and the
 	# connected Blender rig share a stable, locally-reset flourish.
 	_active_model_animation = &""
 	_play_model_animation(ANIMATION_PECK)
+
+
+func trigger_joy_hop(strength: float = 1.0) -> void:
+	if _reduced_motion or _predator_captured:
+		return
+	var clamped := clampf(strength, 0.2, 1.8)
+	_juice_squash_offset = clampf(_juice_squash_offset - 0.095 * clamped, -0.18, 0.22)
+	_juice_squash_velocity = maxf(_juice_squash_velocity, 2.35 * clamped)
 
 
 ## Delay from the beginning of Chicken_Lay to its authored release key. This is
@@ -1094,6 +1111,7 @@ func _advance_feedback_timelines(delta: float) -> void:
 	):
 		_lay_release_emitted = true
 		just_released = true
+		trigger_joy_hop(1.10)
 		lay_release_reached.emit(worker_id)
 	# If a high simulation speed ends LAYING early, hold the authored action only
 	# until its release frame. The release remains visible and signals exactly
@@ -1802,16 +1820,40 @@ func _build_character(worker_name: String, color_index: int) -> void:
 		_career_credential_profile_visible = _career_credential_badge.visible
 		_career_credential_rest_position = _career_credential_badge.position
 	_cache_secondary_motion_parts()
+	_build_foot_contact_shadow()
 	_build_management_pick_area()
 	_build_hen_intent_marker()
 	_build_break_interaction_prop()
 	_build_expression_marks()
 
 
+func _build_foot_contact_shadow() -> void:
+	if _foot_shadow_mesh == null:
+		_foot_shadow_mesh = QuadMesh.new()
+		_foot_shadow_mesh.size = Vector2(0.88, 0.88)
+	if _foot_shadow_material == null:
+		_foot_shadow_material = ShaderMaterial.new()
+		_foot_shadow_material.shader = ContactShadowShader
+		_foot_shadow_material.set_shader_parameter("shadow_color", Color(0.06, 0.045, 0.035, 0.34))
+		_foot_shadow_material.set_shader_parameter("softness", 0.78)
+		_foot_shadow_material.render_priority = -4
+	_foot_contact_shadow = MeshInstance3D.new()
+	_foot_contact_shadow.name = "FootContactShadow"
+	_foot_contact_shadow.mesh = _foot_shadow_mesh
+	_foot_contact_shadow.material_override = _foot_shadow_material
+	_foot_contact_shadow.rotation_degrees.x = -90.0
+	_foot_contact_shadow.position = Vector3(0.0, 0.011, 0.0)
+	_foot_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_foot_contact_shadow)
+
+
 func play_emotion(kind: StringName, event_key: String = "") -> bool:
 	if _predator_captured or _destination_kind in [&"departure", &"departed"]:
 		return false
-	return _expression.play(kind, event_key)
+	var played := _expression.play(kind, event_key)
+	if played and kind in [&"proud", &"relief", &"promotion"]:
+		trigger_joy_hop(0.95 if kind == &"promotion" else 0.72)
+	return played
 
 
 func expression_snapshot() -> Dictionary:
@@ -3764,8 +3806,20 @@ func _animate_secondary_motion(step_delta: float = 0.016) -> void:
 		_peck_comb_offset = 0.0
 
 	var breath := 1.0 + sin(_phase * 2.15 * _temperament_motion_scale + worker_id * 0.7) * 0.006
-	_body_pivot.scale.x *= breath
-	_body_pivot.scale.z *= breath
+	if not _reduced_motion:
+		_juice_squash_velocity += (-_juice_squash_offset * 142.0 - _juice_squash_velocity * 11.8) * clamped_dt
+		_juice_squash_offset = clampf(_juice_squash_offset + _juice_squash_velocity * clamped_dt, -0.22, 0.24)
+	else:
+		_juice_squash_offset = 0.0
+		_juice_squash_velocity = 0.0
+	_body_pivot.scale.x *= breath * (1.0 - _juice_squash_offset * 0.44)
+	_body_pivot.scale.z *= breath * (1.0 - _juice_squash_offset * 0.44)
+	_body_pivot.scale.y *= (1.0 + _juice_squash_offset * 0.88)
+	_body_pivot.position.y += maxf(0.0, _juice_squash_offset) * 0.14
+	if _foot_contact_shadow != null:
+		_foot_contact_shadow.visible = not _predator_captured
+		var shadow_s := lerpf(1.0, 0.72, _seat_blend) * (1.0 - maxf(0.0, _juice_squash_offset) * 0.35)
+		_foot_contact_shadow.scale = Vector3(shadow_s, shadow_s, 1.0)
 	if _comb != null:
 		_comb.rotation = _comb_rest_rotation
 		var comb_motion := 2.8 if _panic_active else (1.65 if _is_walking else 1.0)
@@ -3833,6 +3887,17 @@ func _feather_material(color: Color) -> StandardMaterial3D:
 	return _identity_finish(&"feather", color, 0.88, 0.24)
 
 
+static func _ensure_plush_sheen_material() -> ShaderMaterial:
+	if _plush_sheen_material == null:
+		_plush_sheen_material = ShaderMaterial.new()
+		_plush_sheen_material.shader = PlushFeatherSheenShader
+		_plush_sheen_material.set_shader_parameter("sheen_color", Color(1.0, 0.91, 0.73, 1.0))
+		_plush_sheen_material.set_shader_parameter("rim_power", 2.65)
+		_plush_sheen_material.set_shader_parameter("rim_strength", 0.165)
+		_plush_sheen_material.set_shader_parameter("crown_strength", 0.045)
+	return _plush_sheen_material
+
+
 static func _identity_finish(kind: StringName, color: Color, roughness: float, specular: float) -> StandardMaterial3D:
 	var key := "%s:%s" % [kind, color.to_html()]
 	if _identity_materials.has(key):
@@ -3843,11 +3908,18 @@ static func _identity_finish(kind: StringName, color: Color, roughness: float, s
 	material.vertex_color_use_as_albedo = true
 	material.roughness = roughness
 	material.metallic_specular = specular
-	material.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
-	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	if kind == &"feather":
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		material.roughness = 0.94
 		material.rim_enabled = true
-		material.rim = 0.22
-		material.rim_tint = 0.65
+		material.rim = 0.42
+		material.rim_tint = 0.46
+		material.backlight_enabled = true
+		material.backlight = color.lightened(0.26) * Color(0.24, 0.20, 0.16, 1.0)
+		material.next_pass = _ensure_plush_sheen_material()
+	else:
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+		material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	_identity_materials[key] = material
 	return material

@@ -13,7 +13,6 @@ func _run() -> void:
 	await process_frame
 	office.call("_prepare_capture_running")
 	var simulation := office.get("_simulation") as DepartmentSimulation
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var routing_ui := office.find_child(
 		"PeckworkRoutingUI",
 		true,
@@ -21,9 +20,6 @@ func _run() -> void:
 	) as PeckworkRoutingUI
 	var guidance := office.get("_guidance_label") as Label
 	var guidance_button := office.get("_guidance_action_button") as Button
-	if campaign_ui != null:
-		campaign_ui.show_active_campaign({})
-	office.call("_set_campaign_modal_open", false)
 	await process_frame
 	_check(
 		simulation != null and routing_ui != null and guidance != null

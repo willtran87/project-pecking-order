@@ -7,7 +7,12 @@ extends Node3D
 signal review_finished
 
 const ChickenModel: PackedScene = preload("res://assets/models/chicken_employee.glb")
+const PlushFeatherSheenShader := preload("res://assets/shaders/plush_feather_sheen.gdshader")
+const ContactShadowShader := preload("res://assets/shaders/contact_shadow.gdshader")
 static var _rooster_trim_scene: PackedScene
+static var _rooster_sheen_material: ShaderMaterial
+static var _rooster_shadow_material: ShaderMaterial
+static var _rooster_shadow_mesh: QuadMesh
 static var _cached_trim_meshes: Dictionary = {}
 static var _trim_meshes_initialized := false
 
@@ -28,6 +33,7 @@ const DESK_POSITIONS_BY_INDEX: Array[Vector3] = [
 	Vector3(-6.0, 0.0, -2.8),
 	Vector3(-6.0, 0.0, 3.0),
 ]
+var _desk_positions_by_index: Array[Vector3] = DESK_POSITIONS_BY_INDEX.duplicate()
 const SHOULDER_STAND_OFFSET := Vector3(0.58, 0.0, -1.61)
 const MONITOR_LOOK_OFFSET := Vector3(0.02, 0.0, -0.28)
 const ROOSTER_MICROMANAGE_BARKS: Array[String] = [
@@ -116,6 +122,9 @@ var _visit_waypoints: Array[Vector3] = []
 var _visit_waypoint_index := 0
 var _auto_inspection_timer := 4.0
 var _auto_inspection_slot := 0
+var _pinned_micromanage_desk := -1
+var _hold_pinned_hover := false
+var _inspection_interval_scale := 1.0
 var _worker_views: Dictionary = {}
 var _micromanage_visit_active := false
 var _micromanage_desk_index := -1
@@ -205,6 +214,27 @@ func _exit_tree() -> void:
 
 func bind_worker_views(worker_views: Dictionary) -> void:
 	_worker_views = worker_views
+
+
+func set_desk_positions(positions: Array[Vector3]) -> void:
+	if positions.size() >= DESK_POSITIONS_BY_INDEX.size():
+		_desk_positions_by_index = positions.duplicate()
+
+
+func set_pinned_micromanage_desk(desk_index: int, trigger_immediately: bool = true) -> void:
+	_pinned_micromanage_desk = desk_index
+	if desk_index >= 0 and trigger_immediately:
+		dispatch_micromanage_round(desk_index)
+	elif desk_index < 0 and _hold_pinned_hover and _visit_active and not _visit_returning:
+		_begin_return_through_gate()
+
+
+func set_hold_pinned_hover(hold: bool) -> void:
+	_hold_pinned_hover = hold
+
+
+func set_inspection_interval_scale(scale: float) -> void:
+	_inspection_interval_scale = clampf(scale, 0.30, 2.0)
 
 
 func micromanage_snapshot() -> Dictionary:
@@ -574,17 +604,20 @@ func _build_manager_gate() -> void:
 
 	# Engraved brass bullpen identity plate mounted on the front-west wainscot bay
 	_add_box(_gate_root, "BullpenIdentityBacking", Vector3(1.18, 0.24, 0.024), Vector3(-2.64, 0.46, 0.092), Color("233038"), 0.54)
-	_add_box(_gate_root, "BullpenIdentityBrass", Vector3(1.12, 0.19, 0.014), Vector3(-2.64, 0.46, 0.104), Color("c89d4c"), 0.30, 0.68)
-	var bullpen_lbl := Label3D.new()
-	bullpen_lbl.name = "BullpenIdentityLabel"
-	bullpen_lbl.text = "EXECUTIVE ROOST\nMANAGEMENT ONLY"
-	bullpen_lbl.position = Vector3(-2.64, 0.46, 0.114)
-	bullpen_lbl.font_size = 24
-	bullpen_lbl.pixel_size = 0.0028
-	bullpen_lbl.outline_size = 4
-	bullpen_lbl.modulate = Color("241b12")
-	bullpen_lbl.outline_modulate = Color("e7c87d")
-	_gate_root.add_child(bullpen_lbl)
+	EnvironmentalSignage.add_panel(
+		_gate_root,
+		"BullpenIdentity",
+		"EXECUTIVE ROOST\nMANAGEMENT ONLY",
+		Vector3(-2.64, 0.46, 0.106),
+		Vector2(1.12, 0.19),
+		Color("c89d4c"),
+		Color("241b12"),
+		Vector3.ZERO,
+		14,
+		0.0024,
+		&"secondary",
+		&"room",
+	)
 
 	var frame_mesh := _spawn_trim_mesh("SculptedGateFrameMesh")
 	var leaf_mesh := _spawn_trim_mesh("SculptedGateLeafMesh")
@@ -760,16 +793,50 @@ func _build_rooster_plumage_and_vest() -> void:
 
 
 func _recolor_manager_feathers() -> void:
-	var charcoal := _make_material(Color("262c36"), 0.74, 0.06)
+	if _rooster_sheen_material == null:
+		_rooster_sheen_material = ShaderMaterial.new()
+		_rooster_sheen_material.shader = PlushFeatherSheenShader
+		_rooster_sheen_material.set_shader_parameter("sheen_color", Color(0.88, 0.84, 0.72, 1.0))
+		_rooster_sheen_material.set_shader_parameter("rim_power", 2.55)
+		_rooster_sheen_material.set_shader_parameter("rim_strength", 0.19)
+		_rooster_sheen_material.set_shader_parameter("crown_strength", 0.042)
+	var charcoal := _make_material(Color("28303b"), 0.88, 0.0)
+	charcoal.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	charcoal.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	charcoal.rim_enabled = true
-	charcoal.rim = 0.26
-	charcoal.rim_tint = 0.55
-	var face := _make_material(Color("7a583b"), 0.78)
+	charcoal.rim = 0.44
+	charcoal.rim_tint = 0.48
+	charcoal.next_pass = _rooster_sheen_material
+	var face := _make_material(Color("846042"), 0.88)
+	face.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	face.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	face.rim_enabled = true
-	face.rim = 0.24
-	var wing := _make_material(Color("16262d"), 0.64, 0.14)
+	face.rim = 0.40
+	face.next_pass = _rooster_sheen_material
+	var wing := _make_material(Color("192b34"), 0.84, 0.0)
+	wing.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	wing.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	wing.rim_enabled = true
-	wing.rim = 0.30
+	wing.rim = 0.46
+	wing.next_pass = _rooster_sheen_material
+	if _manager_root != null and _manager_root.find_child("RoosterContactShadow", false, false) == null:
+		if _rooster_shadow_mesh == null:
+			_rooster_shadow_mesh = QuadMesh.new()
+			_rooster_shadow_mesh.size = Vector2(1.06, 1.06)
+		if _rooster_shadow_material == null:
+			_rooster_shadow_material = ShaderMaterial.new()
+			_rooster_shadow_material.shader = ContactShadowShader
+			_rooster_shadow_material.set_shader_parameter("shadow_color", Color(0.06, 0.045, 0.035, 0.38))
+			_rooster_shadow_material.set_shader_parameter("softness", 0.76)
+			_rooster_shadow_material.render_priority = -4
+		var r_shadow := MeshInstance3D.new()
+		r_shadow.name = "RoosterContactShadow"
+		r_shadow.mesh = _rooster_shadow_mesh
+		r_shadow.material_override = _rooster_shadow_material
+		r_shadow.rotation_degrees.x = -90.0
+		r_shadow.position = Vector3(0.0, 0.012, 0.0)
+		r_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_manager_root.add_child(r_shadow)
 	for descendant in _all_children(_manager_model):
 		if descendant is not MeshInstance3D or not descendant.name.begins_with("Feather_"):
 			continue
@@ -929,7 +996,7 @@ func dispatch_micromanage_round(preferred_desk_index: int = -1) -> bool:
 
 
 func _select_micromanage_target(preferred_desk_index: int = -1) -> Dictionary:
-	if preferred_desk_index >= 0 and preferred_desk_index < DESK_POSITIONS_BY_INDEX.size():
+	if preferred_desk_index >= 0 and preferred_desk_index < _desk_positions_by_index.size():
 		var matched_hen: Node3D = null
 		for view_val in _worker_views.values():
 			var candidate := view_val as Node3D
@@ -938,7 +1005,7 @@ func _select_micromanage_target(preferred_desk_index: int = -1) -> Dictionary:
 				break
 		return {
 			"desk_index": preferred_desk_index,
-			"desk_pos": DESK_POSITIONS_BY_INDEX[preferred_desk_index],
+			"desk_pos": _desk_positions_by_index[preferred_desk_index],
 			"hen": matched_hen,
 		}
 
@@ -954,11 +1021,11 @@ func _select_micromanage_target(preferred_desk_index: int = -1) -> Dictionary:
 			if not hen.has_method("is_seated_at_workstation") or not bool(hen.call("is_seated_at_workstation")):
 				continue
 			var d_idx := int(hen.get("desk_index"))
-			if d_idx < 0 or d_idx >= DESK_POSITIONS_BY_INDEX.size():
+			if d_idx < 0 or d_idx >= _desk_positions_by_index.size():
 				continue
 			var entry := {
 				"desk_index": d_idx,
-				"desk_pos": DESK_POSITIONS_BY_INDEX[d_idx],
+				"desk_pos": _desk_positions_by_index[d_idx],
 				"hen": hen,
 			}
 			any_seated.append(entry)
@@ -976,7 +1043,7 @@ func _select_micromanage_target(preferred_desk_index: int = -1) -> Dictionary:
 	_auto_inspection_slot += 1
 	return {
 		"desk_index": fallback_idx,
-		"desk_pos": DESK_POSITIONS_BY_INDEX[fallback_idx],
+		"desk_pos": _desk_positions_by_index[fallback_idx],
 		"hen": null,
 	}
 
@@ -1260,6 +1327,8 @@ func _update_manager_patrol(delta: float) -> void:
 				if _micromanage_hen.has_method("set_micromanaged_by_rooster"):
 					_micromanage_hen.call("set_micromanaged_by_rooster", true, _manager_root.global_position + Vector3(0.0, 1.55, 0.0))
 			_micromanage_hover_elapsed += delta * _animation_speed_multiplier
+			if _hold_pinned_hover and _pinned_micromanage_desk == _micromanage_desk_index:
+				_micromanage_hover_elapsed = fmod(_micromanage_hover_elapsed, 5.4)
 			if not _micromanage_barked and _micromanage_hover_elapsed >= 1.15:
 				_micromanage_barked = true
 				var bark_line := ROOSTER_MICROMANAGE_BARKS[posmod(_micromanage_inspection_count - 1, ROOSTER_MICROMANAGE_BARKS.size())]
@@ -1269,15 +1338,16 @@ func _update_manager_patrol(delta: float) -> void:
 		else:
 			_play_manager_animation(ANIMATION_IDLE)
 			_apply_manager_gait(delta, 0.0, true, false)
-		_visit_hold_remaining -= delta * _animation_speed_multiplier
-		if _visit_hold_remaining <= 0.0:
-			_begin_return_through_gate()
+		if not (_hold_pinned_hover and _micromanage_visit_active and _pinned_micromanage_desk == _micromanage_desk_index):
+			_visit_hold_remaining -= delta * _animation_speed_multiplier
+			if _visit_hold_remaining <= 0.0:
+				_begin_return_through_gate()
 		return
 
 	_auto_inspection_timer -= delta * _animation_speed_multiplier
 	if _auto_inspection_timer <= 0.0:
-		if dispatch_micromanage_round():
-			_auto_inspection_timer = AUTO_INSPECTION_INTERVAL
+		if dispatch_micromanage_round(_pinned_micromanage_desk):
+			_auto_inspection_timer = AUTO_INSPECTION_INTERVAL * _inspection_interval_scale
 			return
 		_auto_inspection_timer = 2.0
 

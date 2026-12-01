@@ -25,7 +25,6 @@ func _run() -> void:
 	assert(bool(facility.get("accepted", false)))
 	simulation._feed_procurement.begin_day(simulation.day)
 	office.call("_on_snapshot_changed", simulation.snapshot())
-	office.call("_set_campaign_modal_open", false)
 	office.call("_open_flockwatch_page", FlockwatchNavigation.PAGE_OPERATIONS)
 	await process_frame
 	var procurement_ui := office.find_child("FeedProcurementUI", true, false) as FeedProcurementUI

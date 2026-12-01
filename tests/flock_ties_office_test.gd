@@ -12,14 +12,11 @@ func _check(ok: bool, copy: String) -> void:
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var office := Office.new()
-	# Exercises later-shift layers (PLAN / Flock Ties) on a fresh shift-1 file.
-	office.progressive_feature_introduction = false
 	root.add_child(office)
 	await process_frame
 	var sim := office.get("_simulation") as DepartmentSimulation
 	sim.select_directive(&"shell_assurance")
 	sim.revenue_cents = 10000
-	(office.get("_campaign_ui") as ProbationCampaignUI).hide_modal()
 	(office.get("_decision_host") as Control).hide()
 	(office.get("_character_dialogue_ui") as CharacterDialogueUI).clear_session()
 	var clock := office.get("_clock") as SimulationClock

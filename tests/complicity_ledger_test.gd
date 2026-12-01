@@ -77,12 +77,6 @@ func _run() -> void:
 		"closing credit memos claimed for management count for the company",
 		failures,
 	)
-	var ending := simulation.campaign_ending_snapshot(true)
-	_check(
-		(ending.get("ledger", {}) as Dictionary).get("id", &"") == &"company_bird",
-		"the campaign ending carries the ledger verdict",
-		failures,
-	)
 
 	# The default campaign docket (PO-1701) must apply the named witness's
 	# personal cost, because the choice card names her on every docket.

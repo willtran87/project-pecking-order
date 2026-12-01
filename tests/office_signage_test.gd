@@ -1,6 +1,6 @@
 extends SceneTree
 
-const EXPECTED_PRIMARY_FIXTURES := ["BureauIdentityFixture", "PerchTitleFixture", "FarmerBrandAnnexIdentityFixture", "RecordsAnnexIdentityFixture", "FarmMutualServiceCoopIdentityFixture", "FarmMutualNegotiationIdentityFixture", "WellnessNestIdentityFixture", "TrainingRoostIdentityFixture", "FarmerRelationsGalleryIdentityFixture", "RoosterOperationsIdentityFixture", "ITCoopIdentityFixture", "FlockRelationsIdentityFixture", "FeedProcurementIdentityFixture", "FarmgateDispatchDepotIdentityFixture", "NorthMeadowIdentityFixture", "OrchardRowIdentityFixture", "CreeksideYardIdentityFixture", "BreakroomOverviewSignFixture", "ScenarioIdentityBoardFixture"]
+const EXPECTED_PRIMARY_FIXTURES := ["BureauIdentityFixture", "PerchTitleFixture", "FarmerBrandAnnexIdentityFixture", "RecordsAnnexIdentityFixture", "FarmMutualServiceCoopIdentityFixture", "FarmMutualNegotiationIdentityFixture", "WellnessNestIdentityFixture", "TrainingRoostIdentityFixture", "FarmerRelationsGalleryIdentityFixture", "RoosterOperationsIdentityFixture", "ITCoopIdentityFixture", "FlockRelationsIdentityFixture", "FeedProcurementIdentityFixture", "FarmgateDispatchDepotIdentityFixture", "NorthMeadowIdentityFixture", "OrchardRowIdentityFixture", "CreeksideYardIdentityFixture", "BreakroomOverviewSignFixture", "ScenarioIdentityBoardFixture", "FarmerLiveCopyFixture"]
 
 
 const MIN_PRINT_GAP_METERS := 0.0005

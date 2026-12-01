@@ -44,39 +44,6 @@ func _run() -> void:
 	check(quality.get_theme_color("font_color") != low_color, "A reward streak must change its accent immediately")
 	office.call("_apply_snapshot_presentation", low)
 	check(quality.get_theme_color("font_color") == low_color, "Ending a streak must restore its previous accent")
-	var glances: Array = office.get("_campaign_order_glances")
-	check(not glances.is_empty(), "Goal card fixture must exist")
-	if not glances.is_empty():
-		var glance := glances[0] as Label
-		glance.set_meta("objective_id", "theme_test")
-		glance.set_meta("focus_accent", Color("8ed3b1"))
-		office.set("_focused_campaign_order_id", &"")
-		office.call("_refresh_campaign_order_glance_focus_style", glance)
-		var tile := office.call("_flockwatch_glance_tile", glance) as Control
-		var style := tile.get_theme_stylebox("panel")
-		office.call("_refresh_campaign_order_glance_focus_style", glance)
-		check(tile.get_theme_stylebox("panel") == style, "Unchanged goals must retain their panel resource")
-		office.set("_focused_campaign_order_id", &"theme_test")
-		office.call("_refresh_campaign_order_glance_focus_style", glance)
-		var focused := tile.get_theme_stylebox("panel") as StyleBoxFlat
-		check(focused.border_width_left == 2, "Focused goals must have the full focus border")
-		glance.set_meta("focus_accent", Color("efb37c"))
-		office.call("_refresh_campaign_order_glance_focus_style", glance)
-		check((tile.get_theme_stylebox("panel") as StyleBoxFlat).border_color.is_equal_approx(Color(Color("efb37c"), 0.96)), "Goal risk changes must recolor the focus border")
-		office.set("_focused_campaign_order_id", &"")
-		office.call("_refresh_campaign_order_glance_focus_style", glance)
-		check((tile.get_theme_stylebox("panel") as StyleBoxFlat).border_width_left == 1, "Leaving a goal must restore its normal border")
-		glance.set_meta("metric", &"eggs")
-		office.call("_configure_campaign_order_driver_action", glance)
-		var driver := office.get("_campaign_order_driver_button") as Button
-		var driver_style := driver.get_theme_stylebox("normal")
-		glance.set_meta("objective_id", "next_goal")
-		glance.set_meta("objective_title", "NEXT GOAL")
-		glance.set_meta("metric", &"welfare")
-		office.call("_configure_campaign_order_driver_action", glance)
-		check(driver.get_theme_stylebox("normal") == driver_style, "An unchanged driver accent must reuse its styles")
-		check(driver.get_meta("objective_id") == "next_goal" and "NEXT GOAL" in driver.tooltip_text, "Reusing paint must not retain the previous goal action or tooltip")
-		check(driver.get_meta("driver_action_id") == "flock_care", "Changing a goal's metric must change its driver even when the accent is identical")
 	var routing := office.get("_routing_ui") as PeckworkRoutingUI
 	var worker := {"hen_intent": {"id": "route", "icon": "steady", "action_id": "route", "action_label": "ROUTE", "urgency": 1}}
 	routing.call("_refresh_hen_intent", worker)

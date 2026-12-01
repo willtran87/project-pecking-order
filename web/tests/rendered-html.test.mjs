@@ -235,6 +235,8 @@ test("server-renders the playable Pecking Order shell", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>Pecking Order/i);
+  assert.match(html, /Rotisserie Tribute/);
+  assert.doesNotMatch(html, /Five-shift authored campaign|Probation to Senior career/i);
   assert.match(html, /Earn your roost\./);
   assert.match(html, /Every decision shapes your shared coop record\./);
   assert.doesNotMatch(html, /permanent coop record/i);

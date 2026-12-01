@@ -72,11 +72,7 @@ func _run() -> void:
 		return
 
 	# Exercise the real Flockwatch-to-Blueprint connection rather than invoking the
-	# modal directly. Suppress only unrelated campaign/review overlays.
-	office.call("_set_campaign_modal_open", false)
-	var review_scrim := office.get("_day_review_scrim") as Control
-	if review_scrim != null:
-		review_scrim.visible = false
+	# modal directly.
 	office.call("_on_snapshot_changed", simulation.snapshot())
 	office.call("_set_flockwatch_open", true)
 	_check(

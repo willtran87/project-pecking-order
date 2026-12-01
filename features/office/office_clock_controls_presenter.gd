@@ -77,10 +77,6 @@ func _pause_context_state() -> Dictionary:
 						owner_id = &"incident"
 						owner_label = "INCIDENT"
 						reason = "An incident auto-paused the shift before any response was filed."
-					Office.FIRST_CLUTCH_REINVESTMENT_KIND:
-						owner_id = &"first_egg"
-						owner_label = "FIRST EGG"
-						reason = "The first-egg filing paused progression until its reward is recorded."
 					&"directive":
 						owner_id = &"flock_rule"
 						owner_label = "FLOCK RULE"
@@ -94,14 +90,6 @@ func _pause_context_state() -> Dictionary:
 						owner_label = "DECISION"
 						reason = "A management decision holds time until a response is filed."
 				next_action = String(decision_action.get("visible_label", decision_action.get("copy", "CHOOSE A RESPONSE"))).strip_edges()
-				resume_behavior = "confirmation"
-				speed_button_actionable = false
-			elif office._campaign_ui != null and office._campaign_ui.is_modal_open():
-				var campaign_action := office._campaign_modal_primary_action_state()
-				owner_id = &"campaign_record"
-				owner_label = office._campaign_modal_accessibility_name().to_upper()
-				reason = "The campaign record owns progression while the office clock is safe."
-				next_action = String(campaign_action.get("visible_label", campaign_action.get("copy", "CONTINUE"))).strip_edges()
 				resume_behavior = "confirmation"
 				speed_button_actionable = false
 			elif office._day_review_scrim != null and office._day_review_scrim.visible:
@@ -137,11 +125,6 @@ func _pause_context_state() -> Dictionary:
 		owner_label = "NEXT MOMENT"
 		reason = office._next_moment_stop_reason
 		next_action = "PECK OR RESUME" if "PECK" in reason else "CONTINUE"
-	if owner_id == &"player" and office._first_clutch_tracking_active() and not bool(office._first_clutch.get("specialty_routed", false)):
-		owner_id = &"opening_route"
-		owner_label = "READY TO ROUTE"
-		reason = "The first route has not started. Route and Start begins automatic work."
-		next_action = "ROUTE & START"
 	if next_action.is_empty():
 		next_action = "CONTINUE"
 	var compact_action := next_action.to_upper().replace("  ", " ")
@@ -277,7 +260,6 @@ func _on_next_moment_pressed() -> void:
 			"Next Moment is available during an active shift after the current management file is closed.",
 		)
 		return
-	office._first_session_funnel.observe_signal(&"next_moment_used")
 	office._next_moment_previous_speed = office._clock.speed_index if office._clock.speed_index > 0 else 1
 	office._next_moment_stop_reason = ""
 	office._next_moment_active = true
