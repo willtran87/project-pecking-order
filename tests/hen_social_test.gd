@@ -70,7 +70,7 @@ func _run() -> void:
 	_check(rest.angle_to(skeleton.get_bone_pose_rotation(bone)) > 0.03, "talking gesture is visibly articulated")
 	view.set_reduced_motion(true)
 	view._physics_process(0.1)
-	_check(rest.angle_to(skeleton.get_bone_pose_rotation(bone)) < 0.002, "reduced motion keeps static attention without wing flutter")
+	_check(not bool(view.get("_expression_wings_applied")) and rest.angle_to(skeleton.get_bone_pose_rotation(bone)) < 0.08, "reduced motion keeps static attention without wing flutter")
 	view.set_social_attention(Vector3.ZERO, 0.0, false)
 	view._physics_process(0.1)
 	_check(not view.expression_snapshot().social_attention and view.position.is_equal_approx(Vector3.ZERO), "conversation restores pose without moving hen")

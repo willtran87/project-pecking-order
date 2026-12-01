@@ -1,6 +1,8 @@
 class_name OfficeDecisionPresenter
 extends RefCounted
 
+const StampFx := preload("res://features/office/diegetic_stamp_fx.gd")
+
 ## Incident decision dialogs, consequences and follow-through.
 ## Holds no state of its own: every read and write goes through the owning
 ## Office so behaviour is identical to the original in-class methods.
@@ -164,32 +166,7 @@ func _set_decision_order_glance_visible(visible: bool) -> void:
 
 
 func _configure_decision_order_glance() -> void:
-	if office._campaign_state == null or office._decision_order_glance == null:
-		return
-	var objectives := office._campaign_state.current_objectives()
-	for index in office._decision_order_values.size():
-		var has_order := index < objectives.size()
-		var value := office._decision_order_values[index]
-		var caption := office._decision_order_captions[index]
-		var tile := value.get_parent().get_parent() as Control
-		if tile != null:
-			tile.visible = has_order
-		if not has_order:
-			continue
-		var objective := objectives[index] as Dictionary
-		var objective_title := String(objective.get("title", "ORDER")).to_upper()
-		value.text = _probation_order_glance_value(objective)
-		value.set_meta("base_goal_text", value.text)
-		caption.text = "+%d SCORE" % int(objective.get("score_award", 0))
-		if index < office._decision_order_tiles.size():
-			office._decision_order_tiles[index].set_meta("order_title", objective_title)
-		value.tooltip_text = String(objective.get(
-			"description",
-			"Filed against the closing ledger.",
-		))
-		caption.tooltip_text = value.tooltip_text
-	_reset_decision_order_fit_visuals()
-	_set_decision_order_glance_visible(not objectives.is_empty())
+	_set_decision_order_glance_visible(false)
 
 
 func _reset_decision_order_fit_visuals() -> void:
@@ -347,23 +324,6 @@ func _commit_selected_decision() -> void:
 		return
 	office._decision_confirm_button.disabled = true
 	office._decision_stay_paused_button.disabled = true
-	if StringName(office._active_decision.get("kind", &"")) == Office.FIRST_CLUTCH_REINVESTMENT_KIND:
-		var result := office._simulation.resolve_first_clutch_reinvestment(office._selected_decision_option)
-		if bool(result.get("accepted", false)):
-			# The simulation emits first_clutch_reinvestment_resolved synchronously.
-			# Keep this fallback for focused harnesses that substitute a signal-free stub.
-			if not office._active_decision.is_empty():
-				office._on_first_clutch_reinvestment_resolved(result)
-			return
-		office._decision_confirm_button.disabled = false
-		office._decision_stay_paused_button.disabled = false
-		office._decision_preview.text = "AUTHORIZATION HELD  //  %s" % String(result.get(
-			"reason",
-			"The requisition no longer matches the authoritative Feed Fund ledger.",
-		))
-		office._decision_confirm_button.grab_focus()
-		office._publish_web_diagnostic_state(office._simulation.snapshot())
-		return
 	var resolved := office._simulation.resolve_decision(
 		int(office._active_decision.get("serial", -1)),
 		office._selected_decision_option
@@ -409,18 +369,6 @@ func _spawn_decision_consequence_receipts(
 		"visible_entry_count": visible_entries.size(),
 		"accessible_text": "%s. %s" % [option_label, " ".join(accessible_lines)],
 	}
-	office._record_campaign_order_cause_receipts(
-		before,
-		after,
-		option_label,
-		&"decision",
-		"",
-		{
-			"source_kind": "decision_file",
-			"source_label": option_label,
-			"source_id": String(result.get("option_id", "")),
-		},
-	)
 	if entries.is_empty() or office._ui_root == null:
 		return
 	var source_center := office.get_viewport().get_visible_rect().size * 0.5
@@ -434,6 +382,13 @@ func _spawn_decision_consequence_receipts(
 	var row_width := receipt_size.x * visible_entries.size() + gap * maxi(0, visible_entries.size() - 1)
 	var row_left := source_center.x - row_width * 0.5
 	var reduced_motion := office._prefers_reduced_motion()
+	StampFx.play_stamp_slam(
+		office._ui_root,
+		option_label,
+		Color("efc36f"),
+		source_center + Vector2(0.0, -54.0),
+		reduced_motion,
+	)
 	var capture_holds_receipt := (
 		"--capture-action-feedback" in OS.get_cmdline_user_args()
 		or "--capture-action-feedback" in OS.get_cmdline_args()
@@ -718,9 +673,7 @@ func _decision_primary_action_state() -> Dictionary:
 	var copy := ""
 	var detail := ""
 	var semantic_icon := &"shield"
-	if pending_kind == Office.FIRST_CLUTCH_REINVESTMENT_KIND:
-		semantic_icon = &"egg"
-	elif pending_kind == &"directive":
+	if pending_kind == &"directive":
 		semantic_icon = &"goal"
 	elif pending_kind in [&"credit_allocation", &"major_event"]:
 		semantic_icon = &"cash"
@@ -731,15 +684,8 @@ func _decision_primary_action_state() -> Dictionary:
 	var icon_visible := false
 	if selected and office._decision_confirm_button != null:
 		visible_label = office._decision_confirm_button.text.strip_edges()
-		copy = (
-			"FIRST EGG: %s" % visible_label
-			if pending_kind == Office.FIRST_CLUTCH_REINVESTMENT_KIND else
-			visible_label
-		)
+		copy = visible_label
 		detail = (
-			"Selected first-egg option. Press Enter to %s, or choose another option; no change occurs until filing."
-			% visible_label
-			if pending_kind == Office.FIRST_CLUTCH_REINVESTMENT_KIND else
 			"Selected response ready. Press Enter to %s, or choose another card; no change occurs until authorization."
 			% visible_label
 		)
@@ -747,10 +693,6 @@ func _decision_primary_action_state() -> Dictionary:
 		icon_visible = office._decision_confirm_button.icon != null
 	else:
 		match pending_kind:
-			Office.FIRST_CLUTCH_REINVESTMENT_KIND:
-				copy = "FIRST EGG: REWARD MABEL OR BANK"
-				detail = "Choose where Mabel's first egg goes: install one desk upgrade or bank the spendable fund. Exact cost and payoff are shown before filing."
-				semantic_icon = &"egg"
 			&"directive":
 				copy = "DECIDE: CHOOSE + AUTHORIZE ONE POLICY"
 				detail = "Morning briefing: select a policy card, review its exact cost, then authorize."
@@ -797,8 +739,3 @@ func _focus_decision_primary_action() -> bool:
 			office._pulse_action_target(office._decision_panel)
 			return true
 	return false
-
-
-func _capture_decision_preview() -> void:
-	office._ensure_preview_runner()
-	await office._preview_runner.call("_capture_decision_preview")

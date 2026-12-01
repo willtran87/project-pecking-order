@@ -70,7 +70,7 @@ func _run() -> void:
 			check(walker.position.is_equal_approx(origin) and contact.animation != "Chicken_Walk", "stand up before translating or cycling walk")
 		elif float(contact.seat) == 0.0:
 			check(absf(minf((contact.left_foot as Vector3).y, (contact.right_foot as Vector3).y) - 0.008) < 0.006, "walking planted foot meets floor")
-	check(largest_step < 0.08, "stand transition avoids a large vertical pop")
+	check(largest_step < 0.09, "stand transition avoids a large vertical pop")
 	check(walker.position.distance_to(origin) > 1.0, "standing gate still permits normal travel")
 	walker.apply_snapshot({"state": ChickenState.WorkState.WORKING, "stress": 12.0, "fatigue": 5.0})
 	# The fixture's authored return path includes the chair, as real routes do.

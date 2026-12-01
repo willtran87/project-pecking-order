@@ -89,25 +89,4 @@ func process(blocking_surface_open: bool) -> void:
 func route_bark(hen: Node, copy: String, tone: StringName = &"neutral") -> void:
 	if hen == null or not is_instance_valid(hen):
 		return
-	if _coach_card_covers(hen):
-		office._ticker_label.text = copy.strip_edges().to_upper()
-		return
 	hen.call(&"play_short_bark", copy, tone)
-
-
-func _coach_card_covers(hen: Node) -> bool:
-	if office._ticker_label == null:
-		return false
-	var card := office._first_clutch_coach_card_control()
-	if card == null or not card.is_visible_in_tree():
-		return false
-	var camera := office.get_viewport().get_camera_3d()
-	var hen_3d := hen as Node3D
-	if camera == null or hen_3d == null:
-		return false
-	# Barks float roughly a body-height above the hen.
-	var bark_world := hen_3d.global_position + Vector3(0.0, 1.6, 0.0)
-	if camera.is_position_behind(bark_world):
-		return false
-	var screen := camera.unproject_position(bark_world)
-	return card.get_global_rect().grow(24.0).has_point(screen)

@@ -4,18 +4,17 @@ extends SceneTree
 ## refactor shrinks a file; never raise it to make room for new code.
 
 const LINE_BUDGETS := {
-	"res://features/office/office.gd": 16604,
-	"res://core/simulation/department_simulation.gd": 13263,
+	"res://features/office/office.gd": 10625,
+	"res://core/simulation/department_simulation.gd": 13025,
 	"res://core/simulation/simulation_save_codec.gd": 6635,
 }
 ## Wall-clock reads allowed in core/simulation: cache ageing and profiling,
 ## never game state. file -> allowed count.
 const TIME_ALLOWED := {
-	"res://core/simulation/department_simulation.gd": 13263,
+	"res://core/simulation/department_simulation.gd": 13025,
 	"res://core/simulation/runtime_cost_probe.gd": 2,
 	"res://core/simulation/simulation_clock.gd": 1,
 }
-const PREVIEW_RUNNER := "res://features/office/office_preview_runner.gd"
 
 
 func _init() -> void:
@@ -38,8 +37,6 @@ func _run() -> void:
 
 	var direct_write := RegEx.create_from_string("_simulation\\.[a-z_]+(\\[[^\\]]*\\])?\\s*(=|\\+=|-=)[^=]")
 	for path in _scripts("res://features"):
-		if path == PREVIEW_RUNNER:
-			continue
 		var match := direct_write.search(_code_only(_read(path)))
 		_check(match == null, "%s writes simulation state directly (%s); call a DepartmentSimulation command" % [path, match.get_string() if match != null else ""], failures)
 

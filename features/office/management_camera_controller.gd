@@ -113,6 +113,9 @@ var _input_sensitivity: StringName = &"standard"
 var _input_sensitivity_multiplier := 1.0
 var _safe_viewport_insets := Vector4.ZERO # left, right, top, bottom in pixels
 var _current_safe_frame_world_offset := Vector3.ZERO
+var _telephoto_perspective: bool = false
+var _telephoto_fov: float = 22.5
+var _current_effective_size: float = 20.0
 
 var _pressed_pan_keys: Dictionary[Key, Vector2] = {}
 var _pressed_pan_buttons: Dictionary[int, Vector2] = {}
@@ -165,6 +168,7 @@ func configure(
 		fallback_half_extent * 2.0,
 	)
 	_desired_size = _overview_size
+	_current_effective_size = _overview_size
 
 	# Inspection zoom remains useful without allowing the player to zoom inside a
 	# character or so far out that it becomes indistinguishable from overview.
@@ -237,6 +241,7 @@ func set_overview_bounds(
 		_free_overview_target = _overview_target
 		_manual_view_offset = Vector3.ZERO
 		_desired_size = _overview_size
+		_current_effective_size = _overview_size
 	elif _mode == CameraMode.FREE_OVERVIEW:
 		_free_overview_target = _clamp_navigation_target(_free_overview_target)
 		_desired_size = minf(_desired_size, _overview_size)
@@ -257,6 +262,24 @@ func overview_bounds_frame() -> Dictionary:
 		"position": _overview_position,
 		"size": _overview_size,
 	}
+
+
+func set_telephoto_perspective(enabled: bool, fov_degrees: float = 22.5) -> void:
+	_telephoto_perspective = enabled
+	_telephoto_fov = clampf(fov_degrees, 14.0, 40.0)
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	if enabled:
+		_current_effective_size = _desired_size
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_camera.fov = _telephoto_fov
+		_camera.near = 0.5
+		_camera.far = 130.0
+	else:
+		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_camera.near = 0.2
+		_camera.far = 65.0
+		_camera.size = _desired_size
 
 
 ## Keeps dynamic hires selectable without rebuilding the controller or changing
@@ -381,12 +404,19 @@ func _process(delta: float) -> void:
 	var desired_safe_offset := _safe_frame_world_offset(_desired_size)
 	if _camera_motion_is_instant():
 		_current_safe_frame_world_offset = desired_safe_offset
-		var immediate_position := _view_target_point() + _camera_offset + _current_safe_frame_world_offset
+		_current_effective_size = _desired_size
+		var inst_offset := (
+			_stable_camera_basis.z * ((_current_effective_size * 0.5) / maxf(tan(deg_to_rad(_telephoto_fov * 0.5)), 0.05))
+			if _telephoto_perspective else
+			_camera_offset
+		)
+		var immediate_position := _view_target_point() + inst_offset + _current_safe_frame_world_offset
 		var immediate_transform := _camera.global_transform
 		immediate_transform.origin = immediate_position
 		immediate_transform.basis = _stable_camera_basis
 		_camera.global_transform = immediate_transform
-		_camera.size = _desired_size
+		if not _telephoto_perspective:
+			_camera.size = _desired_size
 		_transition_seconds_remaining = 0.0
 		_active_transition_speed = transition_speed
 		return
@@ -398,7 +428,25 @@ func _process(delta: float) -> void:
 	_current_safe_frame_world_offset += (
 		desired_safe_offset - _current_safe_frame_world_offset
 	) * safe_damping
-	var desired_position := _view_target_point() + _camera_offset + _current_safe_frame_world_offset
+	var size_delta := _desired_size - (_current_effective_size if _telephoto_perspective else _camera.size)
+	if absf(size_delta) > CAMERA_SIZE_EPSILON:
+		var size_speed := (
+			_active_transition_speed
+			if _transition_seconds_remaining > 0.0 else
+			zoom_damping_speed
+		) * _camera_motion_speed_multiplier()
+		var step_sz := size_delta * _exponential_damping(size_speed, delta)
+		if _telephoto_perspective:
+			_current_effective_size += step_sz
+		else:
+			_camera.size += step_sz
+			_current_effective_size = _camera.size
+	var active_offset := (
+		_stable_camera_basis.z * ((_current_effective_size * 0.5) / maxf(tan(deg_to_rad(_telephoto_fov * 0.5)), 0.05))
+		if _telephoto_perspective else
+		_camera_offset
+	)
+	var desired_position := _view_target_point() + active_offset + _current_safe_frame_world_offset
 	var position_speed := _position_damping_speed() * _camera_motion_speed_multiplier()
 	var position_damping := _exponential_damping(position_speed, delta)
 	var camera_transform := _camera.global_transform
@@ -407,14 +455,6 @@ func _process(delta: float) -> void:
 		camera_transform.origin += position_delta * position_damping
 		camera_transform.basis = _stable_camera_basis
 		_camera.global_transform = camera_transform
-	var size_delta := _desired_size - _camera.size
-	if absf(size_delta) > CAMERA_SIZE_EPSILON:
-		var size_speed := (
-			_active_transition_speed
-			if _transition_seconds_remaining > 0.0 else
-			zoom_damping_speed
-		) * _camera_motion_speed_multiplier()
-		_camera.size += size_delta * _exponential_damping(size_speed, delta)
 
 	if _transition_seconds_remaining > 0.0:
 		_transition_seconds_remaining = maxf(0.0, _transition_seconds_remaining - delta)
@@ -742,6 +782,7 @@ func show_overview() -> void:
 	_free_overview_target = _overview_target
 	_manual_view_offset = Vector3.ZERO
 	_desired_size = _overview_size
+	_current_effective_size = _overview_size
 	current_focus_label = ""
 	_begin_transition(0.0)
 	if _selection_ring != null:

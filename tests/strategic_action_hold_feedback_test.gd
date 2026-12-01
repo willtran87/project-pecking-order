@@ -62,21 +62,6 @@ func _run() -> void:
 			"semantic": "North Meadow filing held.",
 		},
 		{
-			"invoke": func() -> void: office.call("_on_campaign_milestone_requested", &"unknown"),
-			"copy": "MILESTONE HELD  ·  REVIEW EDGE",
-			"semantic": "Probation milestone held.",
-		},
-		{
-			"invoke": func() -> void: office.call("_on_career_sponsorship_requested", -1, &"unknown"),
-			"copy": "SPONSORSHIP HELD  ·  OPEN SENIOR ROOST",
-			"semantic": "Sponsorship held.",
-		},
-		{
-			"invoke": func() -> void: office.call("_continue_senior_roost_report"),
-			"copy": "SENIOR ROOST HELD  ·  RETURN REVIEW",
-			"semantic": "Senior Roost held.",
-		},
-		{
 			"invoke": func() -> void: office.call("_publish_economic_action_hold",
 				"NEXT SHIFT",
 				"FINISH REVIEW",
@@ -93,15 +78,6 @@ func _run() -> void:
 				"Farm Mutual filing"),
 			"copy": "FARM MUTUAL HELD  ·  CHOOSE BINDER",
 			"semantic": "Farm Mutual filing held.",
-		},
-		{
-			"invoke": func() -> void: office.call("_publish_economic_action_hold",
-				"CONTINUE",
-				"REVIEW RECOVERY",
-				"No readable campaign checkpoint is available.",
-				"Campaign continue"),
-			"copy": "CONTINUE HELD  ·  REVIEW RECOVERY",
-			"semantic": "Campaign continue held.",
 		},
 	]
 	for receipt in expected_receipts:
@@ -124,22 +100,10 @@ func _run() -> void:
 		"rejected strategic filings should never mutate authoritative economic or save state",
 		failures,
 	)
-	var announcement := office.call(
-		"_web_accessibility_announcement",
-		simulation.snapshot(),
-		"",
-	) as Dictionary
-	_check(
-		String(announcement.get("kind", "")) == "campaign_record"
-		and "No readable campaign checkpoint" in String(announcement.get("text", "")),
-		"the owning campaign record should retain the exact strategic recovery reason in the Web live region",
-		failures,
-	)
 
 	# Blocking management screens own the visible compact receipt. This avoids a
 	# hidden or overlapping floor toast while preserving the exact reason in the
 	# screen's semantic label and browser announcement.
-	office.call("_set_campaign_modal_open", false)
 	office.call("_open_capital_blueprint", false, false)
 	office.call(
 		"_publish_economic_action_hold",

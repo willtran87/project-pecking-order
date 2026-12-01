@@ -15,7 +15,6 @@ func _run() -> void:
 
 	var simulation := office.get("_simulation") as DepartmentSimulation
 	var clock := office.get("_clock") as SimulationClock
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var routing_ui := office.find_child("PeckworkRoutingUI", true, false) as PeckworkRoutingUI
 	var dialogue_ui := office.find_child("CharacterDialogueUI", true, false) as CharacterDialogueUI
 	var dossier := office.find_child("PeckworkAssignmentDossier", true, false) as PanelContainer
@@ -32,10 +31,6 @@ func _run() -> void:
 	var intent_link := office.find_child("PriorityPeckIntentLink", true, false) as Control
 	var assist_receipt := office.find_child("RoutingAutomationHint", true, false) as Label
 
-	# Normalize any resumable developer-local file to the authored title surface so
-	# this integration test exercises the same blocking presentation every run.
-	if campaign_ui != null:
-		campaign_ui.show_title(false)
 	await process_frame
 
 	_check(simulation != null, "Office should expose its authoritative simulation", failures)
@@ -54,25 +49,12 @@ func _run() -> void:
 		"selected-hen dossier should build the icon-to-timing-lane connection cue",
 		failures,
 	)
-	_check(
-		campaign_ui != null and campaign_ui.modal_state() == ProbationCampaignUI.VIEW_TITLE,
-		"the fixture should begin on the blocking campaign title",
-		failures,
-	)
-	_check(
-		routing_ui != null and not routing_ui.is_visible_in_tree(),
-		"Peckwork should stay hidden behind the campaign title",
-		failures,
-	)
 
-	# Even a programmatic focus change cannot leak dossier actions through the
-	# title. The controls remain instantiated and authoritatively disabled for the
-	# pre-policy state, but the blocking surface owns presentation.
 	if routing_ui != null:
 		routing_ui.set_focus(0)
 	await process_frame
-	_check(dossier != null and not dossier.is_visible_in_tree(), "a focused dossier should remain hidden behind the campaign title", failures)
-	_check(assist_button != null and not assist_button.is_visible_in_tree(), "Priority Peck should not leak through the campaign title", failures)
+	_check(dossier != null and not dossier.is_visible_in_tree(), "a focused dossier should remain hidden behind the morning directive", failures)
+	_check(assist_button != null and not assist_button.is_visible_in_tree(), "Priority Peck should not leak through the morning directive", failures)
 	_check(assist_button != null and assist_button.disabled, "the hidden Priority Peck action should remain locked before policy", failures)
 
 	await _start_normal_running_campaign(office, failures)
@@ -156,7 +138,7 @@ func _run() -> void:
 	var stale_route_notifications := office.call("_notification_diagnostic_state") as Dictionary
 	_check(
 		String(stale_route_notifications.get("toast_copy", ""))
-		== "PLAN HELD  ·  PICK ACTIVE HEN"
+		== "ROUTE HELD  ·  PICK ACTIVE HEN"
 		and "current employed hen" in String(
 			(office.get("_ticker_label") as Label).get_meta("accessible_text", ""),
 		),
@@ -666,37 +648,15 @@ func _display_rating(receipt: Dictionary) -> String:
 
 
 func _start_normal_running_campaign(office: Office, failures: Array[String]) -> void:
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var routing_ui := office.find_child("PeckworkRoutingUI", true, false) as PeckworkRoutingUI
 	var simulation := office.get("_simulation") as DepartmentSimulation
-	if campaign_ui != null:
-		campaign_ui.show_title(false)
-	await process_frame
-	_check(
-		_press(office.find_child("NewCampaignButton", true, false) as Button),
-		"the regression fixture should open a clean campaign through New Campaign",
-		failures,
-	)
-	await process_frame
-	await process_frame
-	_check(
-		campaign_ui != null and not campaign_ui.is_modal_open(),
-		"New Campaign should retire the title before the authored first-hen prelude",
-		failures,
-	)
-	_check(
-		_press(office.find_child("FirstClutchReturnToHen", true, false) as Button),
-		"the regression fixture should open Mabel's pre-policy file",
-		failures,
-	)
-	await process_frame
 	await process_frame
 
 	var decision_host := office.find_child("ManagementDecisionHost", true, false) as Control
 	var assist_button := office.find_child("PeckAssistButton", true, false) as Button
 	_check(
 		decision_host != null and decision_host.is_visible_in_tree(),
-		"opening Mabel's file should reveal the blocking morning directive",
+		"boot should reveal the blocking morning directive",
 		failures,
 	)
 	_check(
@@ -720,16 +680,14 @@ func _start_normal_running_campaign(office: Office, failures: Array[String]) -> 
 	await process_frame
 	_check(
 		simulation != null and simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING,
-		"the campaign fixture should reach a real running shift",
+		"the fixture should reach a real running shift",
 		failures,
 	)
-
-	var skip := office.find_child("FirstClutchSkip", true, false) as Button
-	_check(skip != null and skip.is_visible_in_tree(), "the optional coach should expose Skip once the policy is filed", failures)
-	_check(_press(skip), "the fixture should dismiss contextual disclosure through the coach's real Skip action", failures)
-	await process_frame
-	await process_frame
-	_check(bool(office.first_clutch_snapshot().get("dismissed", false)), "Skip should place the campaign in normal full-surface play", failures)
+	var dialogue_ui = office.get("_character_dialogue_ui")
+	if dialogue_ui != null and dialogue_ui.has_blocking_dialogue():
+		dialogue_ui.dismiss_current()
+		await process_frame
+		await process_frame
 	_check(routing_ui != null and routing_ui.is_visible_in_tree(), "normal running play should reveal Peckwork", failures)
 
 

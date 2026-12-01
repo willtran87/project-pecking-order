@@ -1,8 +1,6 @@
 extends SceneTree
 
-const CampaignSaveStoreScript := preload("res://core/persistence/campaign_save_store.gd")
 const ManagementUIThemeScript := preload("res://features/office/management_ui_theme.gd")
-const TEST_SAVE_FILENAME := "interaction_safety_contract_test.json"
 
 
 func _init() -> void:
@@ -11,12 +9,8 @@ func _init() -> void:
 
 func _run() -> void:
 	var failures: Array[String] = []
-	var store = CampaignSaveStoreScript.new(TEST_SAVE_FILENAME)
-	store.delete()
 
 	var office := Office.new()
-	office.set("_campaign_store", store)
-	office.set("_allow_automated_campaign_saves", true)
 	root.add_child(office)
 	await process_frame
 	await process_frame
@@ -58,7 +52,7 @@ func _run() -> void:
 		failures,
 	)
 	if simulation == null or routing_ui == null or staffing_ui == null:
-		_finish(office, store, failures)
+		_finish(office, failures)
 		return
 
 	_check(
@@ -410,6 +404,10 @@ func _run() -> void:
 
 	# Separation is equally deliberate. The selected hen and exact cost remain
 	# unchanged through cancel; confirmation reaches Office authority once.
+	if clock != null:
+		clock.set_speed(0)
+	simulation.workers[1].work_state = ChickenState.WorkState.IDLE
+	simulation.workers[1].current_claim = null
 	simulation.shift_phase = DepartmentSimulation.ShiftPhase.REVIEW
 	simulation.pending_decision.clear()
 	simulation.revenue_cents = 50_000
@@ -662,7 +660,7 @@ func _run() -> void:
 		failures,
 	)
 
-	_finish(office, store, failures)
+	_finish(office, failures)
 
 
 func _option_index_for_metadata(selector: OptionButton, metadata: Variant) -> int:
@@ -766,13 +764,11 @@ func _expanded(source: String) -> String:
 
 func _finish(
 	office: Office,
-	store,
 	failures: Array[String],
 ) -> void:
 	if office != null:
 		root.remove_child(office)
 		office.free()
-	store.delete()
 	if not failures.is_empty():
 		for failure in failures:
 			push_error("INTERACTION_SAFETY_CONTRACT_TEST_FAILED: %s" % failure)

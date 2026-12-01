@@ -1,9 +1,6 @@
 extends SceneTree
 
 
-const CampaignSaveStoreScript := preload("res://core/persistence/campaign_save_store.gd")
-const TEST_SAVE_FILENAME := "office_presentation_efficiency_test.json"
-
 var _stage := "boot"
 
 
@@ -59,10 +56,7 @@ func _init() -> void:
 func _run() -> void:
 	var failures: Array[String] = []
 	root.size = Vector2i(1280, 720)
-	var store = CampaignSaveStoreScript.new(TEST_SAVE_FILENAME)
-	store.delete()
 	var office := EfficiencyOffice.new()
-	office.set("_campaign_store", store)
 	root.add_child(office)
 	await process_frame
 	await process_frame
@@ -72,7 +66,7 @@ func _run() -> void:
 	var clock := office.get("_clock") as SimulationClock
 	_check(simulation != null and clock != null, "Office should compose simulation and clock authority", failures)
 	if simulation == null or clock == null:
-		await _finish(office, store, [], failures)
+		await _finish(office, [], failures)
 		return
 
 	# Keep the fixture deterministic: all cadence below is driven synchronously.
@@ -233,12 +227,11 @@ func _run() -> void:
 		failures,
 	)
 
-	await _finish(office, store, [staffing, capital, expansion, portfolio], failures)
+	await _finish(office, [staffing, capital, expansion, portfolio], failures)
 
 
 func _finish(
 	office: EfficiencyOffice,
-	store: Variant,
 	unparented_doubles: Array,
 	failures: Array[String],
 ) -> void:
@@ -248,7 +241,6 @@ func _finish(
 		if double_node != null and is_instance_valid(double_node):
 			double_node.free()
 	await process_frame
-	store.delete()
 	if not failures.is_empty():
 		for failure: String in failures:
 			push_error("OFFICE_PRESENTATION_EFFICIENCY_TEST_FAILED: %s [stage=%s]" % [failure, _stage])

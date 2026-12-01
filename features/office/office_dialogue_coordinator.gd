@@ -18,15 +18,6 @@ func _init(owner_node: Office) -> void:
 func _queue_character_dialogue(entry: Dictionary) -> bool:
 	if office._character_dialogue_ui == null or entry.is_empty():
 		return false
-	# Keep the introductory route -> egg -> reward loop in the player's hands.
-	# Reactions still appear, but only actual management choices take over input.
-	if (
-		bool(office._first_clutch.get("route_first_lesson", false))
-		and not bool(office._first_clutch.get("dismissed", false))
-		and not bool(office._first_clutch.get("orders_handoff_acknowledged", false))
-	):
-		entry = entry.duplicate(true)
-		entry["presentation_mode"] = "ambient"
 	var accepted: bool = office._character_dialogue_ui.enqueue_dialogue(entry)
 	if accepted and office._ticker_panel != null:
 		office._ticker_panel.visible = false
@@ -132,7 +123,7 @@ func _character_dialogue_projection(snapshot: Dictionary) -> Dictionary:
 	return {
 		"day": int(snapshot.get("day", 1)),
 		"eggs_today": int(snapshot.get("eggs_today", 0)),
-		"first_clutch_tracking": office._first_clutch_tracking_active(),
+		"first_clutch_tracking": false,
 		"cracked_today": int(snapshot.get("cracked_today", 0)),
 		"wage_arrears_cents": int(snapshot.get("wage_arrears_cents", 0)),
 		"overtime_enabled": bool(snapshot.get("overtime_enabled", false)),

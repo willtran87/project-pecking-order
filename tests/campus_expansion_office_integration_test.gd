@@ -27,10 +27,6 @@ func _run() -> void:
 	await process_frame
 	_stage = "opening Capital Blueprint"
 
-	office.call("_set_campaign_modal_open", false)
-	var review_scrim := office.get("_day_review_scrim") as Control
-	if review_scrim != null:
-		review_scrim.visible = false
 	office.call("_on_snapshot_changed", simulation.snapshot())
 	office.call("_open_capital_blueprint", false, false)
 	await process_frame

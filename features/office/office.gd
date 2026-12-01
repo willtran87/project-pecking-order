@@ -17,10 +17,6 @@ const OfficeAudioDirectorScript := preload("res://features/office/office_audio_d
 const OfficeActionCatalogScript := preload("res://core/settings/office_action_catalog.gd")
 const PlayerPreferencesStoreScript := preload("res://core/settings/player_preferences_store.gd")
 const WebPreferencesMirrorScript := preload("res://core/settings/web_preferences_mirror.gd")
-const FirstSessionFunnelScript := preload("res://core/experience/first_session_funnel.gd")
-const ShiftContinuityScript := preload("res://core/experience/shift_continuity.gd")
-const GameplayPulseDirectorScript := preload("res://core/experience/gameplay_pulse_director.gd")
-const TacticalRoutePlannerScript := preload("res://core/experience/tactical_route_planner.gd")
 const SettingsUIScript := "res://features/office/settings_ui.gd"
 const PeckworkRoutingUIScript := preload("res://features/office/peckwork_routing_ui.gd")
 const OpeningEggSlotsScript := preload("res://features/office/opening_egg_slots.gd")
@@ -39,21 +35,11 @@ const CampusExpansionVisualScript := preload("res://features/office/campus_expan
 const CampusPortfolioVisualScript := preload("res://features/office/campus_portfolio_visual.gd")
 const CommissioningRevealUIScript := "res://features/office/commissioning_reveal_ui.gd"
 const CampusPortfolioRevealUIScript := "res://features/office/campus_portfolio_reveal_ui.gd"
-const CampaignStateScript := preload("res://core/campaign/campaign_state.gd")
-const SeniorRoostStateScript := preload("res://core/campaign/senior_roost_state.gd")
-const CareerCommendationsScript := preload("res://core/campaign/career_commendations.gd")
-const CareerRunArchiveScript := preload("res://core/campaign/career_run_archive.gd")
-const CampaignSaveStoreScript := preload("res://core/persistence/campaign_save_store.gd")
-const CareerPortfolioStoreScript := preload("res://core/persistence/career_portfolio_store.gd")
-const CheckpointCoordinatorScript := preload("res://core/persistence/checkpoint_coordinator.gd")
-const ProbationCampaignUIScript := preload("res://features/office/probation_campaign_ui.gd")
 const CharacterDialogueUIScript := preload("res://features/office/character_dialogue_ui.gd")
 const HenSocialDirectorScript := preload("res://features/office/hen_social_director.gd")
 const HenSocialUIScript := preload("res://features/office/hen_social_ui.gd")
 const CharacterDialogueCatalogScript := preload("res://features/office/character_dialogue_catalog.gd")
 const FEED_PARTY_STATION_PATH := "res://assets/models/feed_party_station.glb"
-const CAMPAIGN_SAVE_FILENAME := "probation_campaign.json"
-const CAMPAIGN_INTERFACE_CONTEXT_VERSION := 2
 const OFFICE_WIDTH := 24.0
 const OFFICE_DEPTH := 18.0
 const MAIN_AISLE_Z := 7.15
@@ -64,14 +50,10 @@ const DESK_ROWS := [-2.8, 3.0]
 # Simulation desk indices remain stable, but their physical sockets are ordered
 # as a complete center/east pod before the two west-wing expansion perches. This
 # lets the opening flock read as one team without migrating worker IDs or saves.
-const DESK_SOCKET_ORDER := [
-	Vector2i(1, 0),
-	Vector2i(2, 0),
-	Vector2i(1, 1),
-	Vector2i(2, 1),
-	Vector2i(0, 0),
-	Vector2i(0, 1),
-]
+const DESK_SOCKET_ORDER := [Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1), Vector2i(2, 1), Vector2i(0, 0), Vector2i(0, 1)]
+# Continuous Coop / Rotisserie Tribute displays all six plots up front, so slots
+# unlock in natural row-by-row left-to-right order (Back 1->2->3, Front 4->5->6).
+const CONTINUOUS_DESK_SOCKET_ORDER := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)]
 const FEED_PARTY_STATION_POSITION := Vector3(-9.80, 0.0, 0.0)
 const FEED_PARTY_STATION_SCALE := 0.78
 const FEED_PARTY_DURATION := 5.0
@@ -80,67 +62,22 @@ const FEED_PARTY_ROLL_DURATION := 0.82
 const FEED_PARTY_WHEEL_TURNS := 3.0
 const INITIAL_CAMPAIGN_STAFF := 4
 const MAXIMUM_OFFICE_CAPACITY := 6
-const WORKSTATION_STRUCTURAL_SHADOW_HOSTS := [
-	"CubicleBack",
-	"CubicleWing_L",
-	"DeskSurface",
-	"DrawerPedestal",
-	"Monitor",
-	"ChairSeat",
-]
+const WORKSTATION_STRUCTURAL_SHADOW_HOSTS := ["CubicleBack", "CubicleWing_L", "DeskSurface", "DrawerPedestal", "Monitor", "ChairSeat"]
 const CORE_OFFICE_STRUCTURAL_SHADOW_HOSTS := [
-	"WaterCoolerBase",
-	"WaterJug",
-	"BreakroomKitchenCounter",
-	"BreakroomSofaSeat",
-	"Copier",
-	"CopierLid",
-	"ShredBin",
-	"FileCabinet",
-	"ArchiveBox",
-	"PlantPot",
-	"PlantStem",
-	"SafetyExtinguisher",
+	"WaterCoolerBase", "WaterJug", "BreakroomKitchenCounter", "BreakroomSofaSeat",
+	"Copier", "CopierLid", "ShredBin", "FileCabinet", "ArchiveBox", "PlantPot", "PlantStem", "SafetyExtinguisher",
 ]
 const WEST_LEASE_STRUCTURAL_SHADOW_PREFIXES := [
-	"WestLeasePartitionPanel_",
-	"WestLeasePartitionPost_",
-	"WestFlexMailTableTop",
-	"WestFlexSupplyCabinetCarcass",
-	"WestFlexFileCartBody",
-	"WestFlexProjectTableTop",
-	"WestFlexPlanningBoardPanel",
-	"WestVisitorBenchSeat",
-	"WestVisitorFileCredenzaBody",
+	"WestLeasePartitionPanel_", "WestLeasePartitionPost_", "WestFlexMailTableTop", "WestFlexSupplyCabinetCarcass",
+	"WestFlexFileCartBody", "WestFlexProjectTableTop", "WestFlexPlanningBoardPanel", "WestVisitorBenchSeat", "WestVisitorFileCredenzaBody",
 ]
 const INTAKE_STRUCTURAL_SHADOW_HOSTS := [
-	"IntakeCounter",
-	"IntakeTop",
-	"IntakeFrontInset",
-	"EggScaleBase",
-	"CandlingLampStem",
-	"BasketInterior",
-	"PresentationPlinth",
-	"BasketFrontSlat",
-	"BasketFrontSlatCreditHost",
-	"BasketBackSlat",
-	"BasketSideSlat",
-	"BasketHandle",
-	"BasketHandlePost",
+	"IntakeCounter", "IntakeTop", "IntakeFrontInset", "EggScaleBase", "CandlingLampStem", "BasketInterior", "PresentationPlinth",
+	"BasketFrontSlat", "BasketFrontSlatCreditHost", "BasketBackSlat", "BasketSideSlat", "BasketHandle", "BasketHandlePost",
 ]
 const COLLECTION_STRUCTURAL_SHADOW_PREFIXES := [
-	"DeskEggTray_",
-	"EggLiftTube_",
-	"OverheadRowRail_",
-	"FarmerCreditRail",
-	"PresentationDropTube",
-	"EggQualityManifold",
-	"EmptyTransitCarrier_",
-	"ShellIntegrityGate",
-	"GradingReceiptPrinterBody",
-	"GradingReceiptPrinterMount",
-	"EggCollectionCartBasket",
-	"EggCollectionCartHandle",
+	"DeskEggTray_", "EggLiftTube_", "OverheadRowRail_", "FarmerCreditRail", "PresentationDropTube", "EggQualityManifold",
+	"EmptyTransitCarrier_", "ShellIntegrityGate", "GradingReceiptPrinterBody", "GradingReceiptPrinterMount", "EggCollectionCartBasket", "EggCollectionCartHandle",
 ]
 const CAREER_DOCKET_SEEDS := [1701, 4703, 7919, 12011, 15013, 18041, 24029]
 const PECK_ASSIST_ACTION: StringName = &"peck_assist"
@@ -481,7 +418,6 @@ var _audio_feedback: OfficeAudioFeedback
 var _audio_director: OfficeAudioDirector
 var _routing_ui: PeckworkRoutingUI
 var _routing_assignment_undo: Dictionary = {}
-var _tactical_route_planner = TacticalRoutePlannerScript.new()
 var _adaptive_route_miss_streak := 0
 var _adaptive_route_last_miss_at_msec := 0
 var _adaptive_route_recovery: Dictionary = {}
@@ -520,77 +456,16 @@ var _capital_modal_previous_speed := 0
 var _capital_modal_holds_speed := false
 var _pending_campus_portfolio_reveals: Array[Dictionary] = []
 var _last_reviewed_day: int = 1
-var _campaign_state: CampaignStateScript = CampaignStateScript.new()
-var _senior_roost_state: SeniorRoostStateScript = SeniorRoostStateScript.new()
-var _campaign_store = CampaignSaveStoreScript.new(CAMPAIGN_SAVE_FILENAME)
-var _career_portfolio_store = CareerPortfolioStoreScript.new()
-var _active_career_slot: StringName = &"roost_a"
-var _career_profile: Dictionary = CareerPortfolioStoreScript.identity(&"open_nest")
-var _selected_replay_scenario_id: StringName = &"baseline_book"
-var _career_run_archive = CareerRunArchiveScript.new()
-var _current_campaign_run_id := ""
-var _checkpoint_coordinator: CheckpointCoordinatorScript = CheckpointCoordinatorScript.new()
-var _has_campaign_checkpoint_candidate := false
-var _has_verified_campaign_checkpoint := false
-var _checkpoint_last_error := ""
-var _checkpoint_last_saved_reason := ""
-var _checkpoint_last_saved_unix_msec: int = 0
-var _web_checkpoint_flush_callback
-var _web_career_backup_offer_callback
 var _web_mobile_action_callback
 var _web_focus_pause_callback
 var _web_diagnostic_request_callback
 var _web_accessibility_request_callback
-var _first_session_funnel: FirstSessionFunnelScript = FirstSessionFunnelScript.new()
-## Playtest mode (?playtest=1 on Web, --playtest natively) asks the optional
-## survey after shift 1 and at the ending.
-var _playtest_survey: PlaytestSurveyCard
-var _playtest_survey_asked: Dictionary = {}
-var _gameplay_pulse_director: GameplayPulseDirectorScript = GameplayPulseDirectorScript.new()
-var _gameplay_pulse_timing: Dictionary = {}
-var _preview_runner: RefCounted
 var _defer_capital_planning := OS.has_feature("web")
-var _gameplay_pulse: Dictionary = {}
-var _last_lifecycle_checkpoint_frame: int = -1
-var _last_lifecycle_checkpoint_revision: int = -1
-var _campaign_session_checkpoint_enabled := false
-var _applying_campaign_interface_context := false
 var _preferences_store = PlayerPreferencesStoreScript.new()
 var _web_preferences_mirror: WebPreferencesMirrorScript = WebPreferencesMirrorScript.new()
 var _web_preferences_mirror_status := "not_applicable"
 var _player_preferences: Dictionary = {}
-var _campaign_ui: ProbationCampaignUI
-var _campaign_review_stage: StringName = &"active"
 var _last_workday_report: Dictionary = {}
-var _campaign_senior_roost: bool = false
-## Progressive disclosure for probation (see FeatureIntroduction). Tests and
-## tools that exercise a later-shift layer on shift 1 may switch it off.
-var progressive_feature_introduction := true
-var _allow_automated_campaign_saves: bool = false
-var _first_clutch: Dictionary = {
-	"version": FIRST_CLUTCH_VERSION,
-	"dismissed": true,
-	"completed": false,
-	"target_worker_id": -1,
-	"inspected": false,
-	"specialty_routed": false,
-	"checkin_filed": false,
-	"checkin_worker_id": -1,
-	"assisted_worker_id": -1,
-	"assisted_claim_id": -1,
-	"delivery_laid": false,
-	"delivery_seen": false,
-	"delivered_claim_id": -1,
-	"delivered_quality": "",
-	"delivered_value_cents": 0,
-	"delivered_priority_credit_cents": 0,
-	"potential_priority_credit_cents": 0,
-	"prior_presentations_pending": 0,
-	"reinvestment_grandfathered": false,
-}
-var _first_clutch_completion_hold_until_msec: int = 0
-var _first_reward_ready_msec: int = 0
-var _first_clutch_completion_generation: int = 0
 var _eggs_in_flight_by_worker: Dictionary[int, int] = {}
 # Physical eggs can overlap at high simulation speed. Preserve every completion
 # in FIFO order so the basket callback settles the exact assisted claim that
@@ -600,8 +475,6 @@ var _collection_cash_by_claim_id: Dictionary[int, int] = {}
 var _collection_stocked_by_claim_id: Dictionary[int, bool] = {}
 var _egg_journey_receipts: Array[Dictionary] = []
 var _egg_journey_receipt_serial := 0
-var _first_clutch_global_cued_control: Button
-var _first_clutch_global_cue_tween: Tween
 
 var _day_label: Label
 var _time_label: Label
@@ -620,55 +493,11 @@ var _break_even_previous_margin_cents := 0
 var _break_even_tracker_seeded := false
 var _break_even_cleared_day := -1
 var _today_precedent_label: Label
-var _campaign_objectives_label: Label
-var _campaign_orders_heading_label: Label
-var _campaign_orders_glance_grid: GridContainer
-var _campaign_order_glances: Array[Label] = []
-var _focused_campaign_order_id: StringName = &""
-var _campaign_order_focus_serial := 0
-var _campaign_order_driver_button: Button
-var _campaign_order_driver_icon: FlockwatchIconBadge
-var _campaign_order_driver_label: Label
-var _campaign_order_driver_action: Dictionary = {}
-var _campaign_order_driver_activation_serial := 0
-var _last_campaign_order_driver_result: Dictionary = {}
-var _campaign_order_page_arrival_target: Control
-var _campaign_order_page_arrival_target_name := ""
-var _campaign_order_page_arrival_page_id: StringName = &""
-var _campaign_order_page_arrival_serial := 0
-var _campaign_order_page_arrival_active := false
-var _campaign_order_page_arrival_animated := false
-var _campaign_order_page_arrival_reduced_motion := false
-var _campaign_order_page_arrival_pinned := false
-var _campaign_order_page_arrival_tween: Tween
-var _campaign_order_page_arrival_original_style: StyleBox
-var _campaign_order_page_arrival_had_panel_override := false
-var _campaign_order_return_cue: Dictionary = {}
-var _campaign_order_return_serial := 0
-var _campaign_order_return_activation_serial := 0
-var _last_campaign_order_return_result: Dictionary = {}
-var _campaign_order_cause_receipts: Dictionary = {}
-var _campaign_order_cause_serial := 0
-var _campaign_order_cause_activation_serial := 0
-var _last_campaign_order_cause_focus_result: Dictionary = {}
-var _campaign_order_pointer_armed_id: StringName = &""
-var _campaign_doctrine_label: Label
-var _campaign_safeguards_label: Label
-var _campaign_safeguard_glance: Label
 var _flock_labor_label: Label
 var _flock_labor_glance_grid: GridContainer
 var _flock_compact_glance: Label
 var _work_to_rule_glance: Label
 var _records_archive_label: Label
-var _commendations_disclosure_toggle
-var _commendations_summary_label: Label
-var _commendation_rows: Dictionary[StringName, Dictionary] = {}
-var _commendation_earned_style: StyleBoxFlat
-var _commendation_locked_style: StyleBoxFlat
-var _commendations_snapshot: Dictionary = {}
-var _commendations_source_fingerprint := -1
-var _commendations_seeded := false
-var _known_commendation_ids: Dictionary[StringName, bool] = {}
 var _overtime_button: Button
 var _ticker_label: Label
 var _suppress_announcement_toast := false
@@ -714,8 +543,6 @@ var _priority_peck_opportunity_audio_state: StringName = &""
 var _last_work_progress_action: Dictionary = {}
 var _work_progress_context_suppressed_worker_id := -1
 var _ui_root: Control
-var _shift_challenge_ui: ShiftChallengeUI
-var _celebrated_shift_challenge := ""
 var _show_other_playbook_actions := false
 var _character_dialogue_ui: CharacterDialogueUIScript
 var _hen_social := HenSocialDirectorScript.new()
@@ -789,31 +616,9 @@ var _had_actionable_upgrade := false
 var _day_review_panel: PanelContainer
 var _day_review_scrim: ColorRect
 var _held_confirmation_scrim: ColorRect
-var _review_title: Label
-var _review_summary: Label
-var _review_eggs_value: Label
-var _review_net_value: Label
-var _review_fund_value: Label
-var _review_next_value: Label
-var _shift_continuity: Dictionary = {}
-var _review_next_hint: Label
-var _personal_goal_button: Button
-var _personal_goal: Dictionary = {}
-var _personal_goal_offer: Dictionary = {}
 var _context_hover_copy := ""
 var _context_hover_previous := ""
 var _last_optional_floor_beat_msec := -8000
-const PersonalShiftGoal := preload("res://core/experience/personal_shift_goal.gd")
-var _review_results: Label
-var _review_details_toggle: Button
-var _review_details_scroll: ScrollContainer
-var _review_details_expanded := false
-var _review_story: Label
-var _review_replay_button: Button
-var _review_remix_button: Button
-var _review_remix_index := -1
-var _continue_shift_button: Button
-var _begin_next_shift_button: Button
 var _decision_host: Control
 var _decision_panel: PanelContainer
 var _decision_eyebrow: Label
@@ -840,7 +645,6 @@ var _decision_previous_speed := 1
 var _resume_after_decision := true
 var _decision_restore_farmer_review := false
 var _flockwatch_restore_farmer_review := false
-var _flockwatch_restore_campaign_report := false
 var _authoritative_revenue_cents := 0
 var _displayed_revenue_cents := -1
 var _pending_collection_cents := 0
@@ -864,14 +668,10 @@ var _boot_started_msec := 0
 var _boot_timing: Dictionary = {}
 var _web_bridge: OfficeWebBridge = OfficeWebBridge.new(self)
 var _environment_builder: OfficeEnvironmentBuilder = OfficeEnvironmentBuilder.new(self)
-var _review_presenter: OfficeReviewPresenter = OfficeReviewPresenter.new(self)
-var _first_clutch_coach: OfficeFirstClutchCoach = OfficeFirstClutchCoach.new(self)
-var _pulse_presenter: OfficePulsePresenter = OfficePulsePresenter.new(self)
 var _decision_presenter: OfficeDecisionPresenter = OfficeDecisionPresenter.new(self)
 var _guidance_presenter: OfficeGuidancePresenter = OfficeGuidancePresenter.new(self)
 var _status_toast_presenter: OfficeStatusToastPresenter = OfficeStatusToastPresenter.new(self)
 var _settlement_feedback: OfficeSettlementFeedback = OfficeSettlementFeedback.new(self)
-var _campaign_orders: OfficeCampaignOrdersPresenter = OfficeCampaignOrdersPresenter.new(self)
 var _capacity_presenter: OfficeCapacityPresenter = OfficeCapacityPresenter.new(self)
 var _clock_controls: OfficeClockControlsPresenter = OfficeClockControlsPresenter.new(self)
 var _dialogue_coordinator: OfficeDialogueCoordinator = OfficeDialogueCoordinator.new(self)
@@ -881,15 +681,6 @@ func _ready() -> void:
 	_boot_started_msec = Time.get_ticks_msec()
 	_boot_mark(&"entry")
 	name = "CorporateClaimsDivision"
-	# Focused persistence tests inject an isolated save store before entering the
-	# tree. Preserve that explicit authority instead of silently switching them to
-	# a player roost; ordinary native/Web launches always load the portfolio.
-	if not (_allow_automated_campaign_saves and DisplayServer.get_name() == "headless"):
-		_load_career_portfolio()
-	# Envelope validity is enough to offer Continue, but it is not proof that the
-	# nested campaign, simulation, and Senior ledgers can activate together.
-	_has_campaign_checkpoint_candidate = _campaign_store != null and _campaign_store.has_save()
-	_has_verified_campaign_checkpoint = false
 	_install_web_checkpoint_bridge()
 	_ensure_peck_assist_input_action()
 	_ensure_explain_input_action()
@@ -898,7 +689,7 @@ func _ready() -> void:
 	_boot_mark(&"preferences")
 	_build_environment()
 	_boot_mark(&"environment")
-	if DisplayServer.get_name() != "headless" and not _is_capture_launch() and not _playtest_mode_requested():
+	if DisplayServer.get_name() != "headless":
 		_simulation.enable_continuous_economy()
 	_build_office()
 	_boot_mark(&"office")
@@ -918,8 +709,6 @@ func _ready() -> void:
 		Vector3(9.55, 0.0, 5.35),
 		Vector3(9.4, 0.0, -6.85),
 	)
-	_office_storytelling.apply_career_profile(_career_profile)
-	_office_storytelling.apply_scenario_mastery(_career_run_archive.comparison())
 	_office_storytelling.egg_graded.connect(_on_egg_graded)
 	_office_storytelling.egg_reached_presentation_detailed.connect(_on_egg_reached_presentation)
 	_office_storytelling.optional_visuals_finished.connect(_on_optional_storytelling_finished)
@@ -956,12 +745,6 @@ func _ready() -> void:
 	_apply_player_preferences()
 
 	add_child(_clock)
-	if _playtest_mode_requested():
-		_playtest_survey = PlaytestSurveyCard.new()
-		_playtest_survey.name = "PlaytestSurvey"
-		add_child(_playtest_survey)
-		_playtest_survey.answered.connect(func(stage: StringName, answers: Dictionary) -> void:
-			_first_session_funnel.record_survey(stage, answers))
 	if OS.has_feature("web"):
 		_simulation.cost_probe.enabled = bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('profile_costs') === '1'"))
 	_clock.initialize(_simulation)
@@ -977,7 +760,6 @@ func _ready() -> void:
 	_simulation.upgrade_purchased.connect(_on_upgrade_purchased)
 	_simulation.decision_requested.connect(_on_decision_requested)
 	_simulation.decision_resolved.connect(_on_decision_resolved)
-	_simulation.first_clutch_reinvestment_resolved.connect(_on_first_clutch_reinvestment_resolved)
 	_simulation.peck_assist_missed.connect(_on_peck_assist_missed)
 	_simulation.routing_momentum_broken.connect(_on_routing_momentum_broken)
 	_simulation.routing_momentum_recovered.connect(_on_routing_momentum_recovered)
@@ -987,327 +769,14 @@ func _ready() -> void:
 	_boot_mark(&"management_surfaces")
 	_on_snapshot_changed(_simulation.snapshot())
 	_boot_mark(&"first_snapshot")
-	if DisplayServer.get_name() != "headless" and not _is_capture_launch() and not _playtest_mode_requested():
+	if DisplayServer.get_name() != "headless":
 		var toys := find_child("OfficeFloorToys", true, false)
 		if toys != null:
-			toys.call("boot_continuous_economy")
-	elif _should_bypass_campaign_title():
-		_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
+			toys.call("boot_continuous_economy", true)
+	elif not _simulation.continuous_economy_mode and not _simulation.pending_decision.is_empty():
 		_on_announcement_posted("MORNING BRIEFING: choose the policy that will govern today's clutch.")
 		_simulation.announce_pending_decision()
-	else:
-		_campaign_review_stage = &"title"
-		_show_campaign_title(_has_campaign_checkpoint_candidate)
-		_set_campaign_modal_open(true)
-		_on_announcement_posted("PROBATION INTAKE OPEN. Begin a new five-shift file or continue a saved one.")
 	_boot_mark(&"first_interactive")
-	if "--capture-action-feedback" in OS.get_cmdline_user_args() or "--capture-action-feedback" in OS.get_cmdline_args():
-		_capture_action_feedback_preview()
-	elif "--capture-decision" in OS.get_cmdline_user_args() or "--capture-decision" in OS.get_cmdline_args():
-		_capture_decision_preview()
-	elif "--capture-incident-selected" in OS.get_cmdline_user_args() or "--capture-incident-selected" in OS.get_cmdline_args():
-		_capture_incident_preview(true)
-	elif "--capture-incident" in OS.get_cmdline_user_args() or "--capture-incident" in OS.get_cmdline_args():
-		_capture_incident_preview()
-	elif "--capture-petition" in OS.get_cmdline_user_args() or "--capture-petition" in OS.get_cmdline_args():
-		_capture_petition_preview()
-	elif "--capture-flock-labor" in OS.get_cmdline_user_args() or "--capture-flock-labor" in OS.get_cmdline_args():
-		_capture_flock_labor_preview()
-	elif "--capture-economic-break-even" in OS.get_cmdline_user_args() or "--capture-economic-break-even" in OS.get_cmdline_args():
-		_capture_economic_break_even_preview()
-	elif "--capture-day-review" in OS.get_cmdline_user_args() or "--capture-day-review" in OS.get_cmdline_args():
-		_capture_day_review_preview()
-	elif "--capture-day-review-details" in OS.get_cmdline_user_args() or "--capture-day-review-details" in OS.get_cmdline_args():
-		_capture_day_review_preview(true)
-	elif "--capture-day-review-max-scale" in OS.get_cmdline_user_args() or "--capture-day-review-max-scale" in OS.get_cmdline_args():
-		_capture_day_review_preview(false, true)
-	elif "--capture-ledger" in OS.get_cmdline_user_args() or "--capture-ledger" in OS.get_cmdline_args():
-		_capture_ledger_preview()
-	elif "--capture-review" in OS.get_cmdline_user_args() or "--capture-review" in OS.get_cmdline_args():
-		_capture_review_preview()
-	elif "--capture-feed-party" in OS.get_cmdline_user_args() or "--capture-feed-party" in OS.get_cmdline_args():
-		_capture_feed_party_preview()
-	elif "--capture-adaptive-routing-guidance" in OS.get_cmdline_user_args() or "--capture-adaptive-routing-guidance" in OS.get_cmdline_args():
-		_capture_adaptive_routing_guidance_preview()
-	elif "--capture-adaptive-routing-success" in OS.get_cmdline_user_args() or "--capture-adaptive-routing-success" in OS.get_cmdline_args():
-		_capture_adaptive_routing_success_preview()
-	elif "--capture-core-action-hold" in OS.get_cmdline_user_args() or "--capture-core-action-hold" in OS.get_cmdline_args():
-		_capture_core_action_hold_preview()
-	elif "--capture-economic-action-hold" in OS.get_cmdline_user_args() or "--capture-economic-action-hold" in OS.get_cmdline_args():
-		_capture_economic_action_hold_preview()
-	elif "--capture-strategic-action-hold" in OS.get_cmdline_user_args() or "--capture-strategic-action-hold" in OS.get_cmdline_args():
-		_capture_strategic_action_hold_preview()
-	elif "--capture-save-recovery-hold" in OS.get_cmdline_user_args() or "--capture-save-recovery-hold" in OS.get_cmdline_args():
-		_capture_save_recovery_hold_preview()
-	elif "--capture-routing" in OS.get_cmdline_user_args() or "--capture-routing" in OS.get_cmdline_args():
-		_capture_routing_preview()
-	elif "--capture-routing-peck-recharge" in OS.get_cmdline_user_args() or "--capture-routing-peck-recharge" in OS.get_cmdline_args():
-		_capture_routing_peck_recharge_preview()
-	elif "--capture-routing-golden" in OS.get_cmdline_user_args() or "--capture-routing-golden" in OS.get_cmdline_args():
-		_capture_routing_golden_preview()
-	elif "--capture-routing-team-lift" in OS.get_cmdline_user_args() or "--capture-routing-team-lift" in OS.get_cmdline_args():
-		_capture_routing_team_lift_preview()
-	elif "--capture-routing-mastery" in OS.get_cmdline_user_args() or "--capture-routing-mastery" in OS.get_cmdline_args():
-		_capture_routing_mastery_preview()
-	elif "--capture-routing-review" in OS.get_cmdline_user_args() or "--capture-routing-review" in OS.get_cmdline_args():
-		_capture_routing_review_preview()
-	elif "--capture-routing-return" in OS.get_cmdline_user_args() or "--capture-routing-return" in OS.get_cmdline_args():
-		_capture_routing_return_preview()
-	elif "--capture-routing-work-start" in OS.get_cmdline_user_args() or "--capture-routing-work-start" in OS.get_cmdline_args():
-		_capture_routing_return_cue_preview(true, false, true)
-	elif "--capture-work-progress" in OS.get_cmdline_user_args() or "--capture-work-progress" in OS.get_cmdline_args():
-		_capture_work_progress_preview()
-	elif "--capture-office-props" in OS.get_cmdline_user_args() or "--capture-office-props" in OS.get_cmdline_args():
-		_capture_office_props_preview()
-	elif "--capture-collection-detail" in OS.get_cmdline_user_args() or "--capture-collection-detail" in OS.get_cmdline_args():
-		_capture_collection_detail_preview()
-	elif "--capture-flock-ties" in OS.get_cmdline_user_args() or "--capture-flock-ties" in OS.get_cmdline_args():
-		_capture_flock_ties_preview()
-	elif "--capture-pair-rewards" in OS.get_cmdline_user_args() or "--capture-pair-rewards" in OS.get_cmdline_args():
-		_ensure_preview_runner()
-		_preview_runner.call("_capture_flock_ties_preview", true)
-	elif "--capture-hen-social" in OS.get_cmdline_user_args() or "--capture-hen-social" in OS.get_cmdline_args():
-		_capture_hen_social_preview()
-	elif "--capture-hen-expression" in OS.get_cmdline_user_args() or "--capture-hen-expression" in OS.get_cmdline_args():
-		_capture_hen_expression_preview()
-	elif "--capture-workshop-tactics" in OS.get_cmdline_user_args() or "--capture-workshop-tactics" in OS.get_cmdline_args():
-		_capture_career_workshop_preview(true)
-	elif "--capture-career-workshop" in OS.get_cmdline_user_args() or "--capture-career-workshop" in OS.get_cmdline_args():
-		_capture_career_workshop_preview()
-	elif "--capture-routing-landing" in OS.get_cmdline_user_args() or "--capture-routing-landing" in OS.get_cmdline_args():
-		_capture_routing_return_cue_preview(true, true)
-	elif "--capture-routing-return-cue-cleared" in OS.get_cmdline_user_args() or "--capture-routing-return-cue-cleared" in OS.get_cmdline_args():
-		_capture_routing_return_cue_preview(true)
-	elif "--capture-routing-return-cue" in OS.get_cmdline_user_args() or "--capture-routing-return-cue" in OS.get_cmdline_args():
-		_capture_routing_return_cue_preview()
-	elif "--capture-routing-pace" in OS.get_cmdline_user_args() or "--capture-routing-pace" in OS.get_cmdline_args():
-		_capture_routing_pace_preview()
-	elif "--capture-dispatch-recovery" in OS.get_cmdline_user_args() or "--capture-dispatch-recovery" in OS.get_cmdline_args():
-		_capture_dispatch_recovery_preview()
-	elif "--capture-dispatch-break" in OS.get_cmdline_user_args() or "--capture-dispatch-break" in OS.get_cmdline_args():
-		_capture_dispatch_break_preview()
-	elif "--capture-dispatch" in OS.get_cmdline_user_args() or "--capture-dispatch" in OS.get_cmdline_args():
-		_capture_dispatch_preview()
-	elif "--capture-hen-intents" in OS.get_cmdline_user_args() or "--capture-hen-intents" in OS.get_cmdline_args():
-		_capture_hen_intents_preview()
-	elif "--capture-first-clutch-checkin" in OS.get_cmdline_user_args() or "--capture-first-clutch-checkin" in OS.get_cmdline_args():
-		_capture_first_clutch_preview(true)
-	elif "--capture-first-clutch" in OS.get_cmdline_user_args() or "--capture-first-clutch" in OS.get_cmdline_args():
-		_capture_first_clutch_preview()
-	elif "--capture-first-clutch-orders-open" in OS.get_cmdline_user_args() or "--capture-first-clutch-orders-open" in OS.get_cmdline_args():
-		_capture_first_clutch_reinvestment_preview(true, true)
-	elif "--capture-first-clutch-orders" in OS.get_cmdline_user_args() or "--capture-first-clutch-orders" in OS.get_cmdline_args():
-		_capture_first_clutch_reinvestment_preview(true)
-	elif "--capture-first-clutch-reinvestment" in OS.get_cmdline_user_args() or "--capture-first-clutch-reinvestment" in OS.get_cmdline_args():
-		_capture_first_clutch_reinvestment_preview()
-	elif "--capture-first-hen" in OS.get_cmdline_user_args() or "--capture-first-hen" in OS.get_cmdline_args():
-		_capture_first_hen_preview()
-	elif "--capture-first-hen-policy-selected" in OS.get_cmdline_user_args() or "--capture-first-hen-policy-selected" in OS.get_cmdline_args():
-		_capture_first_hen_policy_preview(true)
-	elif "--capture-first-hen-policy" in OS.get_cmdline_user_args() or "--capture-first-hen-policy" in OS.get_cmdline_args():
-		_capture_first_hen_policy_preview()
-	elif "--capture-peck-delivery" in OS.get_cmdline_user_args() or "--capture-peck-delivery" in OS.get_cmdline_args():
-		_capture_peck_assist_preview(true, true)
-	elif "--capture-peck-assist-missed" in OS.get_cmdline_user_args() or "--capture-peck-assist-missed" in OS.get_cmdline_args():
-		_capture_peck_assist_preview(false, false, true)
-	elif "--capture-peck-assist-result" in OS.get_cmdline_user_args() or "--capture-peck-assist-result" in OS.get_cmdline_args():
-		_capture_peck_assist_preview(true)
-	elif "--capture-peck-assist" in OS.get_cmdline_user_args() or "--capture-peck-assist" in OS.get_cmdline_args():
-		_capture_peck_assist_preview()
-	elif "--capture-restructuring" in OS.get_cmdline_user_args() or "--capture-restructuring" in OS.get_cmdline_args():
-		_capture_restructuring_preview()
-	elif "--capture-grading" in OS.get_cmdline_user_args() or "--capture-grading" in OS.get_cmdline_args():
-		_capture_grading_preview()
-	elif "--capture-egg-journey" in OS.get_cmdline_user_args() or "--capture-egg-journey" in OS.get_cmdline_args():
-		_capture_egg_journey_preview()
-	elif "--capture-egg-delivery-ack" in OS.get_cmdline_user_args() or "--capture-egg-delivery-ack" in OS.get_cmdline_args():
-		_capture_egg_delivery_ack_preview()
-	elif "--capture-payout-burst" in OS.get_cmdline_user_args() or "--capture-payout-burst" in OS.get_cmdline_args():
-		_capture_payout_burst_preview()
-	elif "--capture-settlement-priority" in OS.get_cmdline_user_args() or "--capture-settlement-priority" in OS.get_cmdline_args():
-		_capture_mixed_settlement_preview(true, true)
-	elif "--capture-settlement-release" in OS.get_cmdline_user_args() or "--capture-settlement-release" in OS.get_cmdline_args():
-		_capture_mixed_settlement_preview(true, true, true)
-	elif "--capture-settlement-destination" in OS.get_cmdline_user_args() or "--capture-settlement-destination" in OS.get_cmdline_args():
-		_capture_mixed_settlement_preview(true, true, true, true)
-	elif "--capture-fund-debit" in OS.get_cmdline_user_args() or "--capture-fund-debit" in OS.get_cmdline_args():
-		_capture_fund_debit_preview()
-	elif "--capture-procurement-debit" in OS.get_cmdline_user_args() or "--capture-procurement-debit" in OS.get_cmdline_args():
-		_capture_procurement_debit_preview()
-	elif "--capture-intern-debit" in OS.get_cmdline_user_args() or "--capture-intern-debit" in OS.get_cmdline_args():
-		_capture_intern_debit_preview()
-	elif "--capture-mixed-settlement-focused" in OS.get_cmdline_user_args() or "--capture-mixed-settlement-focused" in OS.get_cmdline_args():
-		_capture_mixed_settlement_preview(true)
-	elif "--capture-mixed-settlement" in OS.get_cmdline_user_args() or "--capture-mixed-settlement" in OS.get_cmdline_args():
-		_capture_mixed_settlement_preview()
-	elif "--capture-staffing" in OS.get_cmdline_user_args() or "--capture-staffing" in OS.get_cmdline_args():
-		_capture_staffing_preview()
-	elif "--capture-internship-ui" in OS.get_cmdline_user_args() or "--capture-internship-ui" in OS.get_cmdline_args():
-		_capture_internship_ui_preview()
-	elif "--capture-internship-review-ui" in OS.get_cmdline_user_args() or "--capture-internship-review-ui" in OS.get_cmdline_args():
-		_capture_internship_review_ui_preview()
-	elif "--capture-internship-fellow-ui" in OS.get_cmdline_user_args() or "--capture-internship-fellow-ui" in OS.get_cmdline_args():
-		_capture_internship_fellow_ui_preview()
-	elif "--capture-intern-dialogue" in OS.get_cmdline_user_args() or "--capture-intern-dialogue" in OS.get_cmdline_args():
-		_capture_intern_dialogue_preview()
-	elif "--capture-capacity-commissioning" in OS.get_cmdline_user_args() or "--capture-capacity-commissioning" in OS.get_cmdline_args():
-		_capture_capacity_commissioning_preview()
-	elif "--capture-facility" in OS.get_cmdline_user_args() or "--capture-facility" in OS.get_cmdline_args():
-		_capture_facility_preview()
-	elif "--capture-facility-ui" in OS.get_cmdline_user_args() or "--capture-facility-ui" in OS.get_cmdline_args():
-		_capture_facility_ui_preview()
-	elif "--capture-economic-briefing-ui" in OS.get_cmdline_user_args() or "--capture-economic-briefing-ui" in OS.get_cmdline_args():
-		_capture_economic_briefing_ui_preview()
-	elif "--capture-feed-procurement-ui" in OS.get_cmdline_user_args() or "--capture-feed-procurement-ui" in OS.get_cmdline_args():
-		_capture_feed_procurement_ui_preview()
-	elif "--capture-packing-annex" in OS.get_cmdline_user_args() or "--capture-packing-annex" in OS.get_cmdline_args():
-		_capture_packing_annex_preview()
-	elif "--capture-records-annex" in OS.get_cmdline_user_args() or "--capture-records-annex" in OS.get_cmdline_args():
-		_capture_records_annex_preview()
-	elif "--capture-service-coop" in OS.get_cmdline_user_args() or "--capture-service-coop" in OS.get_cmdline_args():
-		_capture_service_coop_preview()
-	elif "--capture-service-coop-ui" in OS.get_cmdline_user_args() or "--capture-service-coop-ui" in OS.get_cmdline_args():
-		_capture_service_coop_ui_preview()
-	elif "--capture-negotiation-room" in OS.get_cmdline_user_args() or "--capture-negotiation-room" in OS.get_cmdline_args():
-		_capture_negotiation_room_preview()
-	elif "--capture-contract-board-world" in OS.get_cmdline_user_args() or "--capture-contract-board-world" in OS.get_cmdline_args():
-		_capture_contract_board_world_preview()
-	elif "--capture-contract-board-ui" in OS.get_cmdline_user_args() or "--capture-contract-board-ui" in OS.get_cmdline_args():
-		_capture_contract_board_ui_preview()
-	elif "--capture-contract-pricing-access-ui" in OS.get_cmdline_user_args() or "--capture-contract-pricing-access-ui" in OS.get_cmdline_args():
-		_capture_contract_pricing_ui_preview(true)
-	elif "--capture-contract-pricing-ui" in OS.get_cmdline_user_args() or "--capture-contract-pricing-ui" in OS.get_cmdline_args():
-		_capture_contract_pricing_ui_preview()
-	elif "--capture-negotiation-board-ui" in OS.get_cmdline_user_args() or "--capture-negotiation-board-ui" in OS.get_cmdline_args():
-		_capture_negotiation_board_ui_preview()
-	elif "--capture-wellness-nest" in OS.get_cmdline_user_args() or "--capture-wellness-nest" in OS.get_cmdline_args():
-		_capture_wellness_nest_preview()
-	elif "--capture-training-roost" in OS.get_cmdline_user_args() or "--capture-training-roost" in OS.get_cmdline_args():
-		_capture_training_roost_preview()
-	elif "--capture-care-campus" in OS.get_cmdline_user_args() or "--capture-care-campus" in OS.get_cmdline_args():
-		_capture_care_campus_preview()
-	elif "--capture-flock-care-ui" in OS.get_cmdline_user_args() or "--capture-flock-care-ui" in OS.get_cmdline_args():
-		_capture_flock_care_ui_preview()
-	elif "--capture-farmer-relations-ui" in OS.get_cmdline_user_args() or "--capture-farmer-relations-ui" in OS.get_cmdline_args():
-		_capture_farmer_relations_ui_preview()
-	elif "--capture-farmer-relations-gallery" in OS.get_cmdline_user_args() or "--capture-farmer-relations-gallery" in OS.get_cmdline_args():
-		_capture_farmer_relations_gallery_preview()
-	elif "--capture-rooster-operations-office" in OS.get_cmdline_user_args() or "--capture-rooster-operations-office" in OS.get_cmdline_args():
-		_capture_rooster_operations_office_preview()
-	elif "--capture-rooster-operations-ui" in OS.get_cmdline_user_args() or "--capture-rooster-operations-ui" in OS.get_cmdline_args():
-		_capture_rooster_operations_ui_preview()
-	elif "--capture-it-coop" in OS.get_cmdline_user_args() or "--capture-it-coop" in OS.get_cmdline_args():
-		_capture_it_coop_preview()
-	elif "--capture-operations-campus" in OS.get_cmdline_user_args() or "--capture-operations-campus" in OS.get_cmdline_args():
-		_capture_operations_campus_preview()
-	elif "--capture-flock-relations-ui" in OS.get_cmdline_user_args() or "--capture-flock-relations-ui" in OS.get_cmdline_args():
-		_capture_flock_relations_ui_preview()
-	elif "--capture-flock-relations" in OS.get_cmdline_user_args() or "--capture-flock-relations" in OS.get_cmdline_args():
-		_capture_flock_relations_preview()
-	elif "--capture-flock-provisions" in OS.get_cmdline_user_args() or "--capture-flock-provisions" in OS.get_cmdline_args():
-		_capture_flock_provisions_preview()
-	elif "--capture-governance-campus" in OS.get_cmdline_user_args() or "--capture-governance-campus" in OS.get_cmdline_args():
-		_capture_governance_campus_preview()
-	elif "--capture-farmgate-ui" in OS.get_cmdline_user_args() or "--capture-farmgate-ui" in OS.get_cmdline_args():
-		_capture_farmgate_dispatch_ui_preview()
-	elif "--capture-farmgate-filing" in OS.get_cmdline_user_args() or "--capture-farmgate-filing" in OS.get_cmdline_args():
-		_capture_farmgate_filing_preview()
-	elif "--capture-settings-handoff" in OS.get_cmdline_user_args() or "--capture-settings-handoff" in OS.get_cmdline_args():
-		_capture_settings_handoff_preview()
-	elif "--capture-first-clutch-playbook" in OS.get_cmdline_user_args() or "--capture-first-clutch-playbook" in OS.get_cmdline_args():
-		_capture_first_clutch_playbook_preview()
-	elif "--capture-confirmation-handoff" in OS.get_cmdline_user_args() or "--capture-confirmation-handoff" in OS.get_cmdline_args():
-		_capture_confirmation_handoff_preview()
-	elif "--capture-staff-release-confirmation" in OS.get_cmdline_user_args() or "--capture-staff-release-confirmation" in OS.get_cmdline_args():
-		_capture_staff_release_confirmation_preview()
-	elif "--capture-manager-succession-confirmation" in OS.get_cmdline_user_args() or "--capture-manager-succession-confirmation" in OS.get_cmdline_args():
-		_capture_manager_succession_confirmation_preview()
-	elif "--capture-farmgate-locked" in OS.get_cmdline_user_args() or "--capture-farmgate-locked" in OS.get_cmdline_args():
-		_capture_farmgate_dispatch_preview(-1)
-	elif "--capture-farmgate-survey" in OS.get_cmdline_user_args() or "--capture-farmgate-survey" in OS.get_cmdline_args():
-		_capture_farmgate_dispatch_preview(0)
-	elif "--capture-farmgate-l1" in OS.get_cmdline_user_args() or "--capture-farmgate-l1" in OS.get_cmdline_args():
-		_capture_farmgate_dispatch_preview(1)
-	elif "--capture-farmgate-l2" in OS.get_cmdline_user_args() or "--capture-farmgate-l2" in OS.get_cmdline_args():
-		_capture_farmgate_dispatch_preview(2)
-	elif "--capture-farmgate-l3" in OS.get_cmdline_user_args() or "--capture-farmgate-l3" in OS.get_cmdline_args() or "--capture-farmgate-dispatch" in OS.get_cmdline_user_args() or "--capture-farmgate-dispatch" in OS.get_cmdline_args():
-		_capture_farmgate_dispatch_preview(3)
-	elif "--capture-dispatch-campus" in OS.get_cmdline_user_args() or "--capture-dispatch-campus" in OS.get_cmdline_args():
-		_capture_dispatch_campus_preview()
-	elif "--capture-capital-blueprint" in OS.get_cmdline_user_args() or "--capture-capital-blueprint" in OS.get_cmdline_args():
-		_capture_capital_blueprint_preview()
-	elif "--capture-commissioning-reveal" in OS.get_cmdline_user_args() or "--capture-commissioning-reveal" in OS.get_cmdline_args():
-		_capture_commissioning_reveal_preview()
-	elif "--capture-campus-expansion" in OS.get_cmdline_user_args() or "--capture-campus-expansion" in OS.get_cmdline_args():
-		_capture_campus_expansion_preview()
-	elif "--capture-campus-portfolio" in OS.get_cmdline_user_args() or "--capture-campus-portfolio" in OS.get_cmdline_args():
-		_capture_campus_portfolio_preview()
-	elif "--capture-campus-portfolio-ui" in OS.get_cmdline_user_args() or "--capture-campus-portfolio-ui" in OS.get_cmdline_args():
-		_capture_campus_portfolio_ui_preview()
-	elif "--capture-campus-portfolio-reveal" in OS.get_cmdline_user_args() or "--capture-campus-portfolio-reveal" in OS.get_cmdline_args():
-		_capture_campus_portfolio_reveal_preview()
-	elif "--capture-expansion-overview" in OS.get_cmdline_user_args() or "--capture-expansion-overview" in OS.get_cmdline_args():
-		_capture_expansion_overview_preview()
-	elif "--capture-signage-back" in OS.get_cmdline_user_args() or "--capture-signage-back" in OS.get_cmdline_args():
-		_capture_signage_preview(Vector3(0.0, 2.15, -7.70), "signage_back.png")
-	elif "--capture-signage-left" in OS.get_cmdline_user_args() or "--capture-signage-left" in OS.get_cmdline_args():
-		_capture_signage_preview(Vector3(-10.65, 2.05, -0.20), "signage_left.png")
-	elif "--capture-breakroom" in OS.get_cmdline_user_args() or "--capture-breakroom" in OS.get_cmdline_args():
-		_capture_breakroom_preview()
-	elif "--capture-career-trophies" in OS.get_cmdline_user_args() or "--capture-career-trophies" in OS.get_cmdline_args():
-		_capture_career_trophies_preview()
-	elif "--capture-signage-desk" in OS.get_cmdline_user_args() or "--capture-signage-desk" in OS.get_cmdline_args():
-		_capture_signage_preview(desk_position(0) + Vector3(0.0, 1.20, 0.35), "signage_desk.png")
-	elif "--capture-signage-intake" in OS.get_cmdline_user_args() or "--capture-signage-intake" in OS.get_cmdline_args():
-		_capture_signage_preview(Vector3(9.55, 1.35, 5.25), "signage_intake.png")
-	elif "--capture-campaign-title" in OS.get_cmdline_user_args() or "--capture-campaign-title" in OS.get_cmdline_args():
-		_capture_campaign_title_preview()
-	elif "--capture-goal-cause-locator" in OS.get_cmdline_user_args() or "--capture-goal-cause-locator" in OS.get_cmdline_args():
-		_capture_campaign_goal_cause_locator_preview()
-	elif "--capture-goal-cause-fallback" in OS.get_cmdline_user_args() or "--capture-goal-cause-fallback" in OS.get_cmdline_args():
-		_capture_campaign_goal_cause_locator_preview(true)
-	elif "--capture-goal-driver-route-handoff" in OS.get_cmdline_user_args() or "--capture-goal-driver-route-handoff" in OS.get_cmdline_args():
-		_capture_campaign_goal_driver_route_preview(true)
-	elif "--capture-goal-driver-route" in OS.get_cmdline_user_args() or "--capture-goal-driver-route" in OS.get_cmdline_args():
-		_capture_campaign_goal_driver_route_preview()
-	elif "--capture-goal-driver-flock-care" in OS.get_cmdline_user_args() or "--capture-goal-driver-flock-care" in OS.get_cmdline_args():
-		_capture_campaign_goal_driver_flock_care_preview()
-	elif "--capture-goal-driver-farmer-standing" in OS.get_cmdline_user_args() or "--capture-goal-driver-farmer-standing" in OS.get_cmdline_args():
-		_capture_campaign_goal_driver_farmer_standing_preview()
-	elif "--capture-goal-driver-coop-controls" in OS.get_cmdline_user_args() or "--capture-goal-driver-coop-controls" in OS.get_cmdline_args():
-		_capture_campaign_goal_driver_coop_controls_preview()
-	elif "--capture-goal-driver-live-files" in OS.get_cmdline_user_args() or "--capture-goal-driver-live-files" in OS.get_cmdline_args():
-		_capture_campaign_goal_driver_live_files_preview()
-	elif "--capture-goal-driver-live-files-empty" in OS.get_cmdline_user_args() or "--capture-goal-driver-live-files-empty" in OS.get_cmdline_args():
-		_capture_campaign_goal_driver_live_files_preview(true)
-	elif "--capture-campaign-promotion-tracker" in OS.get_cmdline_user_args() or "--capture-campaign-promotion-tracker" in OS.get_cmdline_args():
-		_capture_campaign_promotion_tracker_preview()
-	elif "--capture-campaign-promotion-tracker-max-scale" in OS.get_cmdline_user_args() or "--capture-campaign-promotion-tracker-max-scale" in OS.get_cmdline_args():
-		_capture_campaign_promotion_tracker_preview(false, true, true)
-	elif "--capture-campaign-promotion-ready" in OS.get_cmdline_user_args() or "--capture-campaign-promotion-ready" in OS.get_cmdline_args():
-		_capture_campaign_promotion_tracker_preview(true)
-	elif "--capture-campaign-report" in OS.get_cmdline_user_args() or "--capture-campaign-report" in OS.get_cmdline_args():
-		_capture_campaign_promotion_opportunity_preview()
-	elif "--capture-campaign-report-opportunity" in OS.get_cmdline_user_args() or "--capture-campaign-report-opportunity" in OS.get_cmdline_args():
-		_capture_campaign_promotion_opportunity_preview()
-	elif "--capture-campaign-report-risk" in OS.get_cmdline_user_args() or "--capture-campaign-report-risk" in OS.get_cmdline_args():
-		_capture_campaign_report_preview(true)
-	elif "--capture-senior-board-delta" in OS.get_cmdline_user_args() or "--capture-senior-board-delta" in OS.get_cmdline_args():
-		_capture_senior_policy_receipt_preview(true)
-	elif "--capture-senior-policy-receipt" in OS.get_cmdline_user_args() or "--capture-senior-policy-receipt" in OS.get_cmdline_args():
-		_capture_senior_policy_receipt_preview()
-	elif "--capture-career-sponsorship-confirmation" in OS.get_cmdline_user_args() or "--capture-career-sponsorship-confirmation" in OS.get_cmdline_args():
-		_capture_career_sponsorship_confirmation_preview()
-	elif "--capture-career-sponsorship" in OS.get_cmdline_user_args() or "--capture-career-sponsorship" in OS.get_cmdline_args():
-		_capture_career_sponsorship_preview()
-	elif "--capture-campaign-final" in OS.get_cmdline_user_args() or "--capture-campaign-final" in OS.get_cmdline_args():
-		_capture_campaign_final_preview()
-	elif "--capture-predator" in OS.get_cmdline_user_args() or "--capture-predator" in OS.get_cmdline_args():
-		_capture_predator_preview()
-	elif "--capture-predator-animation" in OS.get_cmdline_user_args() or "--capture-predator-animation" in OS.get_cmdline_args():
-		_capture_predator_animation()
-	elif "--capture" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_args():
-		_capture_preview()
 	_boot_mark(&"ready")
 
 
@@ -1334,16 +803,8 @@ func _on_web_diagnostic_requested(arguments: Array) -> void:
 	_web_bridge._on_web_diagnostic_requested(arguments)
 
 
-func _on_web_career_backup_offered(arguments: Array) -> void:
-	_web_bridge._on_web_career_backup_offered(arguments)
-
-
 func _on_web_mobile_action_requested(arguments: Array) -> void:
 	_web_bridge._on_web_mobile_action_requested(arguments)
-
-
-func _on_career_backup_settings_requested() -> void:
-	_web_bridge._on_career_backup_settings_requested()
 
 
 func office_physical_presentation_snapshot() -> Dictionary:
@@ -1354,99 +815,6 @@ func capacity_commissioning_snapshot() -> Dictionary:
 	return _web_bridge.capacity_commissioning_snapshot()
 
 
-# --- OfficeReviewPresenter delegators: implementation lives in office_review_presenter.gd ---
-func _review_bottleneck_readout() -> String:
-	return _review_presenter._review_bottleneck_readout()
-
-
-func _build_day_review_panel() -> void:
-	_review_presenter._build_day_review_panel()
-
-
-func _apply_physical_review_layout() -> void:
-	_review_presenter._apply_physical_review_layout()
-
-
-func _set_review_details_expanded(expanded: bool) -> void:
-	_review_presenter._set_review_details_expanded(expanded)
-
-
-func _routing_review_receipt(
-	report: Dictionary,
-	previous_report: Dictionary = {},
-) -> Dictionary:
-	return _review_presenter._routing_review_receipt(report, previous_report)
-
-
-func _show_farmer_review(report: Dictionary, animate: bool = true) -> void:
-	_review_presenter._show_farmer_review(report, animate)
-
-
-func _review_has_pending_credit() -> bool:
-	return _review_presenter._review_has_pending_credit()
-
-
-func _review_handoff_hint(optional_copy: String) -> String:
-	return _review_presenter._review_handoff_hint(optional_copy)
-
-
-func _apply_three_card_review(report: Dictionary) -> void:
-	_review_presenter._apply_three_card_review(report)
-
-
-func _review_progression_action(snapshot: Dictionary = {}) -> Dictionary:
-	return _review_presenter._review_progression_action(snapshot)
-
-
-func _apply_review_progression_action(snapshot: Dictionary = {}) -> Dictionary:
-	return _review_presenter._apply_review_progression_action(snapshot)
-
-
-func _advance_from_farmer_review() -> void:
-	_review_presenter._advance_from_farmer_review()
-
-
-func _senior_presentation_snapshot(view: StringName) -> Dictionary:
-	return _review_presenter._senior_presentation_snapshot(view)
-
-
-func _career_sponsorship_presentation_snapshot() -> Dictionary:
-	return _review_presenter._career_sponsorship_presentation_snapshot()
-
-
-func _capture_day_review_preview(expand_details := false, max_interface_scale := false) -> void:
-	await _review_presenter._capture_day_review_preview(expand_details, max_interface_scale)
-
-
-func _capture_review_preview() -> void:
-	await _review_presenter._capture_review_preview()
-
-
-func _capture_routing_review_preview() -> void:
-	await _review_presenter._capture_routing_review_preview()
-
-
-func _capture_internship_review_ui_preview() -> void:
-	await _review_presenter._capture_internship_review_ui_preview()
-
-
-func _next_moment_diagnostic_state(snapshot: Dictionary = {}) -> Dictionary:
-	return _web_bridge._next_moment_diagnostic_state(snapshot)
-
-
-func _checkpoint_diagnostic_state() -> Dictionary:
-	return _web_bridge._checkpoint_diagnostic_state()
-
-
-func _probation_doctrine_snapshot() -> Dictionary:
-	return _web_bridge._probation_doctrine_snapshot()
-
-
-func _routing_return_cue_diagnostic_state() -> Dictionary:
-	return _web_bridge._routing_return_cue_diagnostic_state()
-
-
-# --- OfficeDecisionPresenter delegators: implementation lives in office_decision_presenter.gd ---
 func _pending_decision_diagnostic_state() -> Dictionary:
 	return _decision_presenter._pending_decision_diagnostic_state()
 
@@ -1528,92 +896,8 @@ func _focus_decision_primary_action() -> bool:
 	return _decision_presenter._focus_decision_primary_action()
 
 
-func _capture_decision_preview() -> void:
-	await _decision_presenter._capture_decision_preview()
-
-
-func _flockwatch_diagnostic_state() -> Dictionary:
-	return _web_bridge._flockwatch_diagnostic_state()
-
-
-func _notification_diagnostic_state() -> Dictionary:
-	return _web_bridge._notification_diagnostic_state()
-
-
-func _compact_facility_catalog_diagnostic(source_value: Variant) -> Array[Dictionary]:
-	return _web_bridge._compact_facility_catalog_diagnostic(source_value)
-
-
-func _compact_capital_plan_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_capital_plan_diagnostic(source)
-
-
-func _compact_operations_diagnostic(
-		source: Dictionary,
-		include_staffing_details: bool = true,
-) -> Dictionary:
-	return _web_bridge._compact_operations_diagnostic(source, include_staffing_details)
-
-
-func _operations_staffing_details_visible(
-		operations_filing_open: bool,
-		held_confirmation_surface: StringName,
-) -> bool:
-	return _web_bridge._operations_staffing_details_visible(operations_filing_open, held_confirmation_surface)
-
-
-func _compact_interaction_safety_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_interaction_safety_diagnostic(source)
-
-
-func _compact_work_progress_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_work_progress_diagnostic(source)
-
-
-func _compact_probation_safeguards_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_probation_safeguards_diagnostic(source)
-
-
-func _compact_flock_care_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_flock_care_diagnostic(source)
-
-
-func _compact_egg_journey_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_egg_journey_diagnostic(source)
-
-
-func _compact_contract_offer_diagnostic(
-		source: Dictionary,
-		include_schedule_details: bool = true,
-) -> Dictionary:
-	return _web_bridge._compact_contract_offer_diagnostic(source, include_schedule_details)
-
-
-func _compact_contract_board_diagnostic(
-		source: Dictionary,
-		include_offer_index: bool,
-) -> Dictionary:
-	return _web_bridge._compact_contract_board_diagnostic(source, include_offer_index)
-
-
-func _compact_campus_portfolio_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_campus_portfolio_diagnostic(source)
-
-
-func _compact_campus_expansion_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_campus_expansion_diagnostic(source)
-
-
-func _runtime_performance_diagnostic() -> Dictionary:
-	return _web_bridge._runtime_performance_diagnostic()
-
-
 func _publish_web_diagnostic_state(snapshot: Dictionary) -> void:
 	_web_bridge._publish_web_diagnostic_state(snapshot)
-
-
-func _dispatch_diagnostic_state() -> Dictionary:
-	return _web_bridge._dispatch_diagnostic_state()
 
 
 func _web_accessibility_summary(snapshot: Dictionary) -> String:
@@ -1624,53 +908,13 @@ func _web_accessibility_announcement(snapshot: Dictionary, summary := "") -> Dic
 	return _web_bridge._web_accessibility_announcement(snapshot, summary)
 
 
-func _web_return_recap_summary(resume_summary: Dictionary) -> String:
-	return _web_bridge._web_return_recap_summary(resume_summary)
-
-
-func _web_offline_recap_summary(resume_summary: Dictionary) -> String:
-	return _web_bridge._web_offline_recap_summary(resume_summary)
-
-
-# --- OfficePulsePresenter delegators: implementation lives in office_pulse_presenter.gd ---
-func _compact_gameplay_pulse_diagnostic(source: Dictionary) -> Dictionary:
-	return _pulse_presenter._compact_gameplay_pulse_diagnostic(source)
-
-
-func _campaign_pulse_projection() -> Dictionary:
-	return _pulse_presenter._campaign_pulse_projection()
-
-
-func _playbook_for_presentation(snapshot: Dictionary, focused_worker_id: int) -> Dictionary:
-	return _pulse_presenter._playbook_for_presentation(snapshot, focused_worker_id)
-
-
-func _refresh_gameplay_pulse(snapshot: Dictionary) -> void:
-	_pulse_presenter._refresh_gameplay_pulse(snapshot)
-
-
-func _apply_readable_loop_hud(snapshot: Dictionary, playbook: Dictionary) -> void:
-	_pulse_presenter._apply_readable_loop_hud(snapshot, playbook)
-
-
-func _refresh_active_playbook_menu(playbook: Dictionary, focused_worker_id: int) -> void:
-	_pulse_presenter._refresh_active_playbook_menu(playbook, focused_worker_id)
-
-
-func _next_action_diagnostic_state() -> Dictionary:
-	return _pulse_presenter._next_action_diagnostic_state()
-
-
 func _pulse_action_target(target: Control) -> void:
-	_pulse_presenter._pulse_action_target(target)
-
-
-func _compact_first_session_funnel_diagnostic(source: Dictionary) -> Dictionary:
-	return _web_bridge._compact_first_session_funnel_diagnostic(source)
-
-
-func _live_hud_diagnostic_state() -> Dictionary:
-	return _web_bridge._live_hud_diagnostic_state()
+	if target == null or not is_instance_valid(target) or _prefers_reduced_motion():
+		return
+	target.pivot_offset = target.size * 0.5
+	var tween := _presentation_tween(target)
+	tween.tween_property(target, "scale", Vector2(1.03, 1.03), 0.08)
+	tween.tween_property(target, "scale", Vector2.ONE, 0.14)
 
 
 func _serialize_web_diagnostic_state(snapshot: Dictionary) -> void:
@@ -1813,8 +1057,6 @@ func _apply_player_preferences() -> void:
 		)
 	if _routing_ui != null:
 		_routing_ui.set_reduced_motion(reduced_motion)
-	if _campaign_ui != null:
-		_campaign_ui.set_reduced_motion(reduced_motion)
 	if _character_dialogue_ui != null:
 		_character_dialogue_ui.set_reduced_motion(reduced_motion)
 	for view_value: Variant in _worker_views.values():
@@ -1883,10 +1125,6 @@ func _apply_management_ui_preferences() -> void:
 	_apply_shift_status_scale(scale)
 	if _routing_ui != null:
 		_routing_ui.set_interface_scale(scale)
-	if _campaign_ui != null:
-		_campaign_ui.set_interface_scale(scale)
-	if _day_review_panel != null:
-		_set_review_details_expanded(_review_details_expanded)
 	if _environment != null:
 		_environment.adjustment_contrast = 1.16 if high_contrast else 1.08
 		_environment.adjustment_saturation = 1.0 if high_contrast else 0.94
@@ -2051,45 +1289,16 @@ func _sync_authoritative_shift_objective_display() -> void:
 		return
 	var eggs := maxi(0, _simulation.eggs_today)
 	var quota := maxi(1, _simulation.quota_target)
-	var guided := (
-		not bool(_first_clutch.get("dismissed", true))
-		and not (
-			bool(_first_clutch.get("route_first_lesson", false))
-			and _first_clutch_reinvestment_resolved()
-		)
-		and _simulation.day == 1
-		and _simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING
-		and eggs <= 3
-	)
-	var first_egg := (
-		guided
-		and bool(_first_clutch.get("route_first_lesson", false))
-		and not _first_clutch_reinvestment_resolved()
-	)
-	var opening_clutch_complete := guided and not first_egg and eggs >= 3
 	var count := eggs
 	var target := quota
 	var label := "QUOTA  ·  %d / %d" % [eggs, quota]
 	var accessible := (
-		"Shift quota met: %d of %d eggs laid. Flockwatch score goals are tracked separately."
+		"Shift quota met: %d of %d eggs laid."
 		% [eggs, quota]
 		if eggs >= quota else
-		"Shift quota: %d of %d eggs laid; %d remaining. This operating target is separate from Flockwatch score goals, which may be higher."
+		"Shift quota: %d of %d eggs laid; %d remaining."
 		% [eggs, quota, quota - eggs]
 	)
-	if first_egg:
-		count = int(bool(_first_clutch.get("delivery_laid", false)))
-		target = 1
-		label = "FIRST EGG · %d/1" % count
-	elif guided:
-		if not opening_clutch_complete:
-			count = eggs
-			target = 3
-			label = "FILE 3 EGGS · %d/3" % count
-	if first_egg or (guided and not opening_clutch_complete):
-		accessible = "Opening goal: %d of %d eggs laid. Each egg travels to grading and the basket. More goals appear after this reward." % [count, target]
-	elif opening_clutch_complete:
-		accessible = "First clutch complete. Shift quota: %d of %d eggs laid; %d remaining before 5:00 PM." % [eggs, quota, maxi(0, quota - eggs)]
 	_quota_progress.max_value = target
 	_quota_progress.value = mini(count, target)
 	_quota_progress_label.text = label
@@ -2097,7 +1306,6 @@ func _sync_authoritative_shift_objective_display() -> void:
 	_quota_progress.accessibility_name = accessible
 	_quota_progress_label.tooltip_text = accessible
 	_quota_progress_label.accessibility_name = accessible
-	# _shift_egg_goal_label is the payoff counter, owned by the pulse presenter.
 	if _shift_goal_status_icon != null:
 		_shift_goal_status_icon.tooltip_text = accessible
 		_shift_goal_status_icon.set_meta("accessible_text", accessible)
@@ -2209,10 +1417,6 @@ func _on_settings_requested() -> void:
 	if _settings_ui.is_open():
 		_on_settings_close_requested()
 		return
-	_first_session_funnel.observe_signal(&"settings_opened")
-	# Settings is the non-remappable safety and reading surface above every other
-	# modal. Preserve the structured action result, but retire its lower-priority
-	# global cards before the settings sheet claims the screen.
 	_yield_transient_feedback_to(&"settings")
 	_settings_previous_speed = _clock.speed_index if _clock != null else 0
 	_settings_holds_speed = true
@@ -2222,8 +1426,8 @@ func _on_settings_requested() -> void:
 	_settings_ui.show_settings(
 		_player_preferences,
 		_current_binding_labels(),
-		_campaign_store != null and _has_verified_campaign_checkpoint,
-		_first_clutch_can_reopen(),
+		false,
+		false,
 	)
 	_refresh_floor_input_context()
 	if _audio_feedback != null:
@@ -2254,8 +1458,7 @@ func _on_settings_close_requested() -> void:
 
 func _settings_other_modal_open() -> bool:
 	return (
-		(_campaign_ui != null and _campaign_ui.is_modal_open())
-		or (_decision_host != null and _decision_host.visible)
+		(_decision_host != null and _decision_host.visible)
 		or (_day_review_scrim != null and _day_review_scrim.visible)
 		or _capital_modal_holds_speed
 	)
@@ -2269,34 +1472,11 @@ func _on_preferences_changed(preferences: Dictionary) -> void:
 	var guidance_mode := String(_player_preferences.get("guidance_mode", "full"))
 	if guidance_mode == "off":
 		_clear_adaptive_route_recovery()
-	if guidance_mode == "off" and _first_clutch_tracking_active():
-		_on_first_clutch_skip_requested()
 	elif guidance_mode != previous_guidance_mode:
 		var snapshot := _simulation.snapshot()
-		_refresh_first_clutch_ui(snapshot)
 		_update_guidance(snapshot)
 	if _settings_ui != null:
-		_settings_ui.set_first_clutch_replay_available(_first_clutch_can_reopen())
-
-
-func _on_first_clutch_replay_requested() -> void:
-	if not _first_clutch_can_reopen():
-		if _settings_ui != null:
-			_settings_ui.set_status("First Clutch replay is available only after hiding an unfinished first-shift coach.")
-		return
-	_player_preferences["guidance_mode"] = "full"
-	_player_preferences = PlayerPreferencesStoreScript.sanitize(_player_preferences)
-	_first_clutch["dismissed"] = false
-	var snapshot := _simulation.snapshot()
-	_refresh_first_clutch_ui(snapshot)
-	_refresh_flockwatch_navigation(snapshot)
-	_update_guidance(snapshot)
-	_save_player_preferences("Full First Clutch guidance restored and saved.")
-	_save_campaign_checkpoint("first_clutch_reopened")
-	if _settings_ui != null:
-		_settings_ui.refresh_preferences(_player_preferences)
 		_settings_ui.set_first_clutch_replay_available(false)
-		_settings_ui.set_status("First Clutch restored at its saved step. Return to the floor when ready.")
 
 
 func _on_preferences_reset_requested() -> void:
@@ -2307,153 +1487,6 @@ func _on_preferences_reset_requested() -> void:
 		_settings_ui.refresh_preferences(_player_preferences)
 		_settings_ui.refresh_binding_labels(_current_binding_labels())
 	_save_player_preferences("Settings defaults restored and saved.")
-
-
-func _on_career_backup_export_requested() -> void:
-	if _settings_ui == null or _campaign_store == null:
-		return
-	# Export is a deliberate durability boundary. Active play must first commit
-	# the latest authoritative ledgers so the portable file cannot lag behind the
-	# state the player can currently see.
-	if _campaign_session_checkpoint_enabled and not _save_campaign_checkpoint(
-		"portable_backup_export"
-	):
-		_settings_ui.set_status(
-			"Career backup held: the latest campaign checkpoint could not be verified."
-		)
-		_publish_web_diagnostic_state(_simulation.snapshot())
-		return
-	if not _has_verified_campaign_checkpoint:
-		_settings_ui.set_status(
-			"Career backup held: continue the local career so every ledger can be verified first."
-		)
-		_publish_web_diagnostic_state(_simulation.snapshot())
-		return
-	var json_text: String = _campaign_store.export_portable_backup()
-	if json_text.is_empty():
-		_settings_ui.set_status(
-			"Career backup held: %s" % _bounded_checkpoint_error(_campaign_store.last_error)
-		)
-		_publish_web_diagnostic_state(_simulation.snapshot())
-		return
-	_settings_ui.present_career_backup(json_text)
-	_settings_ui.set_career_backup_available(true)
-	_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _on_playtest_receipt_export_requested() -> void:
-	if _settings_ui == null or _simulation == null:
-		return
-	_settings_ui.present_playtest_receipt(_first_session_funnel.export_receipt())
-	_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _on_legacy_card_requested() -> void:
-	if _campaign_state == null or _simulation == null or _campaign_state.completed_shifts < CampaignStateScript.CAMPAIGN_LENGTH:
-		_publish_economic_action_hold(
-			"LEGACY CARD",
-			"FINISH THE FILE",
-			"The shareable legacy card opens only after the five-shift final review.",
-			"Legacy card",
-		)
-		return
-	var evaluation := _campaign_state.final_evaluation()
-	var leadership := _simulation.leadership_record_snapshot()
-	var scenario := _simulation.scenario_identity_snapshot()
-	var hearing := _simulation.final_hearing_snapshot()
-	var rival := _simulation.rival_coop_snapshot(
-		_campaign_state.probation_score,
-		_campaign_state.completed_shifts,
-	)
-	var card := {
-		"format": "pecking_order_legacy_card",
-		"version": 1,
-		"privacy": "No personal data. Created locally and never transmitted by the game.",
-		"coop": String(_career_profile.get("label", "OPEN NEST CO-OP")),
-		"emblem": String(_career_profile.get("emblem", "OPEN WING")),
-		"scenario": String(scenario.get("name", "BASELINE BOOK")),
-		"difficulty": String(_campaign_state.challenge_contract_snapshot().get("label", "STANDARD FILING")),
-		"score": _campaign_state.probation_score,
-		"rank": CampaignStateScript.rank_display_name(_campaign_state.probation_rank),
-		"passed": bool(evaluation.get("passed", false)),
-		"legacy": String(leadership.get("title", "UNFILED ROOST")),
-		"final_hearing": String(hearing.get("option_label", "STANDARD RECORD")),
-		"rival": String(rival.get("name", "GOLDEN COMB GROUP")),
-		"rival_margin": int(rival.get("difference", 0)),
-		"run_count": int(_career_run_archive.comparison().get("run_count", 0)),
-	}
-	var json_text := JSON.stringify(card, "  ")
-	var filename := "pecking-order-%s-legacy.json" % String(_career_profile.get("id", "open_nest"))
-	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(json_text.to_utf8_buffer(), filename, "application/json")
-	else:
-		DisplayServer.clipboard_set(json_text)
-	_ticker_label.text = "LEGACY CARD READY. %s" % (
-		"Downloaded locally; nothing was transmitted."
-		if OS.has_feature("web") else
-		"Copied to the clipboard; nothing was transmitted."
-	)
-	_ticker_panel.visible = true
-
-
-func _on_career_backup_import_requested(json_text: String) -> void:
-	if _settings_ui == null or _campaign_store == null:
-		return
-	# Envelope validation rejects oversized, malformed, future-schema, cyclic, or
-	# non-primitive content. Composite staging then proves every domain ledger on
-	# disposable objects before the transactional store is allowed to rotate the
-	# current primary into its recovery copy.
-	var envelope: Dictionary = _campaign_store.inspect_portable_backup(json_text)
-	if envelope.is_empty():
-		_settings_ui.complete_career_backup_import(
-			false,
-			"Career restore held: %s" % _bounded_checkpoint_error(_campaign_store.last_error),
-		)
-		_publish_web_diagnostic_state(_simulation.snapshot())
-		return
-	var staged: Dictionary = _stage_campaign_checkpoint(envelope)
-	if not bool(staged.get("ok", false)):
-		_settings_ui.complete_career_backup_import(
-			false,
-			"Career restore held: %s" % _bounded_checkpoint_error(String(staged.get(
-				"error",
-				"the campaign ledger failed validation",
-			))),
-		)
-		_publish_web_diagnostic_state(_simulation.snapshot())
-		return
-	if not _campaign_store.import_portable_backup(json_text):
-		_settings_ui.complete_career_backup_import(
-			false,
-			"Career restore held: %s" % _bounded_checkpoint_error(_campaign_store.last_error),
-		)
-		_publish_web_diagnostic_state(_simulation.snapshot())
-		return
-
-	# Do not activate a replacement behind Settings. Return to the intake with a
-	# truthful Continue route, while disabling session autosaves so the displaced
-	# in-memory career cannot overwrite the newly imported checkpoint.
-	_checkpoint_coordinator.discard_pending()
-	_has_campaign_checkpoint_candidate = true
-	_has_verified_campaign_checkpoint = true
-	_checkpoint_last_error = ""
-	_checkpoint_last_saved_reason = "portable_backup_import"
-	_checkpoint_last_saved_unix_msec = int(Time.get_unix_time_from_system() * 1000.0)
-	_campaign_session_checkpoint_enabled = false
-	_settings_ui.complete_career_backup_import(
-		true,
-		"Portable career verified and filed. Continue opens the imported checkpoint.",
-	)
-	_settings_ui.hide_settings()
-	_settings_holds_speed = false
-	_settings_prior_focus_owner = null
-	_clock.set_speed(0)
-	_show_campaign_title(true)
-	_set_campaign_modal_open(true)
-	_ticker_label.text = (
-		"PORTABLE CAREER FILED. Continue opens the imported checkpoint; the prior local file remains the recovery copy."
-	)
-	_publish_web_diagnostic_state(_simulation.snapshot())
 
 
 func _on_binding_capture_requested(action: StringName, event: InputEvent) -> void:
@@ -2482,9 +1515,6 @@ func _on_binding_capture_requested(action: StringName, event: InputEvent) -> voi
 	_player_preferences = PlayerPreferencesStoreScript.sanitize(_player_preferences)
 	_refresh_action_prompts()
 	if not _preferences_store.save_preferences(_player_preferences):
-		# A binding is not real until the independent preferences transaction is
-		# verified. Restore both runtime input and the prior preference snapshot so
-		# a failed browser/desktop write cannot masquerade as a successful change.
 		InputMap.action_erase_events(action)
 		for previous_event: InputEvent in previous_events:
 			InputMap.action_add_event(action, previous_event)
@@ -2536,9 +1566,6 @@ func _save_player_preferences(success_message: String) -> void:
 		push_warning(message)
 		if _settings_ui != null:
 			_settings_ui.set_status(message)
-	# Settings intentionally pause the floor, so there may be no simulation tick
-	# to refresh the browser's accessible mirror. Publish every saved (or rejected)
-	# preference action immediately while the panel is still open.
 	if _simulation != null:
 		_publish_web_diagnostic_state(_simulation.snapshot())
 
@@ -2547,43 +1574,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_set_audio_focus_paused(true)
 		_set_application_focus_paused(true)
-		_request_lifecycle_checkpoint("application_focus_out")
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_set_audio_focus_paused(false)
 		_set_application_focus_paused(false)
-	elif what == NOTIFICATION_APPLICATION_PAUSED:
-		_request_lifecycle_checkpoint("application_paused")
-	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
-		_request_lifecycle_checkpoint("window_close_requested")
-
-
-func _exit_tree() -> void:
-	_request_lifecycle_checkpoint("scene_exit")
-
-
-func _request_lifecycle_checkpoint(reason: String) -> bool:
-	# The title surface owns only a staged/default in-memory campaign. Writing it
-	# before New/Continue would fabricate a resumable file or replace a valid one.
-	# Return to Intake has already shelved synchronously, so it is safe to skip too.
-	if (
-		not _campaign_session_checkpoint_enabled
-		or _campaign_ui == null
-		or _campaign_ui.modal_state() == ProbationCampaignUI.VIEW_TITLE
-	):
-		return false
-	var process_frame := Engine.get_process_frames()
-	var simulation_revision := _simulation.checkpoint_revision() if _simulation != null else -1
-	if (
-		process_frame == _last_lifecycle_checkpoint_frame
-		and simulation_revision == _last_lifecycle_checkpoint_revision
-		and not _checkpoint_coordinator.is_dirty()
-	):
-		return true
-	var saved := _save_campaign_checkpoint(reason)
-	if saved:
-		_last_lifecycle_checkpoint_frame = process_frame
-		_last_lifecycle_checkpoint_revision = simulation_revision
-	return saved
 
 
 func _set_audio_focus_paused(paused: bool) -> void:
@@ -2747,16 +1740,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if (
-			_first_hen_prelude_pending()
-			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]
-		):
-			_open_first_hen_file(int(_first_clutch.get("target_worker_id", -1)))
-			get_viewport().set_input_as_handled()
-			return
-		if _campaign_ui != null and _campaign_ui.is_modal_open():
-			get_viewport().set_input_as_handled()
-			return
 		if _decision_host != null and _decision_host.visible:
 			match event.keycode:
 				KEY_1:
@@ -2767,12 +1750,6 @@ func _unhandled_input(event: InputEvent) -> void:
 					_select_decision_option_by_index(2)
 				KEY_ENTER, KEY_KP_ENTER:
 					_on_decision_confirm_pressed()
-			get_viewport().set_input_as_handled()
-			return
-		if (
-			event.keycode in [KEY_ENTER, KEY_KP_ENTER]
-			and _handle_first_clutch_primary_action()
-		):
 			get_viewport().set_input_as_handled()
 			return
 		if _day_review_scrim != null and _day_review_scrim.visible:
@@ -2828,24 +1805,15 @@ func _is_action_press(event: InputEvent, action: StringName) -> bool:
 
 
 func _feature_schedule_gated() -> bool:
-	return progressive_feature_introduction and not _campaign_senior_roost
+	return false
 
 
 func _scheduled_flockwatch_hidden_pages() -> Array[StringName]:
-	var hidden: Array[StringName] = []
-	for pair: Array in [
-		[&"flockwatch_operations", FlockwatchNavigation.PAGE_OPERATIONS],
-		[&"flockwatch_capital", FlockwatchNavigation.PAGE_CAPITAL],
-		[&"flockwatch_records", FlockwatchNavigation.PAGE_GOVERNANCE_RECORDS],
-	]:
-		if not _feature_introduced(pair[0]):
-			hidden.append(pair[1])
-	return hidden
+	return []
 
 
-func _feature_introduced(feature: StringName) -> bool:
-	var shift := _simulation.day if _simulation != null else 1
-	return FeatureIntroduction.introduced(feature, shift, _feature_schedule_gated())
+func _feature_introduced(_feature: StringName) -> bool:
+	return true
 
 
 func _open_manager_power_playbook() -> void:
@@ -3053,13 +2021,52 @@ func _add_sphere(parent: Node, part_name: String, part_position: Vector3, part_s
 	return _environment_builder._add_sphere(parent, part_name, part_position, part_scale, color)
 
 
-static func desk_position(index: int) -> Vector3:
-	var socket: Vector2i = DESK_SOCKET_ORDER[index]
+static func desk_position(index: int, continuous: bool = false) -> Vector3:
+	var sockets := CONTINUOUS_DESK_SOCKET_ORDER if continuous else DESK_SOCKET_ORDER
+	var socket: Vector2i = sockets[index]
 	return Vector3(
 		float(DESK_COLUMNS[socket.x]),
 		0.0,
 		float(DESK_ROWS[socket.y]),
 	)
+
+
+func desk_world_position(index: int) -> Vector3:
+	return desk_position(index, _simulation != null and _simulation.continuous_economy_mode)
+
+
+func apply_continuous_desk_layout() -> void:
+	_desk_positions.clear()
+	for index in MAXIMUM_OFFICE_CAPACITY:
+		var pos := desk_position(index, true)
+		_desk_positions.append(pos)
+		var workstation := _workstations_by_index.get(index) as Node3D
+		if workstation != null and is_instance_valid(workstation):
+			workstation.position = pos
+		var marker := _capacity_markers_by_index.get(index) as Node3D
+		if marker != null and is_instance_valid(marker):
+			marker.position = pos
+	if _management_presence != null and is_instance_valid(_management_presence):
+		_management_presence.set_desk_positions(_desk_positions)
+	if _office_storytelling != null and is_instance_valid(_office_storytelling):
+		_office_storytelling.configure(
+			_desk_positions,
+			Vector3(9.55, 0.0, 5.35),
+			Vector3(9.4, 0.0, -6.85),
+		)
+		_apply_opening_story_shadow_budget()
+	for wid in _worker_views.keys():
+		var vw := _worker_views.get(wid) as ChickenView
+		if vw != null and is_instance_valid(vw) and vw.desk_index >= 0 and vw.desk_index < MAXIMUM_OFFICE_CAPACITY:
+			var d_idx := vw.desk_index
+			vw.assign_office_route(
+				entry_position(d_idx),
+				chair_position(d_idx, true),
+				break_position(d_idx),
+				arrival_route(d_idx, true),
+				wellness_route(d_idx, true),
+				0,
+			)
 
 
 ## Presentation footprint for the currently authorized internal office. The
@@ -3085,8 +2092,8 @@ static func office_overview_minimum_size(capacity: int) -> float:
 			return CORE_OVERVIEW_SIZE
 
 
-static func chair_position(index: int) -> Vector3:
-	return desk_position(index) + Vector3(0.0, 0.0, CHAIR_OFFSET_Z)
+static func chair_position(index: int, continuous: bool = false) -> Vector3:
+	return desk_position(index, continuous) + Vector3(0.0, 0.0, CHAIR_OFFSET_Z)
 
 
 static func entry_position(index: int) -> Vector3:
@@ -3129,13 +2136,13 @@ static func break_interaction_face_point(index: int) -> Vector3:
 	return face_points[posmod(index, face_points.size())]
 
 
-static func access_lane_x(index: int) -> float:
-	return desk_position(index).x + ACCESS_LANE_OFFSET
+static func access_lane_x(index: int, continuous: bool = false) -> float:
+	return desk_position(index, continuous).x + ACCESS_LANE_OFFSET
 
 
-static func arrival_route(index: int) -> Array[Vector3]:
-	var chair := chair_position(index)
-	var lane_x := access_lane_x(index)
+static func arrival_route(index: int, continuous: bool = false) -> Array[Vector3]:
+	var chair := chair_position(index, continuous)
+	var lane_x := access_lane_x(index, continuous)
 	return [
 		Vector3(lane_x, 0.0, MAIN_AISLE_Z),
 		Vector3(lane_x, 0.0, chair.z),
@@ -3143,9 +2150,9 @@ static func arrival_route(index: int) -> Array[Vector3]:
 	]
 
 
-static func departure_route(index: int) -> Array[Vector3]:
-	var chair := chair_position(index)
-	var lane_x := access_lane_x(index)
+static func departure_route(index: int, continuous: bool = false) -> Array[Vector3]:
+	var chair := chair_position(index, continuous)
+	var lane_x := access_lane_x(index, continuous)
 	return [
 		Vector3(lane_x, 0.0, chair.z),
 		Vector3(lane_x, 0.0, MAIN_AISLE_Z),
@@ -3154,9 +2161,9 @@ static func departure_route(index: int) -> Array[Vector3]:
 	]
 
 
-static func wellness_route(index: int) -> Array[Vector3]:
-	var chair := chair_position(index)
-	var lane_x := access_lane_x(index)
+static func wellness_route(index: int, continuous: bool = false) -> Array[Vector3]:
+	var chair := chair_position(index, continuous)
+	var lane_x := access_lane_x(index, continuous)
 	var destination := break_position(index)
 	return [
 		Vector3(lane_x, 0.0, chair.z),
@@ -3176,9 +2183,9 @@ static func feed_party_attendance_position(index: int) -> Vector3:
 	return FEED_PARTY_STATION_POSITION + local_socket * FEED_PARTY_STATION_SCALE
 
 
-static func feed_party_route(index: int) -> Array[Vector3]:
-	var chair := chair_position(index)
-	var lane_x := access_lane_x(index)
+static func feed_party_route(index: int, continuous: bool = false) -> Array[Vector3]:
+	var chair := chair_position(index, continuous)
+	var lane_x := access_lane_x(index, continuous)
 	var attendance := feed_party_attendance_position(index)
 	var bypass_z := -1.55 if attendance.z < 0.0 else 1.55
 	var route: Array[Vector3] = [
@@ -3191,10 +2198,10 @@ static func feed_party_route(index: int) -> Array[Vector3]:
 	return route
 
 
-static func feed_party_return_route(index: int) -> Array[Vector3]:
-	var route := feed_party_route(index)
+static func feed_party_return_route(index: int, continuous: bool = false) -> Array[Vector3]:
+	var route := feed_party_route(index, continuous)
 	route.reverse()
-	route.append(chair_position(index))
+	route.append(chair_position(index, continuous))
 	return route
 
 
@@ -3533,12 +2540,13 @@ func _spawn_worker_view(worker_data: Dictionary, arrival_order: int = -1) -> Chi
 	view.work_peck_contact.connect(_on_work_peck_contact)
 	view.priority_peck_contact.connect(_on_priority_peck_contact)
 	view.lay_release_reached.connect(_on_lay_release_reached)
+	var is_cont := _simulation != null and _simulation.continuous_economy_mode
 	view.assign_office_route(
 		entry_position(worker_index),
-		chair_position(worker_index),
+		chair_position(worker_index, is_cont),
 		break_position(worker_index),
-		arrival_route(worker_index),
-		wellness_route(worker_index),
+		arrival_route(worker_index, is_cont),
+		wellness_route(worker_index, is_cont),
 		_worker_views.size() if arrival_order < 0 else arrival_order,
 	)
 	view.configure_break_interaction(
@@ -3593,7 +2601,8 @@ func _begin_worker_departure(worker_id: int) -> void:
 	_simulation.set_worker_at_workstation(worker_id, false)
 	if _camera_controller != null:
 		_camera_controller.unregister_worker(worker_id)
-	view.depart_office(departure_route(view.desk_index))
+	var is_cont := _simulation != null and _simulation.continuous_economy_mode
+	view.depart_office(departure_route(view.desk_index, is_cont))
 
 
 func _on_worker_departure_completed(worker_id: int, view: ChickenView) -> void:
@@ -3608,6 +2617,7 @@ func _on_worker_departure_completed(worker_id: int, view: ChickenView) -> void:
 func _trigger_predator_debug_encounter() -> void:
 	if _predator_encounter == null:
 		return
+	var is_cont := _simulation != null and _simulation.continuous_economy_mode
 	for worker_id in _worker_views.keys():
 		var worker_view := _worker_views[worker_id] as ChickenView
 		if (
@@ -3619,8 +2629,8 @@ func _trigger_predator_debug_encounter() -> void:
 			if _predator_encounter.play(
 				worker_view,
 				entry_position(desk_index),
-				arrival_route(desk_index),
-				departure_route(desk_index),
+				arrival_route(desk_index, is_cont),
+				departure_route(desk_index, is_cont),
 			):
 				return
 
@@ -3651,9 +2661,6 @@ func _process(delta: float) -> void:
 	if _hud_measure_elapsed >= 0.5:
 		_hud_measure_elapsed = 0.0
 		_measure_live_hud_canvas()
-	if _first_reward_ready_msec > 0 and Time.get_ticks_msec() >= _first_reward_ready_msec:
-		if _first_clutch_reinvestment_resolved() or _present_first_clutch_reinvestment():
-			_first_reward_ready_msec = 0
 	# Browsers can occasionally swallow a key-up when focus moves outside the
 	# canvas. Never leave the explain hold or its temporary pause latched.
 	if _explain_mode_active and not Input.is_action_pressed(&"explain_mode"):
@@ -3666,7 +2673,6 @@ func _process(delta: float) -> void:
 	_process_fund_credit_chip_pool(delta)
 	_process_auxiliary_settlement_chip_pool(delta)
 	_process_egg_fleck_pool(delta)
-	_flush_due_campaign_checkpoint()
 	if (
 		_character_dialogue_ui != null
 		and _character_dialogue_ui.has_blocking_dialogue()
@@ -3676,24 +2682,13 @@ func _process(delta: float) -> void:
 		_try_restore_character_dialogue_clock()
 	_sync_worker_route_progress_hold()
 	var blocking_surface_open := _blocking_management_surface_open()
-	var opening_task_only := _first_hen_prelude_pending()
-	var first_clutch_compact := _simulation.continuous_economy_mode or (
-		not bool(_first_clutch.get("dismissed", true))
-		and not bool(_first_clutch.get("completed", false))
-	)
-	_apply_live_hud_presentation(first_clutch_compact)
-	if _campaign_ui != null:
-		var campaign_modal_open := _campaign_ui.is_modal_open()
-		_campaign_ui.set_badge_presentation(
-			_live_hud_routing_top(),
-			first_clutch_compact or _flockwatch_open or (_simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING and not _explain_strip.visible) or (blocking_surface_open and not campaign_modal_open),
-		)
+	_apply_live_hud_presentation(_simulation.continuous_economy_mode)
 	if _top_hud_panel != null:
 		_top_hud_panel.visible = not blocking_surface_open
 	if _speed_control != null:
-		_speed_control.visible = not opening_task_only
+		_speed_control.visible = true
 	if _flockwatch_toggle != null:
-		_flockwatch_toggle.visible = not blocking_surface_open and not opening_task_only and not _simulation.continuous_economy_mode
+		_flockwatch_toggle.visible = not blocking_surface_open and not _simulation.continuous_economy_mode
 	if _routing_ui != null:
 		_routing_ui.visible = not blocking_surface_open and not _flockwatch_open
 	if _character_dialogue_ui != null:
@@ -3716,7 +2711,7 @@ func _process_hen_social(delta: float, capture_start: bool = false) -> void:
 		return
 	for view_value in _worker_views.values():
 		(view_value as ChickenView).set_social_attention(Vector3.ZERO, 0.0, false)
-	var blocked := _blocking_management_surface_open() or _flockwatch_open or _first_hen_prelude_pending()
+	var blocked := _blocking_management_surface_open() or _flockwatch_open
 	blocked = blocked or (_character_dialogue_ui != null and _character_dialogue_ui.is_presenting())
 	blocked = blocked or _simulation.shift_phase != DepartmentSimulation.ShiftPhase.RUNNING
 	if blocked:
@@ -3966,8 +2961,6 @@ func _present_management_action_hold(copy: String, detail: String) -> void:
 		_campus_expansion_ui.call("present_action_hold", copy, detail)
 	elif _campus_portfolio_ui != null and bool(_campus_portfolio_ui.call("is_open")):
 		_campus_portfolio_ui.call("present_action_hold", copy, detail)
-	elif _campaign_ui != null and _campaign_ui.is_modal_open():
-		_campaign_ui.present_action_hold(copy, detail)
 
 
 func _yield_transient_feedback_to(surface: StringName) -> void:
@@ -4008,7 +3001,6 @@ func _yield_transient_feedback_to(surface: StringName) -> void:
 func _on_status_history_toggled(expanded: bool) -> void:
 	_status_history_expanded = expanded
 	_refresh_status_history_presentation()
-	_on_campaign_interface_context_changed()
 
 
 func _refresh_status_history_presentation() -> void:
@@ -4148,7 +3140,7 @@ func _blocking_management_surface_open() -> bool:
 func _worker_routes_should_hold() -> bool:
 	# Art captures deliberately stage routes against a stopped simulation clock,
 	# and Feed Party deliberately owns its own real-time attendance sequence.
-	if _is_capture_launch() or _feed_party_active:
+	if _feed_party_active:
 		return false
 	return (
 		_clock != null
@@ -4160,7 +3152,7 @@ func _sync_worker_route_progress_hold() -> void:
 	var held := _worker_routes_should_hold()
 	var shift_pace := (
 		maxf(1.0, _clock.effective_multiplier())
-		if _clock != null and not _is_capture_launch() and not _feed_party_active
+		if _clock != null and not _feed_party_active
 		else 1.0
 	)
 	if _office_storytelling != null:
@@ -4179,9 +3171,7 @@ func _sync_worker_route_progress_hold() -> void:
 
 func _nonconfirmation_management_surface_open() -> bool:
 	return (
-		(_campaign_ui != null and _campaign_ui.is_modal_open())
-		or (_shift_challenge_ui != null and _shift_challenge_ui.visible)
-		or (_flock_ties_ui != null and _flock_ties_ui.visible)
+		(_flock_ties_ui != null and _flock_ties_ui.visible)
 		or (_decision_host != null and _decision_host.visible)
 		or (_day_review_scrim != null and _day_review_scrim.visible)
 		or (_settings_ui != null and _settings_ui.visible)
@@ -4445,7 +3435,6 @@ func _apply_physical_hud_layout() -> void:
 	if _flockwatch_panel != null:
 		_flockwatch_panel.offset_top = routing_top + 52.0
 	_refresh_flockwatch_toggle_layout()
-	_apply_physical_review_layout()
 
 
 func _build_ui() -> void:
@@ -4677,36 +3666,10 @@ func _build_ui() -> void:
 	_core_loop_host.tooltip_text = "PLAN → WORK → RESPOND → REWARD"
 	_core_loop_host.set_meta("shape_language", "goal=plan; route=work; shield=respond; egg=reward")
 	_shift_objective_row.add_child(_core_loop_host)
-	for definition in GameplayPulseDirectorScript.SHIFT_JOURNEY_STEPS:
-		var loop_icon := FlockwatchIconBadgeScript.new()
-		loop_icon.name = "CoreLoop_%s" % String(definition.get("id", "step")).capitalize()
-		loop_icon.set_badge_size(16.0)
-		loop_icon.configure(
-			StringName(definition.get("icon", &"goal")),
-			Color("667780"),
-		)
-		loop_icon.set_meta("loop_step_id", String(definition.get("id", "")))
-		loop_icon.set_meta("semantic_icon", String(definition.get("icon", "goal")))
-		_core_loop_host.add_child(loop_icon)
-		_core_loop_icons.append(loop_icon)
 	_reward_loop_host = HBoxContainer.new()
 	_reward_loop_host.name = "RewardLoopPulse"
-	_reward_loop_host.custom_minimum_size.x = 76.0
-	_reward_loop_host.add_theme_constant_override("separation", 3)
-	_reward_loop_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_reward_loop_host.tooltip_text = "Signature · optional contract · named combo · next reward"
-	_reward_loop_host.set_meta("authoritative", false)
+	_reward_loop_host.visible = false
 	_shift_objective_row.add_child(_reward_loop_host)
-	for definition in GameplayPulseDirectorScript.REWARD_LOOP_ICONS:
-		var reward_icon := FlockwatchIconBadgeScript.new()
-		var reward_id := StringName(definition.get("id", &"reward"))
-		reward_icon.name = "RewardLoop_%s" % String(reward_id).to_pascal_case()
-		reward_icon.set_badge_size(16.0)
-		reward_icon.configure(StringName(definition.get("icon", &"goal")), Color("53636c"))
-		reward_icon.set_meta("reward_loop_id", String(reward_id))
-		reward_icon.set_meta("semantic_icon", String(definition.get("icon", "goal")))
-		_reward_loop_host.add_child(reward_icon)
-		_reward_loop_icons[reward_id] = reward_icon
 	_active_playbook_button = MenuButton.new()
 	_active_playbook_button.name = "ActivePlaybookButton"
 	_active_playbook_button.text = "PLAN"
@@ -4865,101 +3828,6 @@ func _build_ui() -> void:
 		records_section,
 	]:
 		side.add_child(section)
-	_campaign_orders_heading_label = _make_label("TODAY'S GOALS", 17, Color("73b5a7"))
-	_campaign_orders_heading_label.name = "CampaignOrdersHeading"
-	today_section.add_child(_campaign_orders_heading_label)
-	_campaign_orders_glance_grid = _make_flockwatch_glance_grid(
-		"CampaignOrdersGlanceGrid",
-		3,
-	)
-	today_section.add_child(_campaign_orders_glance_grid)
-	for glance_index in range(3):
-		var order_glance := _add_flockwatch_glance_tile(
-			_campaign_orders_glance_grid,
-			"CampaignOrderGlance%d" % (glance_index + 1),
-			"ORDER\nAWAITING FILE",
-			&"goal",
-		)
-		order_glance.focus_mode = Control.FOCUS_ALL
-		order_glance.focus_entered.connect(
-			_on_campaign_order_glance_focus_changed.bind(order_glance, true)
-		)
-		order_glance.focus_exited.connect(
-			_on_campaign_order_glance_focus_changed.bind(order_glance, false)
-		)
-		order_glance.gui_input.connect(
-			_on_campaign_order_glance_gui_input.bind(order_glance)
-		)
-		_campaign_order_glances.append(order_glance)
-	_campaign_order_driver_button = Button.new()
-	_campaign_order_driver_button.name = "CampaignOrderDriverAction"
-	_campaign_order_driver_button.flat = true
-	_campaign_order_driver_button.visible = false
-	_campaign_order_driver_button.focus_mode = Control.FOCUS_ALL
-	_campaign_order_driver_button.custom_minimum_size.y = 30.0
-	_campaign_order_driver_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_campaign_order_driver_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	_campaign_order_driver_button.pressed.connect(_on_campaign_order_driver_pressed)
-	today_section.add_child(_campaign_order_driver_button)
-	var order_driver_content := HBoxContainer.new()
-	order_driver_content.name = "CampaignOrderDriverContent"
-	order_driver_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	order_driver_content.offset_left = 7.0
-	order_driver_content.offset_right = -7.0
-	order_driver_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	order_driver_content.add_theme_constant_override("separation", 7)
-	_campaign_order_driver_button.add_child(order_driver_content)
-	_campaign_order_driver_icon = FlockwatchIconBadgeScript.new()
-	_campaign_order_driver_icon.name = "CampaignOrderDriverIcon"
-	_campaign_order_driver_icon.set_badge_size(20.0)
-	order_driver_content.add_child(_campaign_order_driver_icon)
-	_campaign_order_driver_label = _make_label("SHOW DRIVER", 11, Color("dce7e8"))
-	_campaign_order_driver_label.name = "CampaignOrderDriverLabel"
-	_campaign_order_driver_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_campaign_order_driver_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_campaign_order_driver_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_campaign_order_driver_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	order_driver_content.add_child(_campaign_order_driver_label)
-	var order_driver_chevron := _make_label("›", 18, Color("d9c47d"))
-	order_driver_chevron.name = "CampaignOrderDriverChevron"
-	order_driver_chevron.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	order_driver_chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	order_driver_content.add_child(order_driver_chevron)
-	_campaign_objectives_label = _make_label("Day 1 orders are being stamped.", 13, Color("d7e5df"))
-	_campaign_objectives_label.name = "CampaignObjectivesLabel"
-	_campaign_objectives_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_campaign_objectives_label.visible = false
-	today_section.add_child(_campaign_objectives_label)
-	_campaign_doctrine_label = _make_label("", 12, Color("9fd3c5"))
-	_campaign_doctrine_label.name = "CampaignActiveDoctrine"
-	_campaign_doctrine_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_campaign_doctrine_label.clip_text = true
-	_campaign_doctrine_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_campaign_doctrine_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_campaign_doctrine_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_campaign_doctrine_label.visible = false
-	today_section.add_child(_campaign_doctrine_label)
-	_campaign_safeguards_label = _make_label(
-		"PROBATION SAFEGUARDS  //  AWAITING FILE",
-		12,
-		Color("d9c58a"),
-	)
-	_campaign_safeguards_label.name = "CampaignSafeguardForecast"
-	_campaign_safeguards_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_campaign_safeguards_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_campaign_safeguards_label.visible = false
-	today_section.add_child(_campaign_safeguards_label)
-	var safeguard_glance_grid := _make_flockwatch_glance_grid(
-		"CampaignSafeguardGlanceGrid",
-		1,
-	)
-	today_section.add_child(safeguard_glance_grid)
-	_campaign_safeguard_glance = _add_flockwatch_glance_tile(
-		safeguard_glance_grid,
-		"CampaignSafeguardGlance",
-		"SAFEGUARD\nAWAITING FILE",
-		&"shield",
-	)
 	_flock_labor_label = _make_label("FLOCK VOICE  ·  No binding compact is currently filed.", 13, Color("b9c8cc"))
 	_flock_labor_label.name = "FlockLaborStatus"
 	_flock_labor_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4998,15 +3866,9 @@ func _build_ui() -> void:
 	_economic_briefing_ui.economic_watch_open_requested.connect(
 		_on_economic_watch_open_requested
 	)
-	_economic_briefing_ui.presentation_context_changed.connect(
-		_on_campaign_interface_context_changed
-	)
 	economic_briefing_section.add_child(_economic_briefing_ui)
 	_upgrade_disclosure_toggle = FlockwatchDisclosureToggleScript.new()
 	_upgrade_disclosure_toggle.name = "DeskRequisitionsToggle"
-	_upgrade_disclosure_toggle.disclosure_changed.connect(
-		func(_expanded: bool) -> void: _on_campaign_interface_context_changed()
-	)
 	capital_section.add_child(_upgrade_disclosure_toggle)
 	var requisitions_heading := _make_label("COOP REQUISITIONS", 17, Color("f4d27b"))
 	requisitions_heading.name = "DeskRequisitionsHeading"
@@ -5030,20 +3892,6 @@ func _build_ui() -> void:
 		requisition_targets,
 		false,
 	)
-	_continue_shift_button = Button.new()
-	_continue_shift_button.name = "ContinueDirectiveButton"
-	_continue_shift_button.text = "CONTINUE: FILE SHIFT RESULTS"
-	_continue_shift_button.theme_type_variation = &"PrimaryButton"
-	_continue_shift_button.clip_text = true
-	_continue_shift_button.custom_minimum_size.y = 44.0
-	_continue_shift_button.tooltip_text = (
-		"File this shift's results, then choose the next morning policy."
-	)
-	_continue_shift_button.accessibility_name = _continue_shift_button.tooltip_text
-	_continue_shift_button.set_meta("accessible_text", _continue_shift_button.tooltip_text)
-	_continue_shift_button.visible = false
-	_continue_shift_button.pressed.connect(_on_continue_directive_pressed)
-	today_section.add_child(_continue_shift_button)
 	var today_snapshot_panel := PanelContainer.new()
 	today_snapshot_panel.name = "FlockwatchTodaySnapshot"
 	var today_snapshot_style := StyleBoxFlat.new()
@@ -5152,9 +4000,6 @@ func _build_ui() -> void:
 	operations_section.add_child(_overtime_button)
 	_shift_help_disclosure_toggle = FlockwatchDisclosureToggleScript.new()
 	_shift_help_disclosure_toggle.name = "OperationsShiftHelpToggle"
-	_shift_help_disclosure_toggle.disclosure_changed.connect(
-		func(_expanded: bool) -> void: _on_campaign_interface_context_changed()
-	)
 	operations_section.add_child(_shift_help_disclosure_toggle)
 	var note := _make_label("TIP: Click a hen to inspect. Tab cycles; Esc returns.\nOne flock check-in is available each shift.\nThe farmer counts the clutch at 5:00 PM.", 13, Color("aeb8c4"))
 	note.name = "OperationsShiftHelp"
@@ -5167,89 +4012,6 @@ func _build_ui() -> void:
 		shift_help_targets,
 		false,
 	)
-	_commendations_disclosure_toggle = FlockwatchDisclosureToggleScript.new()
-	_commendations_disclosure_toggle.name = "CareerCommendationsToggle"
-	_commendations_disclosure_toggle.disclosure_changed.connect(
-		func(_expanded: bool) -> void: _on_campaign_interface_context_changed()
-	)
-	records_section.add_child(_commendations_disclosure_toggle)
-	var commendation_total := CareerCommendationsScript.IDS.size()
-	_commendations_summary_label = _make_label(
-		"COOP COMMENDATIONS  /  0 OF %d FILED\nNEXT STAMP  /  FIRST EGG, FULL CREDIT  /  0 / 1 EGG" % commendation_total,
-		12,
-		Color("e2cb88"),
-	)
-	_commendations_summary_label.name = "CareerCommendationsSummary"
-	_commendations_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_commendations_summary_label.tooltip_text = (
-		"Commendations are permanent recognition derived from the saved career ledger. "
-		+ "They never hide an economy bonus or punish a missed session."
-	)
-	records_section.add_child(_commendations_summary_label)
-	_commendation_earned_style = _panel_style(Color("293629"), 0.98, 7, 1)
-	_commendation_earned_style.border_color = Color("b99a52")
-	_commendation_locked_style = _panel_style(Color("17212a"), 0.82, 7, 1)
-	_commendation_locked_style.border_color = Color("42515d")
-	var commendation_targets: Array[Control] = []
-	for definition: Dictionary in CareerCommendationsScript.definitions():
-		var commendation_id := StringName(definition.get("id", &""))
-		var commendation_panel := PanelContainer.new()
-		commendation_panel.name = "CareerCommendation_%s" % String(commendation_id)
-		commendation_panel.custom_minimum_size.y = 64.0
-		commendation_panel.add_theme_stylebox_override("panel", _commendation_locked_style)
-		records_section.add_child(commendation_panel)
-		commendation_targets.append(commendation_panel)
-		var commendation_margin := MarginContainer.new()
-		commendation_margin.add_theme_constant_override("margin_left", 9)
-		commendation_margin.add_theme_constant_override("margin_right", 9)
-		commendation_margin.add_theme_constant_override("margin_top", 7)
-		commendation_margin.add_theme_constant_override("margin_bottom", 7)
-		commendation_panel.add_child(commendation_margin)
-		var commendation_row := VBoxContainer.new()
-		commendation_row.add_theme_constant_override("separation", 2)
-		commendation_margin.add_child(commendation_row)
-		var commendation_heading_row := HBoxContainer.new()
-		commendation_heading_row.add_theme_constant_override("separation", 8)
-		commendation_row.add_child(commendation_heading_row)
-		var commendation_mark := _make_label("OPEN", 11, Color("82909a"))
-		commendation_mark.name = "CareerCommendationMark_%s" % String(commendation_id)
-		commendation_mark.custom_minimum_size.x = 42.0
-		commendation_heading_row.add_child(commendation_mark)
-		var commendation_title := _make_label(String(definition.get("title", "COMMENDATION")), 13, Color("c9d1d5"))
-		commendation_title.name = "CareerCommendationTitle_%s" % String(commendation_id)
-		commendation_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		commendation_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		commendation_heading_row.add_child(commendation_title)
-		var commendation_progress := _make_label("0 / 1", 11, Color("9aa8af"))
-		commendation_progress.name = "CareerCommendationProgress_%s" % String(commendation_id)
-		commendation_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		commendation_heading_row.add_child(commendation_progress)
-		var commendation_detail := _make_label(
-			"%s  /  RECOGNITION: %s" % [
-				String(definition.get("description", "")),
-				String(definition.get("recognition", "Archive stamp")),
-			],
-			11,
-			Color("93a1a8"),
-		)
-		commendation_detail.name = "CareerCommendationDetail_%s" % String(commendation_id)
-		commendation_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		commendation_row.add_child(commendation_detail)
-		_commendation_rows[commendation_id] = {
-			"panel": commendation_panel,
-			"mark": commendation_mark,
-			"title": commendation_title,
-			"progress": commendation_progress,
-			"detail": commendation_detail,
-			"earned": false,
-		}
-	_commendations_disclosure_toggle.configure(
-		"COOP COMMENDATIONS",
-		"0 / %d FILED" % commendation_total,
-		commendation_targets,
-		false,
-	)
-	records_section.add_child(HSeparator.new())
 	var records_heading := _make_label("COOP RECORDS ARCHIVE", 17, Color("d8b88a"))
 	records_heading.name = "FlockwatchRecordsArchiveHeading"
 	records_section.add_child(records_heading)
@@ -5267,7 +4029,6 @@ func _build_ui() -> void:
 	side_margin.add_child(_flockwatch_navigation)
 	_flockwatch_navigation.page_changed.connect(_on_flockwatch_page_changed)
 	_flockwatch_navigation.show_all_filings_changed.connect(_on_flockwatch_show_all_filings_changed)
-	_flockwatch_navigation.adopt_context_action(_continue_shift_button)
 	_register_staffing_sections()
 	_flockwatch_navigation.adopt_page_scroll(
 		FlockwatchNavigation.PAGE_TODAY,
@@ -5340,48 +4101,17 @@ func _build_ui() -> void:
 	_routing_ui.claim_resolution_requested.connect(_on_claim_resolution_requested)
 	_routing_ui.personnel_action_requested.connect(_on_personnel_action_requested)
 	_routing_ui.peck_assist_requested.connect(_on_peck_assist_requested)
-	_routing_ui.first_clutch_skip_requested.connect(_on_first_clutch_skip_requested)
-	_routing_ui.first_clutch_action_requested.connect(_on_first_clutch_action_requested)
-	_routing_ui.first_clutch_focus_requested.connect(_on_first_clutch_focus_requested)
-	_routing_ui.first_clutch_skip_rect_settled.connect(_on_first_clutch_skip_rect_settled)
 	_routing_ui.interaction_safety_changed.connect(
 		_on_interaction_safety_presentation_changed
 	)
 	_ui_root.add_child(_routing_ui)
 	_build_explain_strip()
 	_build_held_confirmation_scrim()
-	_build_day_review_panel()
 	_build_decision_modal()
 	if not _defer_capital_planning:
 		_build_capital_planning_surfaces()
-	_campaign_ui = ProbationCampaignUIScript.new() as ProbationCampaignUI
-	_campaign_ui.set("_defer_review_surfaces", _defer_management_ui)
-	_campaign_ui.review_surface_built.connect(_on_campaign_review_surface_built)
-	_campaign_ui.continue_campaign.connect(_on_campaign_continue_requested)
-	_campaign_ui.new_campaign.connect(_on_campaign_new_requested)
-	_campaign_ui.set_skip_tutorial_default(int(_career_run_archive.comparison().get("run_count", 0)) > 0)
-	_campaign_ui.abandon_campaign.connect(_on_campaign_abandon_requested)
-	_campaign_ui.review_requisitions.connect(_on_campaign_review_requisitions_requested)
-	_campaign_ui.challenge_contract_changed.connect(_on_campaign_challenge_contract_changed)
-	_campaign_ui.career_slot_changed.connect(_on_career_slot_changed)
-	_campaign_ui.career_identity_changed.connect(_on_career_identity_changed)
-	_campaign_ui.replay_scenario_changed.connect(_on_replay_scenario_changed)
-	_campaign_ui.legacy_card_requested.connect(_on_legacy_card_requested)
-	_campaign_ui.title_intake_phase_changed.connect(_on_campaign_title_intake_phase_changed)
-	_campaign_ui.milestone_choice.connect(_on_campaign_milestone_requested)
-	_campaign_ui.presentation_state_changed.connect(_on_campaign_presentation_state_changed)
-	_campaign_ui.report_filing_settled.connect(_on_campaign_report_filing_settled)
-	_campaign_ui.live_order_mark_requested.connect(_on_campaign_live_order_mark_requested)
-	_campaign_ui.career_sponsorship_requested.connect(_on_career_sponsorship_requested)
-	_campaign_ui.market_contract_sign_requested.connect(_on_market_contract_sign_requested)
-	_campaign_ui.market_contract_decline_requested.connect(_on_market_contract_decline_requested)
-	_ui_root.add_child(_campaign_ui)
 	if not _defer_management_ui:
 		_build_settings_surface()
-
-
-func _on_campaign_review_surface_built(surface: Control) -> void:
-	_apply_explicit_font_scale(surface, float(_player_preferences.get("ui_scale", 1.0)))
 
 
 func _register_staffing_sections() -> void:
@@ -5412,19 +4142,6 @@ func _register_staffing_sections() -> void:
 		&"staffing_records",
 		10,
 	)
-
-
-func _on_personal_goal_toggled() -> void:
-	if _personal_goal_offer.is_empty() or not _day_review_scrim.visible:
-		return
-	_personal_goal = {} if _personal_goal == _personal_goal_offer else _personal_goal_offer.duplicate(true)
-	_personal_goal_button.text = "GOAL ACCEPTED · CANCEL" if not _personal_goal.is_empty() else "TRY NEXT SHIFT · " + PersonalShiftGoal.label(_personal_goal_offer)
-	_save_campaign_checkpoint("personal_goal_chosen")
-	_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _on_review_details_toggled() -> void:
-	_set_review_details_expanded(not _review_details_expanded)
 
 
 func _on_decision_requested(decision: Dictionary) -> void:
@@ -5463,17 +4180,7 @@ func _on_decision_requested(decision: Dictionary) -> void:
 		decision_panel_width,
 	)
 	_decision_restore_farmer_review = false
-	if kind == FIRST_CLUTCH_REINVESTMENT_KIND:
-		_decision_previous_speed = _clock.speed_index
-		_decision_restore_farmer_review = (
-			_campaign_review_stage == &"farmer"
-			or (_day_review_scrim != null and _day_review_scrim.visible)
-		)
-		if _audio_feedback != null:
-			_audio_feedback.play_decision_alert()
-		if _office_atmosphere != null:
-			_office_atmosphere.pulse_alert(0.42)
-	elif kind == &"incident":
+	if kind == &"incident":
 		_decision_previous_speed = _clock.speed_index if _clock.speed_index > 0 else 1
 		if _audio_feedback != null:
 			_audio_feedback.play_decision_alert()
@@ -5491,11 +4198,8 @@ func _on_decision_requested(decision: Dictionary) -> void:
 	_set_flockwatch_open(false)
 	if _day_review_scrim != null:
 		_day_review_scrim.visible = false
-	_refresh_first_clutch_ui(_simulation.snapshot())
 
 	_decision_eyebrow.text = String(decision.get("eyebrow", "MANAGEMENT DECISION"))
-	if kind in [&"credit_allocation", &"major_event"] and _campaign_review_stage == &"credit":
-		_decision_eyebrow.text = "CLOSING FILE 2 / 3  ·  %s" % _decision_eyebrow.text
 	_decision_title.text = String(decision.get("title", "CHOOSE A RESPONSE"))
 	_decision_title.visible = true
 	_decision_body.text = String(decision.get("body", "A measurable variance requires management attention."))
@@ -5515,7 +4219,7 @@ func _on_decision_requested(decision: Dictionary) -> void:
 			String(case_memory.get("label", "PRIOR CASE FILE")),
 			String(case_memory.get("summary", "A prior response changes this case.")),
 		]
-	if kind in [&"credit_allocation", &"major_event"] and not _campaign_senior_roost:
+	if kind in [&"credit_allocation", &"major_event"]:
 		var ledger := _simulation.complicity_ledger_snapshot()
 		if int(ledger.get("total", 0)) > 0:
 			var ledger_line := "WHOSE SIDE SO FAR  //  %s" % String(ledger.get("summary", ""))
@@ -5524,42 +4228,7 @@ func _on_decision_requested(decision: Dictionary) -> void:
 				"accessible_text",
 				"%s %s." % [String(_decision_body.get_meta("accessible_text", "")), ledger_line.capitalize()],
 			)
-	var opening_policy := (
-		kind == &"directive"
-		and not _campaign_senior_roost
-		and _campaign_state != null
-		and int(_campaign_state.completed_shifts) == 0
-	)
-	var first_hen_policy := opening_policy and _first_hen_policy_context_active()
-	if first_hen_policy:
-		var first_hen := _first_clutch_worker_snapshot(
-			_simulation.snapshot(),
-			int(_first_clutch.get("target_worker_id", FIRST_HEN_WORKER_ID)),
-		)
-		var first_hen_name := String(first_hen.get("name", "Mabel")).to_upper()
-		var case_docket := _simulation.case_docket_snapshot()
-		_decision_eyebrow.text = "%s'S FIRST FILE  //  DAY 1  //  %s" % [
-			first_hen_name,
-			String(case_docket.get("id", "PO-1701")),
-		]
-	if opening_policy:
-		_decision_title.text = "PICK TODAY'S FLOCK RULE"
-		_decision_body.text = "You manage the flock. Choose a rule, route work, and support the hens."
-		_decision_body.set_meta(
-			"accessible_text",
-			"Choose one rule for the whole flock. Compare each rule with today's three scored goals, then authorize the shift.",
-		)
-		_configure_decision_order_glance()
-	if kind == &"directive" and not _campaign_senior_roost and not opening_policy:
-		_shift_continuity = _compose_shift_continuity(_simulation.day)
-		_decision_title.text = "PLAN SHIFT %d" % _simulation.day
-		_decision_body.text = String(_shift_continuity.get("briefing", ""))
-		if _feature_schedule_gated():
-			var introductions := FeatureIntroduction.briefing_line(_simulation.day)
-			if not introductions.is_empty():
-				_decision_body.text += "\n\n%s" % introductions
-		_decision_body.set_meta("accessible_text", _decision_body.text)
-		_configure_decision_order_glance()
+	var opening_policy := false
 	if decision_category == &"flock_petition":
 		var sponsor_worker_id := int(decision.get("sponsor_worker_id", -1))
 		if _camera_controller != null and sponsor_worker_id >= 0:
@@ -5621,7 +4290,7 @@ func _on_decision_requested(decision: Dictionary) -> void:
 			visible_incident_preview += "\nNEXT CLAIM · %s" % String(precedent.get("summary", "This response changes the next related claim."))
 		var cost_cents := int(option.get("cost_cents", 0))
 		var option_available := bool(option.get("can_select", true))
-		var order_fit := _directive_order_fit(option_id) if kind == &"directive" else {}
+		var order_fit: Dictionary = {}
 		var order_fit_detail := String(order_fit.get("detail", ""))
 		var full_preview := "%s%s%s%s" % [
 			("%s\n" % tagline if not tagline.is_empty() else ""),
@@ -5729,10 +4398,7 @@ func _on_decision_requested(decision: Dictionary) -> void:
 		_decision_confirm_button.text = "SELECT A RULE ABOVE"
 	_decision_host.visible = true
 	_refresh_floor_input_context()
-	# Visibility itself is part of the coach's management-blocked predicate. Refresh
-	# after mounting the card so a restored reinvestment never renders underneath it.
 	var shared_snapshot := _simulation.snapshot()
-	_refresh_first_clutch_ui(shared_snapshot.duplicate(true))
 	# The Web/assistive contract must match the card as soon as it is visible;
 	# waiting for the first option click leaves nonvisual players one interaction
 	# behind the rendered decision.
@@ -5751,175 +4417,6 @@ func _on_decision_requested(decision: Dictionary) -> void:
 			button.grab_focus()
 			break
 	_update_guidance(_simulation.snapshot())
-
-
-func _directive_order_fit(directive_id: StringName) -> Dictionary:
-	return _directive_order_fit_for_objectives(
-		directive_id,
-		_campaign_state.current_objectives() if _campaign_state != null else [],
-	)
-
-
-func _directive_order_fit_for_objectives(
-	directive_id: StringName,
-	objectives: Array[Dictionary],
-) -> Dictionary:
-	var fit := {
-		"supports": [],
-		"risks": [],
-		"support_ids": [],
-		"risk_ids": [],
-		"support_count": 0,
-		"risk_count": 0,
-		"compact": "HELPS 0  ·  RISKS 0",
-		"detail": "No active probation orders are available for comparison.",
-		"long_term": "",
-	}
-	if _campaign_senior_roost or not DIRECTIVE_ORDER_FIT_RULES.has(directive_id):
-		return fit
-	var rules := DIRECTIVE_ORDER_FIT_RULES[directive_id] as Dictionary
-	var supported_metrics := rules.get("supports", []) as Array
-	var risk_metrics := rules.get("risks", []) as Array
-	var support_titles: Array[String] = []
-	var risk_titles: Array[String] = []
-	var support_ids: Array[String] = []
-	var risk_ids: Array[String] = []
-	for objective in objectives:
-		var metric := StringName(objective.get("metric", &""))
-		var objective_id := String(objective.get("id", ""))
-		var title := String(objective.get("title", "Probation order")).to_upper()
-		if metric in supported_metrics:
-			support_titles.append(title)
-			support_ids.append(objective_id)
-		elif metric in risk_metrics:
-			risk_titles.append(title)
-			risk_ids.append(objective_id)
-	var long_term := String(rules.get("long_term", ""))
-	fit["supports"] = support_titles
-	fit["risks"] = risk_titles
-	fit["support_ids"] = support_ids
-	fit["risk_ids"] = risk_ids
-	fit["support_count"] = support_titles.size()
-	fit["risk_count"] = risk_titles.size()
-	fit["compact"] = "HELPS %d  ·  RISKS %d" % [support_titles.size(), risk_titles.size()]
-	fit["long_term"] = long_term
-	fit["detail"] = "TODAY'S ORDER FIT  //  SUPPORTS: %s  //  RISKS: %s\nLONG-TERM STRENGTH  //  %s  //  directional; closing ledger decides" % [
-		", ".join(support_titles) if not support_titles.is_empty() else "NO DIRECT ORDER",
-		", ".join(risk_titles) if not risk_titles.is_empty() else "NO DIRECT CONFLICT",
-		long_term if not long_term.is_empty() else "GENERAL OPERATIONS",
-	]
-	return fit
-
-
-func _campaign_strategy_receipt(completed_shift: int) -> Dictionary:
-	if (
-		_campaign_senior_roost
-		or _campaign_state == null
-		or completed_shift < 1
-		or completed_shift > _campaign_state.shift_records.size()
-	):
-		return {}
-	var directive := _last_workday_report.get("directive", {}) as Dictionary
-	var directive_id := StringName(directive.get("id", &""))
-	if directive_id == &"" or not DIRECTIVE_ORDER_FIT_RULES.has(directive_id):
-		return {}
-	var objectives := _campaign_state.objectives_for_shift(completed_shift)
-	var fit := _directive_order_fit_for_objectives(directive_id, objectives)
-	var support_ids := fit.get("support_ids", []) as Array
-	var risk_ids := fit.get("risk_ids", []) as Array
-	var record: CampaignShiftRecord = _campaign_state.shift_records[completed_shift - 1]
-	var results_by_id: Dictionary = {}
-	for result in record.objective_results:
-		results_by_id[String(result.get("id", ""))] = bool(result.get("completed", false))
-	var supported_met := 0
-	var risks_covered := 0
-	var neutral_met := 0
-	var neutral_total := 0
-	var evidence: Array[Dictionary] = []
-	for objective in objectives:
-		var objective_id := String(objective.get("id", ""))
-		var completed := bool(results_by_id.get(objective_id, false))
-		var relation := &"neutral"
-		if objective_id in support_ids:
-			relation = &"support"
-			if completed:
-				supported_met += 1
-		elif objective_id in risk_ids:
-			relation = &"risk"
-			if completed:
-				risks_covered += 1
-		else:
-			neutral_total += 1
-			if completed:
-				neutral_met += 1
-		evidence.append({
-			"id": objective_id,
-			"title": String(objective.get("title", "PROBATION ORDER")).to_upper(),
-			"relation": String(relation),
-			"completed": completed,
-		})
-	var support_total := support_ids.size()
-	var risk_total := risk_ids.size()
-	var risks_landed := maxi(0, risk_total - risks_covered)
-	var status := &"no_direct_bet"
-	var headline := "NO DIRECT BET"
-	var tone := &"neutral"
-	if support_total > 0 or risk_total > 0:
-		if supported_met == support_total and risks_landed == 0:
-			status = &"held"
-			headline = "PLAN HELD"
-			tone = &"positive"
-		elif supported_met > 0 or risks_covered > 0:
-			status = &"mixed"
-			headline = "MIXED RESULT"
-			tone = &"warning"
-		else:
-			status = &"pivot"
-			headline = "PIVOT NEEDED"
-			tone = &"negative"
-	var policy_name := String(directive.get(
-		"short_name",
-		directive.get("name", String(directive_id).replace("_", " ")),
-	)).to_upper()
-	var forecast := "HELPS %d / RISKS %d" % [support_total, risk_total]
-	var actual := "%d/%d HELP / %d/%d RISKS COVERED" % [
-		supported_met,
-		support_total,
-		risks_covered,
-		risk_total,
-	]
-	var evidence_lines: Array[String] = []
-	for row in evidence:
-		evidence_lines.append("%s / %s / %s" % [
-			"MET" if bool(row.get("completed", false)) else "MISSED",
-			String(row.get("relation", "neutral")).to_upper(),
-			String(row.get("title", "PROBATION ORDER")),
-		])
-	return {
-		"day": completed_shift,
-		"directive_id": String(directive_id),
-		"policy_name": policy_name,
-		"semantic_icon": String(_live_policy_icon(directive_id)),
-		"status": String(status),
-		"tone": String(tone),
-		"headline": headline,
-		"forecast": forecast,
-		"actual": actual,
-		"support_total": support_total,
-		"support_met": supported_met,
-		"risk_total": risk_total,
-		"risk_covered": risks_covered,
-		"risk_landed": risks_landed,
-		"neutral_total": neutral_total,
-		"neutral_met": neutral_met,
-		"evidence": evidence,
-		"detail": "MORNING PLAN / %s\nFORECAST / %s\nCLOSING RESULT / %s\n%s" % [
-			policy_name,
-			forecast,
-			actual,
-			"\n".join(evidence_lines),
-		],
-	}
 
 
 func _on_decision_option_pressed(option_id: StringName) -> void:
@@ -6005,139 +4502,6 @@ func _on_decision_confirm_pressed() -> void:
 	_commit_selected_decision()
 
 
-# --- OfficeFirstClutchCoach delegators: implementation lives in office_first_clutch_coach.gd ---
-func _should_hold_first_clutch_orientation() -> bool:
-	return _first_clutch_coach._should_hold_first_clutch_orientation()
-
-
-func _handle_first_clutch_primary_action() -> bool:
-	return _first_clutch_coach._handle_first_clutch_primary_action()
-
-
-func _make_first_clutch_state(dismissed: bool = true) -> Dictionary:
-	return _first_clutch_coach._make_first_clutch_state(dismissed)
-
-
-func _reset_first_clutch(enabled: bool) -> void:
-	_first_clutch_coach._reset_first_clutch(enabled)
-
-
-func _normalize_first_clutch_state(value: Dictionary, legacy_missing: bool = false) -> Dictionary:
-	return _first_clutch_coach._normalize_first_clutch_state(value, legacy_missing)
-
-
-func first_clutch_snapshot() -> Dictionary:
-	return _first_clutch_coach.first_clutch_snapshot()
-
-
-func _first_clutch_tracking_active() -> bool:
-	return _first_clutch_coach._first_clutch_tracking_active()
-
-
-func _first_clutch_can_reopen() -> bool:
-	return _first_clutch_coach._first_clutch_can_reopen()
-
-
-func _first_clutch_orders_handoff_pending() -> bool:
-	return _first_clutch_coach._first_clutch_orders_handoff_pending()
-
-
-func _first_clutch_reinvestment_resolved() -> bool:
-	return _first_clutch_coach._first_clutch_reinvestment_resolved()
-
-
-func _first_clutch_worker_snapshot(snapshot: Dictionary, worker_id: int) -> Dictionary:
-	return _first_clutch_coach._first_clutch_worker_snapshot(snapshot, worker_id)
-
-
-func _first_clutch_record_inspection(worker_id: int) -> void:
-	_first_clutch_coach._first_clutch_record_inspection(worker_id)
-
-
-func _first_clutch_record_routing(worker_id: int, lane: StringName) -> void:
-	_first_clutch_coach._first_clutch_record_routing(worker_id, lane)
-
-
-func _first_clutch_record_checkin(worker_id: int) -> void:
-	_first_clutch_coach._first_clutch_record_checkin(worker_id)
-
-
-func _first_clutch_record_assist(result: Dictionary) -> void:
-	_first_clutch_coach._first_clutch_record_assist(result)
-
-
-func _first_clutch_record_laid_egg(
-	worker_id: int,
-	quality: StringName,
-	value_cents: int,
-	claim_id: int = -1,
-	priority_credit_cents: int = -1
-) -> void:
-	_first_clutch_coach._first_clutch_record_laid_egg(worker_id, quality, value_cents, claim_id, priority_credit_cents)
-
-
-func _first_clutch_record_presentation(
-	worker_id: int,
-	claim_id: int,
-	quality: StringName,
-	value_cents: int
-) -> void:
-	_first_clutch_coach._first_clutch_record_presentation(worker_id, claim_id, quality, value_cents)
-
-
-func _present_first_clutch_reinvestment(status: Dictionary = {}) -> bool:
-	return _first_clutch_coach._present_first_clutch_reinvestment(status)
-
-
-func _reconcile_first_clutch_reinvestment_after_restore() -> bool:
-	return _first_clutch_coach._reconcile_first_clutch_reinvestment_after_restore()
-
-
-func _first_clutch_prepare_for_shift_boundary() -> void:
-	_first_clutch_coach._first_clutch_prepare_for_shift_boundary()
-
-
-func _first_clutch_stage() -> StringName:
-	return _first_clutch_coach._first_clutch_stage()
-
-
-func _first_clutch_coach_snapshot(snapshot: Dictionary) -> Dictionary:
-	return _first_clutch_coach._first_clutch_coach_snapshot(snapshot)
-
-
-func _refresh_first_clutch_ui(snapshot: Dictionary = {}) -> void:
-	_first_clutch_coach._refresh_first_clutch_ui(snapshot)
-
-
-func _clear_first_clutch_global_cue() -> void:
-	_first_clutch_coach._clear_first_clutch_global_cue()
-
-
-func _acknowledge_first_clutch_orders_handoff() -> void:
-	_first_clutch_coach._acknowledge_first_clutch_orders_handoff()
-
-
-func _capture_first_clutch_preview(check_in := false) -> void:
-	await _first_clutch_coach._capture_first_clutch_preview(check_in)
-
-
-func _capture_first_clutch_reinvestment_preview(
-	show_orders_handoff := false,
-	open_orders_dashboard := false,
-) -> void:
-	await _first_clutch_coach._capture_first_clutch_reinvestment_preview(show_orders_handoff, open_orders_dashboard)
-
-
-func _capture_first_clutch_playbook_preview() -> void:
-	await _first_clutch_coach._capture_first_clutch_playbook_preview()
-
-
-func _on_first_clutch_reinvestment_resolved(result: Dictionary) -> void:
-	var presentation := result.duplicate(true)
-	presentation["kind"] = FIRST_CLUTCH_REINVESTMENT_KIND
-	_on_decision_resolved(presentation)
-
-
 func _on_action_outcome_receipt_finished(panel: Control, is_last: bool) -> void:
 	_active_action_outcome_panels.erase(panel)
 	if panel != null and is_instance_valid(panel):
@@ -6188,51 +4552,9 @@ func _on_decision_resolved(result: Dictionary) -> void:
 	)
 	_ticker_label.text = outcome
 	var decision_dialogue := CharacterDialogueCatalogScript.beat_for_decision_result(result, _simulation.day)
-	if kind == &"directive" and bool(_first_clutch.get("route_first_lesson", false)):
-		# Flavor should not insert another blocking click between policy and work.
-		decision_dialogue = decision_dialogue.duplicate(true)
-		decision_dialogue["presentation_mode"] = "ambient"
-		_character_dialogue_ui.hold_ambient(3.0)
 	_queue_character_dialogue(decision_dialogue)
-	if kind == FIRST_CLUTCH_REINVESTMENT_KIND:
-		var purchased := bool(result.get("purchased", false))
-		if purchased:
-			var worker_id := int(result.get("trigger_worker_id", FIRST_HEN_WORKER_ID))
-			var desk_index := -1
-			var active_snapshot := _snapshot_with_active_workers(_simulation.snapshot())
-			var worker := _first_clutch_worker_snapshot(active_snapshot, worker_id)
-			if not worker.is_empty():
-				desk_index = int(worker.get("desk_index", -1))
-			if _workstation_feedback != null:
-				_workstation_feedback.apply_snapshot(_workstation_visual_snapshot(active_snapshot))
-				var installed := _workstation_feedback.play_reinvestment_install(
-					worker_id,
-					desk_index,
-					StringName(result.get("choice_id", &"")),
-					int(result.get("selected_level", 0)),
-				)
-				if installed and _office_atmosphere != null:
-					_office_atmosphere.pulse_strategy_reward()
-		elif _audio_feedback != null:
-			_audio_feedback.play_policy_stamp()
-		if restore_farmer_review and not _last_workday_report.is_empty():
-			_clock.set_speed(0)
-			_show_farmer_review(_last_workday_report, false)
-		else:
-			_clock.set_speed(_decision_previous_speed)
-		_decision_restore_farmer_review = false
-		var reinvestment_snapshot := _simulation.snapshot()
-		_refresh_first_clutch_ui(reinvestment_snapshot)
-		_refresh_flockwatch_navigation(reinvestment_snapshot)
-		_update_guidance(reinvestment_snapshot)
-		var reward_copy := "FEED FUND SAVED · READY FOR THE SHIFT"
-		if purchased:
-			var kit := DepartmentSimulation.UPGRADE_DEFINITIONS.get(StringName(result.get("choice_id", "")), {}) as Dictionary
-			reward_copy = "%s INSTALLED · WATCH YOUR NEXT EGGS" % String(kit.get("short_name", "NEW KIT")).to_upper()
-		_publish_status_copy(reward_copy, false, outcome + " Optional check-in lesson is available in the plan menu. Opening it spends nothing.")
-		_save_campaign_checkpoint("first_clutch_reinvestment_resolved")
-		_publish_web_diagnostic_state(reinvestment_snapshot)
-		return
+	if restore_farmer_review:
+		pass
 	if kind == &"directive":
 		if _audio_feedback != null:
 			var scenario := result.get("scenario", {}) as Dictionary
@@ -6240,27 +4562,7 @@ func _on_decision_resolved(result: Dictionary) -> void:
 				_audio_feedback.play_scenario_fit(StringName(scenario.get("id", &"")))
 			else:
 				_audio_feedback.play_policy_stamp()
-		var hold_for_first_clutch := _should_hold_first_clutch_orientation()
-		_clock.set_speed(0 if hold_for_first_clutch else 1)
-		if hold_for_first_clutch:
-			var target_worker_id := int(_first_clutch.get("target_worker_id", -1))
-			if bool(_first_clutch.get("inspected", false)) and target_worker_id >= 0:
-				var worker := _first_clutch_worker_snapshot(_simulation.snapshot(), target_worker_id)
-				var target_name := String(worker.get("name", "Mabel")).to_upper()
-				var specialty := String(
-					worker.get(
-						"specialty_name",
-						String(worker.get("specialty", "appeals")).replace("_", " "),
-					)
-				).to_upper()
-				_ticker_label.text = "%s'S FIRST FILE. Route her to %s, then choose 1x when ready." % [
-					target_name,
-					specialty,
-				]
-				if _camera_controller != null:
-					_camera_controller.select_worker(target_worker_id, false)
-			else:
-				_ticker_label.text = "FIRST CLUTCH ORIENTATION. Inspect a hen, then choose 1x when ready."
+		_clock.set_speed(1)
 	elif kind == &"incident":
 		var pivot_mastery := result.get("case_pivot_mastery", {}) as Dictionary
 		var completed_adaptive_casework := bool(pivot_mastery.get("complete", false))
@@ -6283,19 +4585,7 @@ func _on_decision_resolved(result: Dictionary) -> void:
 		_clock.set_speed(0)
 		_advance_after_closing_credit()
 	var shared_snapshot := _simulation.snapshot()
-	_refresh_first_clutch_ui(shared_snapshot.duplicate(true))
 	_update_guidance(shared_snapshot)
-	# First Clutch decisions remain hard recovery points. Ordinary production,
-	# incident, directive, and closing-credit decisions are durable through the
-	# bounded coordinator window; a lifecycle exit flushes that newest generation
-	# synchronously. This lets adjacent review filings share one verified Web
-	# transaction instead of freezing a frame for every modal step.
-	if _first_clutch_tracking_active():
-		_save_campaign_checkpoint("decision_resolved")
-	else:
-		_queue_campaign_checkpoint("decision_resolved")
-	if not bool(_first_clutch.get("route_first_lesson", false)):
-		_present_first_clutch_reinvestment()
 	# Guidance and onboarding refreshes may publish their own next-step copy in
 	# the same synchronous resolution chain. A filed precedent is the rarer,
 	# durable consequence, so let its exact receipt own the final toast; the
@@ -6313,47 +4603,18 @@ func _on_decision_resolved(result: Dictionary) -> void:
 
 
 func _on_workday_completed(report: Dictionary) -> void:
-	var previous_goal_status := String(_personal_goal.get("status", ""))
-	_personal_goal = PersonalShiftGoal.finish(_personal_goal, report)
-	if previous_goal_status == "active" and String(_personal_goal.get("status", "")) == "complete":
-		_audio_feedback.play_decision_resolved()
-		_office_atmosphere.pulse_strategy_reward()
-		report["personal_goal_result"] = "PERSONAL BEST · " + PersonalShiftGoal.label(_personal_goal)
 	_finish_next_moment("NEXT MOMENT REACHED  ·  SHIFT REVIEW READY", true)
 	_clock.set_speed(0)
 	var filed_report := report.duplicate(true)
 	if not filed_report.has("routing_momentum"):
 		filed_report["routing_momentum"] = _simulation.routing_momentum_snapshot()
-	var routing_review := _routing_review_receipt(filed_report, _last_workday_report)
-	if not routing_review.is_empty():
-		filed_report["routing_review"] = routing_review
-	report = filed_report
-	_last_workday_report = report.duplicate(true)
-	_queue_character_dialogue(CharacterDialogueCatalogScript.shift_review_beat(report))
+	_last_workday_report = filed_report.duplicate(true)
+	_queue_character_dialogue(CharacterDialogueCatalogScript.shift_review_beat(filed_report))
 	_queue_character_dialogues(
-		CharacterDialogueCatalogScript.beats_for_internship_transitions(report)
+		CharacterDialogueCatalogScript.beats_for_internship_transitions(filed_report)
 	)
-	_queue_campus_portfolio_progress_reveals(report)
-	_first_clutch_prepare_for_shift_boundary()
-	# Art captures close authored shifts through the real simulation so their
-	# Gallery evidence is canonical. They are not campaign playthroughs, however,
-	# and the staged late-game day is intentionally outside First Clutch's range.
-	# Keep the capture from trying to file that unrelated probation record.
-	if _is_capture_launch():
-		pass
-	elif _campaign_senior_roost and _senior_roost_state != null:
-		var senior_result: Dictionary = _senior_roost_state.record_shift(report)
-		if not bool(senior_result.get("accepted", false)):
-			push_error("Senior Roost shift could not be recorded: %s" % str(senior_result.get("errors", [])))
-	elif _campaign_state.outcome == CampaignStateScript.OUTCOME_IN_PROGRESS:
-		var campaign_result := _campaign_state.record_shift(report, _simulation.snapshot())
-		if not bool(campaign_result.get("accepted", false)):
-			push_error("Probation shift could not be recorded: %s" % str(campaign_result.get("errors", [])))
-	_campaign_review_stage = &"farmer"
-	_save_campaign_checkpoint("workday_completed")
-	_play_shift_highlight_replay(report, false)
-	_show_farmer_review(report)
-	_refresh_commendations_from_authority()
+	_queue_campus_portfolio_progress_reveals(filed_report)
+	_play_shift_highlight_replay(filed_report, false)
 
 
 func _play_shift_highlight_replay(report: Dictionary, zoom_camera: bool = true) -> void:
@@ -6378,61 +4639,6 @@ func _play_shift_highlight_replay(report: Dictionary, zoom_camera: bool = true) 
 	_hen_bark(worker_view, "MY SHIFT!", &"team")
 	if _office_atmosphere != null:
 		_office_atmosphere.pulse_strategy_reward()
-
-
-func _on_review_replay_highlight_pressed() -> void:
-	if _last_workday_report.is_empty() or _day_review_scrim == null:
-		return
-	_day_review_scrim.visible = false
-	_refresh_floor_input_context()
-	_play_shift_highlight_replay(_last_workday_report, true)
-	_publish_status_copy("REPLAYING THE SHIFT'S HEN HIGHLIGHT.", false)
-	await get_tree().create_timer(2.4).timeout
-	if (
-		_simulation != null
-		and _simulation.shift_phase == DepartmentSimulation.ShiftPhase.REVIEW
-		and not _blocking_management_surface_open()
-	):
-		_day_review_scrim.visible = true
-		_refresh_floor_input_context()
-		if _review_replay_button != null:
-			_review_replay_button.grab_focus()
-
-
-func _on_review_remix_pressed() -> void:
-	if _review_story == null:
-		return
-	var alternatives := PersonalShiftGoal.choices(_last_workday_report)
-	var current_index := alternatives.find(_personal_goal_offer)
-	_personal_goal_offer = alternatives[(current_index + 1) % alternatives.size()]
-	_personal_goal_button.text = "GOAL ACCEPTED · CANCEL" if _personal_goal == _personal_goal_offer else "TRY NEXT SHIFT · " + PersonalShiftGoal.label(_personal_goal_offer)
-	var idea := PersonalShiftGoal.strategy(_personal_goal_offer)
-	_review_next_hint.text = _review_handoff_hint(String(idea.get("copy", "NEXT IDEA")))
-	_review_next_hint.accessibility_name = _review_next_hint.text + ". Preview only. Accept the goal separately."
-	_review_story.set_meta("remix_strategy_id", String(idea.get("id", "")))
-	if _review_remix_button != null:
-		_review_remix_button.text = "OTHER GOAL"
-		_review_remix_button.tooltip_text = "Browse another goal. %s\nPreview only; accept separately." % String(idea.get("copy", "NEXT IDEA"))
-		_review_remix_button.set_meta("preview_only", true)
-		_review_remix_button.set_meta("strategy_id", String(idea.get("id", "")))
-	_publish_web_diagnostic_state(_simulation.snapshot())
-	if _audio_feedback != null:
-		_audio_feedback.play_decision_resolved()
-
-
-func _on_review_requisitions_pressed() -> void:
-	_flockwatch_restore_farmer_review = true
-	_day_review_scrim.visible = false
-	_open_flockwatch_page(FlockwatchNavigation.PAGE_CAPITAL)
-	_refresh_floor_input_context()
-	var snapshot := _simulation.snapshot()
-	_apply_review_progression_action(snapshot)
-	_update_guidance(snapshot)
-	_ticker_label.text = "Feed Fund purchases are permanent. Costs rise with each approved level."
-
-
-func _on_review_capital_blueprint_pressed() -> void:
-	_open_capital_blueprint(true, false)
 
 
 func _on_capital_blueprint_requested() -> void:
@@ -6503,7 +4709,6 @@ func _on_capital_blueprint_pin_requested(facility_id: StringName) -> void:
 	_ticker_label.text = "CAPITAL PLAN PINNED. Flockwatch will keep this parcel visible."
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	_save_campaign_checkpoint("capital_plan_pinned_%s" % String(facility_id))
 
 
 func _on_economic_watch_requested(watch_id: StringName) -> void:
@@ -6531,7 +4736,6 @@ func _on_economic_watch_requested(watch_id: StringName) -> void:
 	]
 	if _audio_feedback != null:
 		_audio_feedback.play_ui_tick()
-	_save_campaign_checkpoint("economic_watch_pinned_%s" % String(watch_id))
 
 
 func _on_economic_watch_open_requested(page_id: StringName) -> void:
@@ -6772,7 +4976,6 @@ func _resolve_campus_portfolio_action(
 		if _campus_portfolio_ui != null:
 			_campus_portfolio_ui.call("hide_portfolio", false)
 		_show_campus_portfolio_reveal(receipt, result, snapshot)
-	_save_campaign_checkpoint(checkpoint_reason)
 	_publish_web_diagnostic_state(snapshot)
 
 
@@ -7078,7 +5281,6 @@ func _resolve_campus_authorization(result: Dictionary, checkpoint_reason: String
 	_ticker_label.text = String(result.get("outcome", "NORTH MEADOW FILING COMMISSIONED."))
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	_save_campaign_checkpoint(checkpoint_reason)
 	_publish_web_diagnostic_state(snapshot)
 
 
@@ -7115,7 +5317,6 @@ func _restore_capital_origin() -> void:
 	if _capital_modal_holds_speed:
 		var can_restore_speed := (
 			not restore_review
-			and (_campaign_ui == null or not _campaign_ui.is_modal_open())
 			and (_decision_host == null or not _decision_host.visible)
 			and (_day_review_scrim == null or not _day_review_scrim.visible)
 		)
@@ -7168,32 +5369,8 @@ func _prefers_reduced_motion() -> bool:
 	return query != null and bool(query.matches)
 
 
-func _on_begin_next_shift_pressed() -> void:
-	_advance_from_farmer_review()
-
-
-func _on_continue_directive_pressed() -> void:
-	if _farmer_relations_gallery_offer_open():
-		if not _skip_farmer_relations_gallery_campaign():
-			return
-	_advance_from_farmer_review()
-
-
 func _advance_after_closing_credit() -> void:
-	if _present_farmer_relations_gallery_review():
-		return
-	if _campaign_senior_roost:
-		_show_senior_roost_report()
-		return
-	if _campaign_state.outcome != CampaignStateScript.OUTCOME_IN_PROGRESS:
-		_show_campaign_final_review()
-		return
-	_campaign_review_stage = &"probation"
-	_campaign_ui.show_between_shift_report(_campaign_presentation_snapshot(&"between_shift"))
-	_set_campaign_modal_open(true)
-	if _campaign_state != null and _campaign_state.completed_shifts == 1:
-		_ask_playtest_survey(&"after_shift_1")
-	_queue_campaign_checkpoint("probation_report")
+	_present_farmer_relations_gallery_review()
 
 
 func _farmer_relations_gallery_projection(snapshot: Dictionary = {}) -> Dictionary:
@@ -7225,12 +5402,9 @@ func _present_farmer_relations_gallery_review() -> bool:
 	var snapshot := _simulation.snapshot()
 	if not _farmer_relations_gallery_offer_open(snapshot):
 		return false
-	_campaign_review_stage = &"credit"
 	_clock.set_speed(0)
 	if _day_review_scrim != null:
 		_day_review_scrim.visible = false
-	if _campaign_ui != null:
-		_set_campaign_modal_open(false)
 	_open_flockwatch_page(FlockwatchNavigation.PAGE_GOVERNANCE_RECORDS)
 	_refresh_floor_input_context()
 	_set_guidance(
@@ -7274,7 +5448,6 @@ func _skip_farmer_relations_gallery_campaign() -> bool:
 		"outcome",
 		"No public campaign was filed for this closed shift.",
 	))
-	_save_campaign_checkpoint("farmer_relations_campaign_skipped")
 	_publish_web_diagnostic_state(snapshot)
 	return true
 
@@ -7589,9 +5762,7 @@ func _commit_dispatch(worker_id: int) -> bool:
 		if _ticker_label != null and _ticker_label.text == route_status_copy:
 			_ticker_label.tooltip_text = route_accessible_copy
 			_ticker_label.accessibility_name = route_accessible_copy
-	_first_clutch_record_routing(worker_id, lane)
 	_dismiss_routing_return_cue(receipt, delivery_started)
-	_save_campaign_checkpoint("routing_dispatch")
 	_publish_web_diagnostic_state(_simulation.snapshot(true))
 	return true
 
@@ -7709,21 +5880,6 @@ func _on_worker_assignment_requested(worker_id: int, lane: StringName) -> void:
 	var before_snapshot := _simulation.snapshot()
 	var worker_before := _worker_record(before_snapshot, worker_id)
 	var previous_lane := StringName(worker_before.get("assigned_lane", &""))
-	# Induction deliberately holds the clock. Its one featured assignment must
-	# file now, not disappear into a pause-plan the player has not learned yet.
-	var induction_route := (
-		_first_clutch_tracking_active()
-		and _first_clutch_stage() == &"specialty_route"
-		and worker_id == int(_first_clutch.get("target_worker_id", -1))
-	)
-	if (
-		_clock != null
-		and _clock.speed_index == 0
-		and _simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING
-		and not induction_route
-	):
-		_queue_tactical_route_assignment(worker_before, lane)
-		return
 	var assignment_changed := not worker_before.is_empty() and previous_lane != lane
 	var prior_undo := _routing_assignment_undo.duplicate(true)
 	if (
@@ -7765,7 +5921,6 @@ func _on_worker_assignment_requested(worker_id: int, lane: StringName) -> void:
 	if _audio_feedback != null:
 		_audio_feedback.play_ui_tick()
 	var fit_restored := _record_adaptive_route_outcome(worker_before, lane, assignment_changed)
-	_first_clutch_record_routing(worker_id, lane)
 	if assignment_changed and lane == StringName(worker_before.get("specialty", &"")):
 		var hen := _worker_views.get(worker_id) as ChickenView
 		if hen != null:
@@ -7773,145 +5928,6 @@ func _on_worker_assignment_requested(worker_id: int, lane: StringName) -> void:
 		if not fit_restored:
 			_publish_status_copy("SPECIALTY MATCH · FASTER WORK ON MATCHING FILES", false)
 	_update_guidance(_simulation.snapshot())
-	_save_campaign_checkpoint("routing_assignment")
-
-
-func _queue_tactical_route_assignment(worker: Dictionary, lane: StringName) -> void:
-	if (
-		worker.is_empty()
-		or lane not in PeckworkRoutingUI.ASSIGNMENT_ORDER
-		or not bool(worker.get("employed", int(worker.get("desk_index", -1)) >= 0))
-	):
-		_publish_status_copy(
-			"PLAN HELD  ·  PICK ACTIVE HEN",
-			true,
-			"No route was filed. Choose a current employed hen and an available intake tray.",
-		)
-		if _audio_feedback != null:
-			_audio_feedback.play_denied(&"routing")
-		return
-	var worker_id := int(worker.get("id", -1))
-	var worker_name := String(worker.get("name", "HEN %d" % (worker_id + 1)))
-	var current_lane := StringName(worker.get("assigned_lane", &"auto"))
-	var result := _tactical_route_planner.queue_route(
-		worker_id,
-		worker_name,
-		lane,
-		current_lane,
-	)
-	_apply_tactical_route_plan_preview()
-	if not bool(result.get("accepted", false)):
-		var reason := String(result.get("reason", "PLAN HELD"))
-		var detail := (
-			"This hen already uses that tray; any unfiled preview for her was removed."
-			if reason == "ALREADY FILED" else
-			"The pause plan holds three hens. Resume to file it, or undo a queued hen before adding another."
-		)
-		_publish_status_copy("%s  ·  NOTHING FILED" % reason, true, detail)
-		if _audio_feedback != null:
-			_audio_feedback.play_denied(&"routing")
-		_update_guidance(_simulation.snapshot())
-		return
-	var plan := result.get("plan", {}) as Dictionary
-	var lane_label := "AUTO" if lane == &"auto" else _dispatch_lane_label(lane)
-	_ticker_label.text = "PLAN %d/%d  ·  %s → %s  ·  RESUME TO FILE" % [
-		int(plan.get("count", 0)),
-		int(plan.get("capacity", TacticalRoutePlannerScript.CAPACITY)),
-		worker_name.to_upper(),
-		lane_label,
-	]
-	if _audio_feedback != null:
-		_audio_feedback.play_ui_tick()
-	_update_guidance(_simulation.snapshot())
-
-
-func _commit_tactical_route_plan() -> void:
-	if _tactical_route_planner == null or _tactical_route_planner.is_empty():
-		return
-	var commands := _tactical_route_planner.drain()
-	var filed_labels: Array[String] = []
-	var held_count := 0
-	for command in commands:
-		var worker_id := int(command.get("worker_id", -1))
-		var lane := StringName(command.get("lane", ""))
-		var before_snapshot := _simulation.snapshot()
-		var worker_before := _worker_record(before_snapshot, worker_id)
-		var previous_lane := StringName(worker_before.get("assigned_lane", &""))
-		if worker_before.is_empty() or lane not in PeckworkRoutingUI.ASSIGNMENT_ORDER:
-			held_count += 1
-			continue
-		if not _simulation.set_worker_assignment(worker_id, lane):
-			held_count += 1
-			continue
-		var worker_name := String(command.get("worker_name", "HEN %d" % (worker_id + 1)))
-		var lane_label := "AUTO" if lane == &"auto" else _dispatch_lane_label(lane)
-		filed_labels.append("%s → %s" % [worker_name.to_upper(), lane_label])
-		_routing_assignment_undo = {
-			"day": int(before_snapshot.get("day", 0)),
-			"worker_id": worker_id,
-			"worker_name": worker_name,
-			"previous_lane": previous_lane,
-			"current_lane": lane,
-		}
-		_record_adaptive_route_outcome(worker_before, lane, previous_lane != lane)
-		_first_clutch_record_routing(worker_id, lane)
-	_apply_tactical_route_plan_preview()
-	if not filed_labels.is_empty():
-		var title := "PLAN FILED  ·  %d ROUTE%s" % [
-			filed_labels.size(),
-			"" if filed_labels.size() == 1 else "S",
-		]
-		var detail := "%s. Current files finish before each new tray applies." % "; ".join(filed_labels)
-		if held_count > 0:
-			detail += " %d stale route%s held safely." % [held_count, " was" if held_count == 1 else "s were"]
-		_publish_status_copy(title, true, detail)
-		_save_campaign_checkpoint("tactical_route_plan")
-	elif held_count > 0:
-		_publish_status_copy(
-			"PLAN HELD  ·  NOTHING FILED",
-			true,
-			"The queued hens or trays were no longer active. Review the current flock before planning again.",
-		)
-
-
-func _cancel_tactical_route_plan_for_worker(worker_id: int) -> bool:
-	if _tactical_route_planner == null:
-		return false
-	var result := _tactical_route_planner.cancel_route(worker_id)
-	if not bool(result.get("accepted", false)):
-		return false
-	var removed := result.get("entry", {}) as Dictionary
-	_apply_tactical_route_plan_preview()
-	_publish_status_copy(
-		"PLANNED ROUTE REMOVED  ·  NOTHING FILED",
-		true,
-		"%s's pause preview was removed. Existing work and the filed route are unchanged."
-		% String(removed.get("worker_name", "That hen")),
-	)
-	if _audio_feedback != null:
-		_audio_feedback.play_ui_tick()
-	_update_guidance(_simulation.snapshot())
-	return true
-
-
-func _tactical_route_plan_snapshot() -> Dictionary:
-	if _tactical_route_planner == null:
-		return {
-			"count": 0,
-			"capacity": TacticalRoutePlannerScript.CAPACITY,
-			"queued": [],
-			"files_nothing": true,
-			"commits_on_resume": true,
-		}
-	return _tactical_route_planner.snapshot()
-
-
-func _apply_tactical_route_plan_preview() -> void:
-	var plan := _tactical_route_plan_snapshot()
-	if _routing_ui != null:
-		_routing_ui.set_meta("tactical_route_plan", plan.duplicate(true))
-	if _top_hud_panel != null:
-		_top_hud_panel.set_meta("tactical_route_plan", plan.duplicate(true))
 
 
 func _record_adaptive_route_outcome(
@@ -7955,7 +5971,6 @@ func _record_adaptive_route_outcome(
 	):
 		_clear_adaptive_route_recovery()
 	_adaptive_route_miss_streak += 1
-	_first_session_funnel.observe_signal(&"route_miss")
 	_adaptive_route_last_miss_at_msec = now_msec
 	if _adaptive_route_miss_streak < ADAPTIVE_ROUTE_MISS_THRESHOLD:
 		_adaptive_route_recovery.clear()
@@ -8053,8 +6068,6 @@ func _focus_adaptive_route_recovery() -> void:
 
 
 func _on_worker_assignment_undo_requested(worker_id: int) -> void:
-	if _cancel_tactical_route_plan_for_worker(worker_id):
-		return
 	var snapshot := _simulation.snapshot()
 	var undo := _validated_routing_assignment_undo(snapshot)
 	if undo.is_empty() or int(undo.get("worker_id", -1)) != worker_id:
@@ -8103,7 +6116,6 @@ func _on_worker_assignment_undo_requested(worker_id: int) -> void:
 	)
 	if _audio_feedback != null:
 		_audio_feedback.play_ui_tick()
-	_save_campaign_checkpoint("routing_assignment_undo")
 
 
 func _worker_record(snapshot: Dictionary, worker_id: int) -> Dictionary:
@@ -8155,38 +6167,8 @@ func _on_claim_resolution_requested(worker_id: int, path_id: StringName) -> void
 	))
 	if _audio_feedback != null:
 		_audio_feedback.play_decision_resolved()
-	var path_label := String(path_id).replace("_", " ").to_upper()
-	match path_id:
-		&"humane_settlement": path_label = "HUMANE"
-		&"fast_denial": path_label = "DENIAL"
-		&"coverage_exception": path_label = "EXCEPTION"
-	_record_campaign_order_cause_receipts(
-		before_snapshot,
-		_simulation.snapshot(),
-		path_label,
-		&"claim_path",
-		"",
-		{
-			"source_kind": "worker_file",
-			"source_label": String(source_worker.get("name", "HEN")),
-			"worker_id": worker_id,
-			"claim_id": int(source_claim.get("id", -1)),
-		},
-	)
-	_save_campaign_checkpoint("claim_resolution")
-
-
-func _on_first_clutch_action_requested() -> void:
-	var coach := _first_clutch_coach_snapshot(_simulation.snapshot())
-	if not bool(coach.get("visible", false)) or _peck_assist_input_blocked():
-		return
-	var worker_id := int(coach.get("target_worker_id", -1))
-	if bool(coach.get("resume_required", false)):
-		_on_speed_button_pressed(1)
-	elif String(coach.get("stage", "")) == "priority_peck":
-		_on_peck_assist_requested(worker_id)
-	elif not _handle_first_clutch_primary_action():
-		_on_first_clutch_focus_requested(worker_id)
+	if source_claim.is_empty():
+		pass
 
 
 func _on_personnel_action_requested(worker_id: int, action_id: StringName) -> void:
@@ -8221,21 +6203,6 @@ func _on_personnel_action_requested(worker_id: int, action_id: StringName) -> vo
 	_ticker_label.text = "%s%s" % [String(result.get("outcome", "Personnel action filed.")), preferred_note]
 	if _audio_feedback != null:
 		_audio_feedback.play_decision_resolved()
-	_record_campaign_order_cause_receipts(
-		before_snapshot,
-		_simulation.snapshot(),
-		"CHECK-IN",
-		&"personnel",
-		"",
-		{
-			"source_kind": "worker_personnel",
-			"source_label": String(source_worker.get("name", "HEN")),
-			"worker_id": worker_id,
-			"action_id": String(action_id),
-		},
-	)
-	_first_clutch_record_checkin(worker_id)
-	_save_campaign_checkpoint("personnel_action")
 
 
 func _priority_peck_precision_candidate(snapshot: Dictionary) -> Dictionary:
@@ -8462,8 +6429,7 @@ func _clutch_reward_ladder_snapshot(streak: int) -> Dictionary:
 
 func _peck_assist_input_blocked() -> bool:
 	return (
-		(_campaign_ui != null and _campaign_ui.is_modal_open())
-		or (_decision_host != null and _decision_host.visible)
+		(_decision_host != null and _decision_host.visible)
 		or (_day_review_scrim != null and _day_review_scrim.visible)
 		or (_character_dialogue_ui != null and _character_dialogue_ui.is_blocking())
 		or _feed_party_active
@@ -8628,16 +6594,6 @@ func _on_peck_assist_requested(worker_id: int) -> void:
 	if _routing_ui != null:
 		_routing_ui.play_peck_assist_result(worker_id, rating)
 	_refresh_priority_peck_precision_focus(_simulation.snapshot())
-	_first_clutch_record_assist(result)
-	# A full Web save serializes the complete career and flushes browser storage.
-	# Performing that work inside the semantic input callback made the E press
-	# appear to hang on larger offices. The coordinator still bounds this routine
-	# checkpoint to five seconds, while focus-out/close lifecycle saves remain
-	# immediate. Native builds retain the original synchronous durability point.
-	if OS.has_feature("web"):
-		_queue_campaign_checkpoint("peck_assist")
-	else:
-		_save_campaign_checkpoint("peck_assist")
 
 
 func _on_priority_peck_contact(
@@ -8736,7 +6692,6 @@ func _on_facility_purchase_requested(facility_id: StringName) -> void:
 		)
 	_set_capital_modal_interaction(true)
 	_publish_web_diagnostic_state(_simulation.snapshot())
-	_save_campaign_checkpoint("facility_purchased_%s" % String(facility_id))
 
 
 func _facility_focus_file(facility_id: StringName) -> Dictionary:
@@ -8804,7 +6759,6 @@ func _on_feed_order_requested(order_id: StringName) -> void:
 		_audio_feedback.play_policy_stamp()
 	if _office_atmosphere != null:
 		_office_atmosphere.pulse_strategy_reward()
-	_save_campaign_checkpoint("feed_order_%s" % String(order_id))
 
 
 func _on_farmgate_dispatch_mandate_requested(mandate_id: StringName) -> void:
@@ -8828,7 +6782,6 @@ func _on_farmgate_dispatch_mandate_requested(mandate_id: StringName) -> void:
 	_queue_character_dialogue(
 		CharacterDialogueCatalogScript.beat_for_farmgate_dispatch(result, _simulation.day)
 	)
-	_save_campaign_checkpoint("farmgate_dispatch_%s" % String(mandate_id))
 
 
 func _on_farmer_relations_campaign_requested(campaign_id: StringName) -> void:
@@ -8870,10 +6823,7 @@ func _on_farmer_relations_campaign_requested(campaign_id: StringName) -> void:
 			_simulation.day,
 		)
 	)
-	_save_campaign_checkpoint("farmer_relations_campaign_%s" % String(campaign_id))
 	_publish_web_diagnostic_state(snapshot)
-	if _continue_shift_button != null and _continue_shift_button.is_visible_in_tree():
-		_continue_shift_button.call_deferred("grab_focus")
 
 
 func _on_flock_relations_action_requested(case_id: int, action_id: StringName) -> void:
@@ -8907,7 +6857,6 @@ func _on_flock_relations_action_requested(case_id: int, action_id: StringName) -
 			_simulation.day,
 		)
 	)
-	_save_campaign_checkpoint("flock_relations_%s_case_%d" % [String(action_id), case_id])
 
 
 func _on_staff_hire_requested(worker_id: int) -> void:
@@ -8984,12 +6933,6 @@ func _handle_internship_action_result(result: Dictionary) -> void:
 	)
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	_save_campaign_checkpoint(
-		"internship_%s_%s" % [
-			String(result.get("action_id", "filing")),
-			String(result.get("candidate_id", "intern")),
-		]
-	)
 
 
 func _handle_manager_action_result(result: Dictionary) -> void:
@@ -9022,7 +6965,6 @@ func _handle_manager_action_result(result: Dictionary) -> void:
 	)
 	if _audio_feedback != null:
 		_audio_feedback.play_policy_stamp()
-	_save_campaign_checkpoint("manager_instruction_%s" % String(result.get("manager_id", "rooster")))
 
 
 func _on_staff_release_requested(worker_id: int) -> void:
@@ -9077,198 +7019,6 @@ func _handle_staffing_action_result(result: Dictionary, checkpoint_reason: Strin
 		if _office_atmosphere != null:
 			_office_atmosphere.pulse_strategy_reward()
 		_begin_capacity_commissioning_beat(result)
-	_save_campaign_checkpoint(String(checkpoint_reason))
-
-
-func _fresh_campaign_seed() -> int:
-	# Native headless tests keep their canonical authored docket. Interactive
-	# careers choose from a small, exhaustively testable set instead of an opaque
-	# unbounded random seed, so replay variety remains fair and reproducible.
-	if DisplayServer.get_name() == "headless":
-		return int(CAREER_DOCKET_SEEDS[0])
-	var docket_rng := RandomNumberGenerator.new()
-	docket_rng.randomize()
-	return int(CAREER_DOCKET_SEEDS[docket_rng.randi_range(0, CAREER_DOCKET_SEEDS.size() - 1)])
-
-
-func _load_career_portfolio() -> void:
-	if _career_portfolio_store == null:
-		_career_portfolio_store = CareerPortfolioStoreScript.new()
-	_career_portfolio_store.load_portfolio()
-	_active_career_slot = _career_portfolio_store.active_slot_id()
-	_career_profile = _career_portfolio_store.profile_for_slot(_active_career_slot)
-	_campaign_store = CampaignSaveStoreScript.new(
-		CareerPortfolioStoreScript.filename_for_slot(_active_career_slot)
-	)
-
-
-func _on_career_slot_changed(slot_id: StringName) -> void:
-	if _campaign_ui == null or _campaign_ui.modal_state() != ProbationCampaignUI.VIEW_TITLE:
-		return
-	if not _career_portfolio_store.activate_slot(slot_id):
-		_ticker_label.text = "ROOST HELD. %s" % _career_portfolio_store.last_error
-		return
-	_checkpoint_coordinator.discard_pending()
-	_campaign_session_checkpoint_enabled = false
-	_active_career_slot = slot_id
-	_career_profile = _career_portfolio_store.profile_for_slot(slot_id)
-	_campaign_store = CampaignSaveStoreScript.new(CareerPortfolioStoreScript.filename_for_slot(slot_id))
-	_has_campaign_checkpoint_candidate = _campaign_store.has_save()
-	_has_verified_campaign_checkpoint = false
-	_show_campaign_title(_has_campaign_checkpoint_candidate)
-	_set_campaign_modal_open(true)
-
-
-func _on_career_identity_changed(identity_id: StringName) -> void:
-	if not _career_portfolio_store.set_identity(_active_career_slot, identity_id):
-		_ticker_label.text = "COOP IDENTITY HELD. %s" % _career_portfolio_store.last_error
-		return
-	_career_profile = _career_portfolio_store.profile_for_slot(_active_career_slot)
-	if _office_storytelling != null:
-		_office_storytelling.apply_career_profile(_career_profile)
-	_show_campaign_title(_campaign_store.has_save())
-
-
-func _on_replay_scenario_changed(scenario_id: StringName) -> void:
-	_selected_replay_scenario_id = scenario_id
-	if _simulation != null:
-		_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _new_campaign_run_id(career_seed: int) -> String:
-	return "run-%d-%d-%d" % [
-		career_seed,
-		int(Time.get_unix_time_from_system() * 1000.0),
-		Time.get_ticks_usec(),
-	]
-
-
-func _legacy_campaign_run_id(campaign, simulation_data: Dictionary) -> String:
-	# Older checkpoints did not carry an explicit campaign nonce. Their completed
-	# authority is still stable across repeated final-review openings, so use a
-	# deterministic migration identity until the next genuinely new file.
-	return "legacy-%d-%s-%d-%d-%d" % [
-		int(simulation_data.get("career_seed", 1701)),
-		String(campaign.challenge_contract_id),
-		int(campaign.total_eggs),
-		int(campaign.total_credited_cents),
-		int(campaign.completed_shifts),
-	]
-
-
-func _on_campaign_new_requested() -> void:
-	# A new file is committed through CampaignSaveStore's verified temporary-file
-	# transaction. Keeping the current primary in place until that commit succeeds
-	# also lets the store refresh its recovery copy with the previous campaign.
-	_routing_assignment_undo.clear()
-	_tactical_route_planner.clear()
-	_clear_adaptive_route_recovery()
-	var had_prior_save := _campaign_store.has_save()
-	var selected_challenge_id := CampaignStateScript.CHALLENGE_STANDARD_FILING
-	if _campaign_ui != null:
-		selected_challenge_id = StringName(_campaign_ui.selected_challenge_contract_id())
-	var fresh_campaign = CampaignStateScript.new()
-	if not fresh_campaign.select_challenge_contract(selected_challenge_id):
-		push_error("Could not file the selected probation challenge contract: %s" % String(selected_challenge_id))
-		return
-	_campaign_state = fresh_campaign
-	_senior_roost_state = SeniorRoostStateScript.new()
-	_campaign_review_stage = &"active"
-	_campaign_senior_roost = false
-	_last_workday_report.clear()
-	_character_dialogue_previous_snapshot.clear()
-	if _character_dialogue_ui != null:
-		_character_dialogue_ui.clear_session()
-	var fresh_seed := DepartmentSimulation.replay_scenario_seed(_selected_replay_scenario_id)
-	if fresh_seed not in CAREER_DOCKET_SEEDS:
-		fresh_seed = _fresh_campaign_seed()
-	var fresh_simulation := DepartmentSimulation.new(
-		1701,
-		INITIAL_CAMPAIGN_STAFF,
-		fresh_seed,
-	)
-	var opening_result := fresh_simulation.configure_opening_challenge(
-		fresh_campaign.challenge_contract_snapshot(),
-	)
-	if not bool(opening_result.get("accepted", false)):
-		push_error(
-			"Could not apply the selected opening economy: %s"
-			% String(opening_result.get("reason", "unknown validation error"))
-		)
-		return
-	if not _simulation.restore_save_state(fresh_simulation.export_save_state()):
-		push_error("Could not reset the office simulation for a new probation file.")
-		return
-	_current_campaign_run_id = _new_campaign_run_id(fresh_seed)
-	var skip_tutorial := _campaign_ui != null and _campaign_ui.skip_tutorial_selected()
-	_reset_first_clutch(
-		String(_player_preferences.get("guidance_mode", "full")) != "off" and not skip_tutorial
-	)
-	if skip_tutorial:
-		# A later replay (Comfort & Controls) should use the current lesson.
-		_first_clutch["route_first_lesson"] = true
-	_prime_first_hen_prelude()
-	_reset_campaign_session_visuals()
-	_restore_campaign_interface_context(_default_campaign_interface_context())
-	if not _save_campaign_checkpoint("new_campaign"):
-		var save_error: String = _campaign_store.last_error
-		# The fresh in-memory file is abandoned below. Do not let the coordinator
-		# later retry it after the prior verified campaign has been restored.
-		_checkpoint_coordinator.discard_pending()
-		if had_prior_save:
-			_load_campaign_checkpoint()
-		else:
-			_show_campaign_title(false)
-			_set_campaign_modal_open(true)
-		_publish_economic_action_hold(
-			"NEW FILE",
-			"RETRY SAVE",
-			(
-				"The replacement checkpoint could not be verified; "
-				+ ("the prior valid coop file was restored. " if had_prior_save else "no unverified campaign was opened. ")
-				+ save_error
-			),
-			"New campaign",
-		)
-		return
-	_campaign_session_checkpoint_enabled = true
-	_first_session_funnel.begin_new_file()
-	_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
-	_set_campaign_modal_open(false)
-	_present_first_hen_prelude()
-
-
-func _on_campaign_challenge_contract_changed(_contract_id: StringName) -> void:
-	# Intake holds the simulation clock, so no snapshot tick will refresh the Web
-	# accessibility mirror after an OptionButton change. Publish the presentation
-	# choice immediately; CampaignState remains untouched until New is confirmed.
-	if _simulation != null:
-		_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _on_campaign_title_intake_phase_changed(_phase: StringName) -> void:
-	# Resume/new-file staging changes which controls and terms actually exist on
-	# screen, so republish immediately while the paused intake has no simulation tick.
-	if _simulation != null:
-		_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _on_campaign_presentation_state_changed() -> void:
-	# Between-shift planning is paused, so choosing a milestone or reviewing a
-	# confirmation-first Board Book cannot rely on a later simulation tick to
-	# refresh either the visible global action or the Web mirror.
-	if _simulation != null:
-		var snapshot := _simulation.snapshot()
-		_update_guidance(snapshot)
-		_publish_web_diagnostic_state(snapshot)
-
-
-func _on_campaign_report_filing_settled(_reveal_key: String, _instant: bool) -> void:
-	# ProbationCampaignUI owns visual timing; the pooled audio layer owns mix,
-	# limiter, autoplay, and focus behavior. Keeping the handoff semantic prevents
-	# report snapshots from allocating players or layering duplicate cues.
-	if _audio_feedback != null and _campaign_ui.modal_state() == ProbationCampaignUI.VIEW_REPORT:
-		_audio_feedback.play_report_filed()
 
 
 func _on_interaction_safety_presentation_changed() -> void:
@@ -9277,7 +7027,7 @@ func _on_interaction_safety_presentation_changed() -> void:
 	# route progress until the choice is filed or safely canceled.
 	var confirmation_open := _held_confirmation_open()
 	if _clock != null:
-		_clock.set_interaction_hold_active(confirmation_open or (_shift_challenge_ui != null and _shift_challenge_ui.visible) or (_flock_ties_ui != null and _flock_ties_ui.visible))
+		_clock.set_interaction_hold_active(confirmation_open or (_flock_ties_ui != null and _flock_ties_ui.visible))
 	if _held_confirmation_scrim != null:
 		_held_confirmation_scrim.visible = confirmation_open
 	if confirmation_open:
@@ -9286,127 +7036,6 @@ func _on_interaction_safety_presentation_changed() -> void:
 	if _simulation == null:
 		return
 	_publish_web_diagnostic_state(_simulation.snapshot(true))
-
-
-func _on_campaign_continue_requested() -> void:
-	match _campaign_ui.modal_state():
-		ProbationCampaignUI.VIEW_TITLE:
-			_load_campaign_checkpoint()
-		ProbationCampaignUI.VIEW_REPORT:
-			if _campaign_senior_roost:
-				_continue_senior_roost_report()
-				return
-			if _campaign_state.is_milestone_choice_available():
-				_publish_economic_action_hold(
-					"NEXT SHIFT",
-					"CHOOSE EDGE",
-					"Choose one permanent probation edge before filing shift three.",
-					"Next-shift filing",
-				)
-				return
-			_open_contract_board_or_begin_next_shift()
-		ProbationCampaignUI.VIEW_CONTRACT_BOARD:
-			_continue_from_contract_board()
-		ProbationCampaignUI.VIEW_FINAL:
-			if _campaign_state.outcome == CampaignStateScript.OUTCOME_PASSED:
-				_enter_senior_roost()
-
-
-func _on_campaign_review_requisitions_requested() -> void:
-	if (
-		_campaign_ui == null
-		or _campaign_ui.modal_state() != ProbationCampaignUI.VIEW_REPORT
-		or _simulation == null
-	):
-		return
-	var snapshot := _simulation.snapshot()
-	if not bool(snapshot.get("staffing_planning_open", false)):
-		_publish_economic_action_hold(
-			"REQUISITIONS",
-			"FINISH CREDIT",
-			"Resolve every closing-credit file before changing the flock.",
-			"Roost requisitions",
-		)
-		return
-	_flockwatch_restore_campaign_report = true
-	_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
-	_set_campaign_modal_open(false)
-	if _day_review_scrim != null:
-		_day_review_scrim.visible = false
-	_open_flockwatch_page(FlockwatchNavigation.PAGE_FLOCK)
-	_refresh_floor_input_context()
-	_set_guidance(
-		"NEXT: REVIEW REQUESTS / CLOSE FLOCKWATCH",
-		&"files",
-		"Report paused: review roost requisitions, then close Flockwatch to restore the filing.",
-		&"capital",
-	)
-	_ticker_label.text = "ROOST REQUISITIONS OPEN. Perch, hire, and release decisions are permanent for this shift."
-
-
-func _on_campaign_abandon_requested() -> void:
-	_clock.set_speed(0)
-	if not _save_campaign_checkpoint("returned_to_intake"):
-		_publish_economic_action_hold(
-			"RETURN",
-			"RETRY SAVE",
-			"The current coop file could not be safely shelved: %s" % _campaign_store.last_error,
-			"Return to intake",
-		)
-		return
-	_campaign_session_checkpoint_enabled = false
-	_day_review_scrim.visible = false
-	_decision_host.visible = false
-	_set_flockwatch_open(false)
-	_show_campaign_title(true)
-	_set_campaign_modal_open(true)
-	_ticker_label.text = "COOP FILE SAFELY SHELVED. Continue resumes the exact checkpoint; New Campaign requires confirmation."
-
-
-func _on_market_contract_sign_requested(
-	offer_id: StringName,
-	clause_id: StringName = &"standard_terms",
-	pricing_id: StringName = &"mutual_rate",
-) -> void:
-	var receipt := _simulation.sign_market_contract(offer_id, clause_id, pricing_id)
-	_campaign_ui.show_contract_board(_simulation.snapshot())
-	_set_campaign_modal_open(true)
-	if not bool(receipt.get("accepted", false)):
-		_publish_economic_action_hold(
-			"BINDER",
-			"REVIEW TERMS",
-			String(receipt.get("reason", "The Farm Mutual binder could not be signed.")),
-			"Farm Mutual binder",
-		)
-		if _audio_feedback != null:
-			_audio_feedback.play_denied(&"market_contract")
-		return
-	_ticker_label.text = String(receipt.get("outcome", "FARM MUTUAL BINDER SIGNED."))
-	_queue_character_dialogue(
-		CharacterDialogueCatalogScript.beat_for_market_contract_signed(
-			receipt,
-			_simulation.day,
-		)
-	)
-	_queue_campaign_checkpoint("market_contract_signed")
-
-
-func _on_market_contract_decline_requested() -> void:
-	var receipt := _simulation.decline_market_contract()
-	_campaign_ui.show_contract_board(_simulation.snapshot())
-	_set_campaign_modal_open(true)
-	if not bool(receipt.get("accepted", false)):
-		_publish_economic_action_hold(
-			"STANDARD BOOK",
-			"REVIEW BOARD",
-			String(receipt.get("reason", "The standard-book filing is unavailable.")),
-			"Standard-book filing",
-		)
-		if _audio_feedback != null:
-			_audio_feedback.play_denied(&"market_contract")
-		return
-	_ticker_label.text = String(receipt.get("outcome", "STANDARD BOOK RETAINED."))
-	_queue_campaign_checkpoint("market_contract_declined")
 
 
 func _on_market_contract_settled_dialogue(result: Dictionary) -> void:
@@ -9418,1564 +7047,23 @@ func _on_market_contract_settled_dialogue(result: Dictionary) -> void:
 	)
 
 
-func _on_campaign_milestone_requested(choice_id: StringName) -> void:
-	if _campaign_senior_roost:
-		if _senior_roost_state == null:
-			_publish_economic_action_hold(
-				"SENIOR FILE",
-				"RETURN REVIEW",
-				"The recurring career ledger is unavailable.",
-				"Senior Roost filing",
-			)
-			return
-		if _senior_roost_state.requires_annual_mandate():
-			var mandate_receipt: Dictionary = _senior_roost_state.select_annual_mandate(
-				choice_id,
-				_senior_roost_state.current_year_number(),
-			)
-			if not bool(mandate_receipt.get("accepted", false)):
-				_publish_economic_action_hold(
-					"BOARD MANDATE",
-					"REVIEW BOOK",
-					String(mandate_receipt.get(
-						"reason",
-						"Choose one of the three frozen annual books.",
-					)),
-					"Board mandate",
-				)
-				_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-				return
-			_campaign_review_stage = &"senior_quarter"
-			_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-			_update_campaign_objectives_label()
-			_save_campaign_checkpoint("senior_annual_mandate_selected")
-			_ticker_label.text = "%s Choose this quarter's capital policy next." % String(
-				mandate_receipt.get("outcome", "ANNUAL BOARD MANDATE FILED."),
-			)
-			if _audio_feedback != null:
-				_audio_feedback.play_policy_stamp()
-			return
-		if not _senior_roost_state.requires_quarter_policy():
-			_publish_economic_action_hold(
-				"CAPITAL POLICY",
-				"REVIEW QUARTER",
-				"This Senior quarter already has a filed policy.",
-				"Capital policy",
-			)
-			return
-		var senior_receipt := _simulation.apply_senior_quarter_policy(choice_id)
-		if not bool(senior_receipt.get("accepted", false)):
-			_publish_economic_action_hold(
-				"CAPITAL POLICY",
-				"REVIEW DOCKET",
-				String(senior_receipt.get(
-					"reason",
-					"Review the Senior Roost docket and choose an available policy.",
-				)),
-				"Capital policy",
-			)
-			_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-			return
-		if not _senior_roost_state.record_quarter_policy(senior_receipt):
-			push_error("Authoritative Senior policy receipt could not be recorded.")
-			return
-		_campaign_review_stage = &"senior_quarter"
-		_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-		_update_campaign_objectives_label()
-		_save_campaign_checkpoint("senior_quarter_policy")
-		_ticker_label.text = String(senior_receipt.get("outcome", "SENIOR CAPITAL POLICY FILED."))
-		return
-	if not _campaign_state.choose_milestone(choice_id):
-		_publish_economic_action_hold(
-			"MILESTONE",
-			"REVIEW EDGE",
-			"This permanent requisition is not available for the current probation file.",
-			"Probation milestone",
-		)
-		# The report may have optimistically highlighted a card before this
-		# authoritative guard ran. Re-publish CampaignState immediately so a
-		# stale, repeated, or scripted request can never masquerade as the filed
-		# permanent milestone in presentation state.
-		_campaign_ui.show_between_shift_report(_campaign_presentation_snapshot(&"between_shift"))
-		_update_campaign_objectives_label()
-		return
-	for unlock_value in _campaign_state.unlocked_feature_ids:
-		_simulation.apply_campaign_unlock(StringName(unlock_value))
-	_campaign_review_stage = &"probation"
-	_campaign_ui.show_between_shift_report(_campaign_presentation_snapshot(&"between_shift"))
-	_update_campaign_objectives_label()
-	_save_campaign_checkpoint("milestone_selected")
-	_ticker_label.text = "MILESTONE APPROVED: %s is now permanent for this probation file." % String(choice_id).replace("_", " ").to_upper()
-	_refresh_commendations_from_authority()
-
-
-func _on_career_sponsorship_requested(worker_id: int, lane_id: StringName) -> void:
-	if not _campaign_senior_roost or _senior_roost_state == null:
-		_publish_economic_action_hold(
-			"SPONSORSHIP",
-			"OPEN SENIOR ROOST",
-			"Career credentials are filed only in Senior Roost.",
-			"Sponsorship",
-		)
-		return
-	var simulation_preflight := _simulation.career_sponsorship_preflight(worker_id, lane_id)
-	if not bool(simulation_preflight.get("available", false)):
-		_publish_economic_action_hold(
-			"SPONSORSHIP",
-			"REVIEW HEN",
-			String(simulation_preflight.get(
-				"reason",
-				"The selected hen or training tray is no longer eligible.",
-			)),
-			"Sponsorship",
-		)
-		_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-		return
-	var primary_lane := StringName(String(simulation_preflight.get("primary_specialty", "")))
-	var senior_preflight: Dictionary = _senior_roost_state.preflight_sponsorship(
-		worker_id,
-		primary_lane,
-		lane_id,
-	)
-	if not bool(senior_preflight.get("available", senior_preflight.get("accepted", false))):
-		_publish_economic_action_hold(
-			"SPONSORSHIP",
-			"REVIEW MARKS",
-			String(senior_preflight.get(
-				"reason",
-				"Available Roost Marks could not authorize this credential.",
-			)),
-			"Sponsorship",
-		)
-		_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-		return
-
-	# Both authoritative ledgers are preflighted while the campaign report keeps
-	# simulation time frozen. The simulation receipt is then the exact evidence
-	# committed by the Senior career ledger; no presentation-side currency or mark
-	# value is ever edited directly.
-	var simulation_receipt := _simulation.authorize_career_sponsorship(worker_id, lane_id)
-	if not bool(simulation_receipt.get("accepted", false)):
-		_publish_economic_action_hold(
-			"SPONSORSHIP",
-			"REVIEW FUND",
-			String(simulation_receipt.get(
-				"reason",
-				"The protected Feed Fund changed before authorization.",
-			)),
-			"Sponsorship",
-		)
-		_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-		return
-	var career_receipt := simulation_receipt.duplicate(true)
-	career_receipt["primary_lane"] = String(career_receipt.get("primary_specialty", primary_lane))
-	career_receipt["secondary_lane"] = String(career_receipt.get("target_lane", lane_id))
-	career_receipt["fund_cost_cents"] = int(career_receipt.get("cost_cents", 0))
-	var senior_commit: Dictionary = _senior_roost_state.commit_sponsorship(
-		senior_preflight,
-		career_receipt,
-	)
-	if not bool(senior_commit.get("accepted", false)):
-		push_error("Career sponsorship simulation receipt could not be committed to the preflighted Senior ledger.")
-		_publish_economic_action_hold(
-			"SPONSORSHIP",
-			"REVIEW RECOVERY",
-			"The accepted training receipt could not enter the Senior ledger safely.",
-			"Sponsorship ledger",
-		)
-		return
-
-	_on_snapshot_changed(_simulation.snapshot())
-	_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-	if _audio_feedback != null:
-		_audio_feedback.play_policy_stamp()
-	if _office_atmosphere != null:
-		_office_atmosphere.pulse_strategy_reward()
-	_ticker_label.text = String(simulation_receipt.get(
-		"outcome",
-		"CAREER SPONSORSHIP FILED. One training shift precedes the permanent credential.",
-	))
-	_save_campaign_checkpoint("career_sponsorship_authorized")
-
-
-func _enter_senior_roost() -> void:
-	if _senior_roost_state == null:
-		_senior_roost_state = SeniorRoostStateScript.new()
-	if not _senior_roost_state.is_active():
-		var last_completed_day := int(_last_workday_report.get(
-			"day",
-			maxi(0, _simulation.day - 1),
-		))
-		if not _senior_roost_state.begin(last_completed_day, _simulation.snapshot()):
-			_publish_economic_action_hold(
-				"SENIOR ROOST",
-				"RETRY REVIEW",
-				"The career ledger could not be initialized safely.",
-				"Senior Roost",
-			)
-			return
-	_campaign_senior_roost = _senior_roost_state.is_active()
-	_show_senior_roost_report("senior_roost_entered")
-	_ticker_label.text = "SENIOR ROOST OPEN. Choose one annual Board Mandate, then file the first quarter's capital policy."
-	_refresh_commendations_from_authority()
-
-
-func _continue_senior_roost_report() -> void:
-	if _senior_roost_state == null or not _senior_roost_state.is_active():
-		_publish_economic_action_hold(
-			"SENIOR ROOST",
-			"RETURN REVIEW",
-			"No active career ledger is available.",
-			"Senior Roost",
-		)
-		return
-	match _senior_roost_state.status:
-		SeniorRoostStateScript.STATUS_QUARTER_CHOICE:
-			if _senior_roost_state.requires_annual_mandate():
-				_publish_economic_action_hold(
-					"NEXT QUARTER",
-					"CHOOSE MANDATE",
-					"Choose one frozen year-long book before filing the Q1 policy.",
-					"Next-quarter filing",
-				)
-			else:
-				_publish_economic_action_hold(
-					"NEXT QUARTER",
-					"CHOOSE POLICY",
-					"Choose one available capital tradeoff before opening the quarter.",
-					"Next-quarter filing",
-				)
-			return
-		SeniorRoostStateScript.STATUS_ANNUAL_REVIEW:
-			var passed := bool(_senior_roost_state.last_annual_review.get("passed", false))
-			var transition := _simulation.apply_senior_year_transition(passed)
-			if not bool(transition.get("accepted", false)):
-				_publish_economic_action_hold(
-					"ANNUAL FILE",
-					"REVIEW CLOSE",
-					String(transition.get(
-						"reason",
-						"Review the annual settlement before opening the next Senior year.",
-					)),
-					"Senior annual transition",
-				)
-				return
-			if not _senior_roost_state.continue_after_annual(_simulation.snapshot()):
-				push_error("Senior annual review could not advance after an accepted transition.")
-				return
-			_show_senior_roost_report("senior_year_transition")
-			_ticker_label.text = String(transition.get("outcome", "NEXT SENIOR YEAR OPEN."))
-		SeniorRoostStateScript.STATUS_ACTIVE:
-			_open_contract_board_or_begin_next_shift()
-		_:
-			_publish_economic_action_hold(
-				"SENIOR ROOST",
-				"REVIEW CAREER",
-				"The career ledger is not ready to continue.",
-				"Senior Roost",
-			)
-
-
-func _show_senior_roost_report(checkpoint_reason: String = "senior_roost_report") -> void:
-	_campaign_review_stage = (
-		&"senior_annual"
-		if _senior_roost_state != null and _senior_roost_state.status == SeniorRoostStateScript.STATUS_ANNUAL_REVIEW else
-		&"senior_quarter"
-	)
-	_day_review_scrim.visible = false
-	_set_flockwatch_open(false)
-	_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-	_set_campaign_modal_open(true)
-	_update_campaign_objectives_label()
-	_save_campaign_checkpoint(checkpoint_reason)
-
-
-func _begin_next_shift_from_campaign() -> void:
-	var pending := _simulation.pending_decision_snapshot()
-	if StringName(pending.get("kind", &"")) in [&"credit_allocation", &"major_event"]:
-		_campaign_review_stage = &"credit"
-		_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
-		_set_campaign_modal_open(false)
-		_simulation.announce_pending_decision()
-		_queue_campaign_checkpoint("credit_memo_required")
-		return
-	_campaign_review_stage = &"active"
-	_day_review_scrim.visible = false
-	_set_flockwatch_open(false)
-	_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
-	_set_campaign_modal_open(false)
-	if not _simulation.begin_next_shift_briefing():
-		_publish_economic_action_hold(
-			"NEXT SHIFT",
-			"FINISH REVIEW",
-			"Finish the farmer review before filing another morning briefing.",
-			"Next-shift filing",
-		)
-		return
-	_update_campaign_objectives_label()
-	_queue_campaign_checkpoint("next_shift_briefing")
-
-
-func _open_contract_board_or_begin_next_shift() -> void:
-	var board := _simulation.market_contract_board_status()
-	if not bool(board.get("unlocked", false)):
-		_begin_next_shift_from_campaign()
-		return
-	_campaign_review_stage = &"contract_board"
-	_day_review_scrim.visible = false
-	_set_flockwatch_open(false)
-	_campaign_ui.show_contract_board(_simulation.snapshot())
-	_set_campaign_modal_open(true)
-	_update_campaign_objectives_label()
-	_queue_campaign_checkpoint("market_contract_board")
-
-
-func _continue_from_contract_board() -> void:
-	var board := _simulation.market_contract_board_status()
-	var active := board.get("active", {}) as Dictionary
-	var declined := board.get("decline_receipt", {}) as Dictionary
-	if active.is_empty() and declined.is_empty():
-		_publish_economic_action_hold(
-			"FARM MUTUAL",
-			"CHOOSE BINDER",
-			"Sign one disclosed binder or explicitly keep the standard book.",
-			"Farm Mutual filing",
-		)
-		return
-	_begin_next_shift_from_campaign()
-
-
-func _show_campaign_final_review() -> void:
-	_campaign_review_stage = &"final"
-	_day_review_scrim.visible = false
-	_set_flockwatch_open(false)
-	_archive_current_campaign_run()
-	if _office_storytelling != null:
-		_office_storytelling.apply_scenario_mastery(_career_run_archive.comparison())
-	if _audio_feedback != null:
-		_audio_feedback.play_campaign_outcome(_campaign_state.outcome == CampaignStateScript.OUTCOME_PASSED,
-		)
-	_campaign_ui.show_final_review(_campaign_presentation_snapshot(&"final"))
-	_set_campaign_modal_open(true)
-	_save_campaign_checkpoint("final_review")
-	_ask_playtest_survey(&"ending")
-
-
-func _archive_current_campaign_run() -> bool:
-	if _campaign_state == null or _campaign_state.outcome == CampaignStateScript.OUTCOME_IN_PROGRESS:
-		return false
-	var scenario := _simulation.scenario_identity_snapshot()
-	var hearing := _simulation.final_hearing_snapshot()
-	var contract := _campaign_state.challenge_contract_snapshot()
-	var doctrine := _campaign_state.active_doctrine()
-	var mastery := _simulation.incident_pivot_mastery_snapshot()
-	if _current_campaign_run_id.is_empty():
-		_current_campaign_run_id = _legacy_campaign_run_id(
-			_campaign_state,
-			_simulation.export_save_state(),
-		)
-	return _career_run_archive.record({
-		"run_id": _current_campaign_run_id,
-		"scenario_id": String(scenario.get("id", "baseline_book")),
-		"scenario_label": String(scenario.get("name", "BASELINE BOOK")),
-		"contract_id": String(contract.get("id", "standard_filing")),
-		"contract_label": String(contract.get("short_label", "STANDARD")),
-		"doctrine_id": String(_campaign_state.chosen_milestone_id),
-		"doctrine_label": String(doctrine.get("label", "UNFILED ROOST")),
-		"hearing_choice_id": String(hearing.get("option_id", "unfiled")),
-		"hearing_choice_label": String(hearing.get("option_label", "UNFILED")),
-		"score": _campaign_state.probation_score,
-		"welfare": _campaign_state.average_welfare(),
-		"compliance": _campaign_state.average_compliance(),
-		"farmer_favor": _campaign_state.average_farmer_favor(),
-		"crack_rate_basis_points": _campaign_state.cumulative_crack_rate_basis_points(),
-		"mastered_pairs": int(mastery.get("mastered_count", 0)),
-		"passed": _campaign_state.outcome == CampaignStateScript.OUTCOME_PASSED,
-	})
-
-
-## A compact, derived epilogue for the organization itself. Endings already
-## settle the farmer and flock ledgers; this makes the lasting office change
-## legible without creating another save field or another management screen.
-func _campaign_future_snapshot(
-	ending: Dictionary,
-	leadership_record: Dictionary,
-	flock_epilogue: Array,
-) -> Dictionary:
-	var ending_id := StringName(ending.get("id", &""))
-	var title := "OFFICE FUTURE"
-	var value := "FILE REOPENS"
-	var detail := "The bureau remains operational, but the next rooster inherits every unresolved filing."
-	match ending_id:
-		&"farmer_favorite":
-			value = "QUOTAS EXPAND"
-			detail = "Farm Mutual adds capacity and a harder target. The clean deck becomes the new baseline."
-		&"benevolent_rooster":
-			value = "CARE ENDURES"
-			detail = "Recovery time and support stay in the operating plan, even after their cost enters the permanent record."
-		&"collective_bargaining":
-			value = "FLOCK HAS LEVERAGE"
-			detail = "The hens keep a voice in future rankings, credit filings, and working conditions."
-		&"late_objection":
-			value = "TRUST UNEARNED"
-			detail = "The ranking was contested, but the flock organizes without the rooster. Future petitions arrive unsigned."
-		&"probation_terminated":
-			value = "DESKS REMEMBER"
-			detail = "The badge changes hands, but the flock keeps the record of what happened under this rooster."
-		&"probationary_rooster":
-			value = "SCRUTINY RISES"
-			detail = "The bureau continues under a tighter review and an unfinished leadership file."
-		_:
-			if bool(ending.get("passed", false)):
-				value = "SENIOR ROOST OPENS"
-				detail = "This management record now shapes a larger office with more expensive consequences."
-	var leadership_title := String(leadership_record.get("title", "")).strip_edges()
-	if not leadership_title.is_empty():
-		detail += " Leadership record: %s." % leadership_title
-	if not flock_epilogue.is_empty() and flock_epilogue[0] is Dictionary:
-		var first_hen := flock_epilogue[0] as Dictionary
-		var worker_name := String(first_hen.get("worker_name", "")).strip_edges()
-		if not worker_name.is_empty():
-			detail += " %s will carry that consequence forward." % worker_name
-	return {
-		"title": title,
-		"value": value,
-		"detail": detail,
-	}
-
-
-func _campaign_market_forecast(visible: bool) -> Dictionary:
-	if _simulation == null:
-		return {"visible": false}
-	var briefing := _simulation.economic_briefing_snapshot()
-	var market := briefing.get("market", {}) as Dictionary
-	var current := market.get("current", {}) as Dictionary
-	var next := market.get("next", {}) as Dictionary
-	if market.is_empty() or current.is_empty():
-		return {"visible": false}
-	# Keep the campaign presentation bounded. The simulation remains the sole
-	# authority for market timing and prices; the report only receives the facts
-	# needed for one glance row plus its assistive explanation.
-	return {
-		"visible": visible,
-		"day": int(briefing.get("day", _simulation.day)),
-		"season_label": String(current.get("label", "BASELINE NEUTRAL BOOK")),
-		"season_short_label": String(current.get("short_label", "BASELINE BOOK")),
-		"days_remaining": int(market.get("current_days_remaining", 0)),
-		"cause": String(market.get("current_cause", current.get("summary", "Farm Mutual's filed calendar sets demand."))),
-		"certainty": String(market.get("forecast_certainty", "FILED CALENDAR")),
-		"uncertainty": String(market.get("forecast_uncertainty", "Individual file intake can still vary.")),
-		"opportunity_lane_id": String(market.get("opportunity_lane_id", "")),
-		"opportunity_lane_label": String(market.get("opportunity_lane_label", "FILES")),
-		"opportunity_demand_basis_points": int(market.get("opportunity_demand_basis_points", 0)),
-		"feed_spot_unit_price_cents": int(market.get("feed_spot_unit_price_cents", 0)),
-		"next_market_day": int(market.get("next_market_day", 0)),
-		"next_season_label": String(next.get("label", "BASELINE NEUTRAL BOOK")),
-		"next_season_short_label": String(next.get("short_label", "BASELINE BOOK")),
-		"next_opportunity_lane_label": String(market.get("next_opportunity_lane_label", "FILES")),
-		"next_opportunity_demand_basis_points": int(market.get("next_opportunity_demand_basis_points", 0)),
-		"next_feed_spot_unit_price_cents": int(market.get("next_feed_spot_unit_price_cents", 0)),
-	}
-
-
-func _compose_shift_continuity(day: int) -> Dictionary:
-	return ShiftContinuityScript.compose(
-		_last_workday_report, day, _simulation.quota_target,
-		CampaignStateScript.shift_chapter(day), _campaign_state.active_doctrine(), _personal_goal,
-	)
-
-
-func _campaign_presentation_snapshot(view: StringName) -> Dictionary:
-	if _campaign_senior_roost and _senior_roost_state != null and _senior_roost_state.is_active():
-		return _senior_presentation_snapshot(view)
-	var completed := int(_campaign_state.completed_shifts)
-	var campaign_day := clampi(completed + 1, 1, CampaignStateScript.CAMPAIGN_LENGTH)
-	var next_campaign_day := campaign_day
-	if view == &"between_shift":
-		campaign_day = clampi(completed, 1, CampaignStateScript.CAMPAIGN_LENGTH)
-		next_campaign_day = clampi(completed + 1, 1, CampaignStateScript.CAMPAIGN_LENGTH)
-	elif view == &"final":
-		campaign_day = clampi(completed, 1, CampaignStateScript.CAMPAIGN_LENGTH)
-		next_campaign_day = campaign_day
-	var objectives: Array[Dictionary] = _campaign_state.current_objectives()
-	var objective_lines: Array[String] = []
-	for objective in objectives:
-		objective_lines.append("- %s: %s" % [
-			String(objective.get("title", "Order")),
-			String(objective.get("description", "Awaiting a measurable target.")),
-		])
-	var next_objective := {
-		"title": (
-			"Day %d probation orders" % next_campaign_day
-			if not objectives.is_empty() else
-			"Probation file complete"
-		),
-		"description": (
-			"\n".join(objective_lines)
-			if not objective_lines.is_empty() else
-			"The permanent coop record is ready for final review."
-		),
-		"orders": objectives.duplicate(true),
-		"reward_score": 3,
-		"reward": "Complete all three orders for a +3 score bundle.",
-		"promotion_opportunity": CampaignStateScript.promotion_opportunity_for_reward(
-			_campaign_state.probation_score,
-			3,
-		),
-	}
-	if view == &"between_shift" and completed < CampaignStateScript.CAMPAIGN_LENGTH:
-		_shift_continuity = _compose_shift_continuity(next_campaign_day)
-		next_objective["title"] = _shift_continuity["title"]
-		next_objective["continuity"] = _shift_continuity["summary"]
-	var raw_milestones: Array = []
-	if completed == CampaignStateScript.MILESTONE_AFTER_SHIFT and view == &"between_shift":
-		raw_milestones = _campaign_state.milestone_catalog()
-	else:
-		raw_milestones = _campaign_state.available_milestone_choices()
-	var milestone_cards: Array[Dictionary] = []
-	for milestone in raw_milestones:
-		var doctrine := milestone.get("doctrine", {}) as Dictionary
-		milestone_cards.append({
-			"id": String(milestone.get("id", "")),
-			"title": String(milestone.get("title", "Milestone")),
-			"description": String(milestone.get("description", "Permanent probation benefit.")),
-			"effect": _milestone_effect_text(milestone.get("effects", {}) as Dictionary),
-			"doctrine": doctrine.duplicate(true),
-		})
-	var final_evaluation := _campaign_state.final_evaluation()
-	var safeguard_forecast := _campaign_state.probation_safeguard_forecast()
-	var challenge_contract: Dictionary = _campaign_state.challenge_contract_snapshot()
-	var active_doctrine: Dictionary = _campaign_state.active_doctrine()
-	var leadership_record := _simulation.leadership_record_snapshot()
-	var ending := _simulation.campaign_ending_snapshot(bool(final_evaluation.get("passed", false)))
-	var flock_epilogue: Array = _simulation.campaign_flock_epilogue()
-	var chapter := CampaignStateScript.shift_chapter(campaign_day)
-	var momentum_brief := _campaign_state.momentum_brief()
-	var replay_recommendation := _campaign_state.replay_recommendation()
-	var final_hearing := _simulation.final_hearing_snapshot()
-	var run_history := _career_run_archive.comparison()
-	var rival_coop := _simulation.rival_coop_snapshot(_campaign_state.probation_score, completed)
-	var legacy_title := String(active_doctrine.get(
-		"label",
-		leadership_record.get("title", "UNFILED ROOST"),
-	)).to_upper()
-	var legacy_detail := String(active_doctrine.get(
-		"summary",
-		leadership_record.get(
-			"description",
-			"The permanent record could not identify one consistent management style.",
-		),
-	))
-	var campaign_legacy := {
-		"title": legacy_title,
-		"detail": legacy_detail,
-		"doctrine_id": String(_campaign_state.chosen_milestone_id),
-		"leadership_id": String(leadership_record.get("id", "unfiled")),
-	}
-	var score_receipt := _campaign_state.latest_score_receipt()
-	var strategy_receipt := (
-		_campaign_strategy_receipt(completed)
-		if view in [&"between_shift", &"final"] else
-		{}
-	)
-	var hen_highlight := _campaign_hen_highlight(completed)
-	var final_message := String(final_evaluation.get("reason", _campaign_state.final_reason))
-	if view == &"final":
-		_first_session_funnel.note_ending(String(ending.get("id", "")))
-		final_message ="%s\n\n%s\n\nFARMER'S EVALUATION\n%s" % [
-			String(ending.get("coda", "The final ledger has been filed.")),
-			String(ending.get("consequence", "")),
-			final_message,
-		]
-		if StringName(leadership_record.get("id", &"unfiled")) != &"unfiled":
-			final_message += "\n\nLEADERSHIP RECORD  //  %s\n%s" % [
-				String(leadership_record.get("title", "UNFILED STYLE")),
-				String(leadership_record.get("description", "")),
-			]
-		var roads := ending.get("roads_not_taken", []) as Array
-		if not roads.is_empty():
-			final_message += "\n\nFILES THAT COULD HAVE CLOSED INSTEAD\n%s" % "\n".join(PackedStringArray(roads))
-	return {
-		"view": view,
-		"status": "SENIOR ROOST" if _campaign_senior_roost else "PROBATION",
-		"day": campaign_day,
-		"total_days": CampaignStateScript.CAMPAIGN_LENGTH,
-		"score": _campaign_state.probation_score,
-		"rank": CampaignStateScript.rank_display_name(_campaign_state.probation_rank),
-		"rank_progress": CampaignStateScript.rank_progress_for_score(
-			_campaign_state.probation_score,
-		),
-		"challenge_contract": challenge_contract,
-		"chapter": chapter,
-		"momentum_brief": momentum_brief,
-		"replay_recommendation": replay_recommendation,
-		"final_hearing": final_hearing,
-		"run_history": run_history,
-		"rival_coop": rival_coop,
-		"career_profile": _career_profile.duplicate(true),
-		"active_career_slot": String(_active_career_slot),
-		"campaign_legacy": campaign_legacy,
-		"flock_epilogue": flock_epilogue,
-		"campaign_future": _campaign_future_snapshot(ending, leadership_record, flock_epilogue),
-		"ledgers": [
-			{
-				"label": "Flock welfare",
-				"value": _campaign_state.average_welfare(),
-				"format": "percent",
-				"detail": "FIVE-SHIFT AVERAGE",
-			},
-			{
-				"label": "Coop obedience",
-				"value": _campaign_state.average_compliance(),
-				"format": "percent",
-				"detail": "FIVE-SHIFT AVERAGE",
-			},
-			{
-				"label": "Farmer favor",
-				"value": _campaign_state.average_farmer_favor(),
-				"format": "percent",
-				"detail": "$%.2f CREDIT HARVESTED" % (_campaign_state.total_credited_cents / 100.0),
-			},
-		],
-		"next_objective": next_objective,
-		"milestone_choices": milestone_cards,
-		"selected_milestone": String(_campaign_state.chosen_milestone_id),
-		"active_doctrine": active_doctrine,
-		"credit_memo": _simulation.last_credit_allocation.duplicate(true),
-		"score_receipt": score_receipt,
-		"strategy_receipt": strategy_receipt,
-		"market_forecast": _campaign_market_forecast(
-			view == &"between_shift"
-			and completed < CampaignStateScript.CAMPAIGN_LENGTH
-		),
-		"probation_safeguard_forecast": safeguard_forecast,
-		"hen_highlight": hen_highlight,
-		"leadership_record": leadership_record,
-		"ending": ending,
-		"staffing_planning_open": bool(
-			_simulation.snapshot().get("staffing_planning_open", false)
-		),
-		"passed": bool(final_evaluation.get("passed", false)),
-		"final_message": final_message,
-	}
-
-
-func _senior_mandate_target_text(metric: String, comparison: String, value: int) -> String:
-	var operator := "≥" if comparison == "minimum" else "≤"
-	if metric.ends_with("basis_points"):
-		return "%s %.1f%%" % [operator, float(value) / 100.0]
-	if metric.ends_with("_cents") or metric == "credited_cents":
-		return "%s $%.2f" % [operator, float(value) / 100.0]
-	return "%s %d" % [operator, value]
-
-
-func _senior_mandate_progress_lines(progress: Dictionary) -> Array[String]:
-	var lines: Array[String] = [
-		"%d / %d shifts · %d / %d targets met · %d quarterly checkpoint%s filed" % [
-			int(progress.get("shifts_recorded", 0)),
-			int(progress.get("shifts_target", 12)),
-			int(progress.get("objectives_met", 0)),
-			int(progress.get("objectives_total", 0)),
-			int(progress.get("quarter_checkpoints_filed", 0)),
-			"" if int(progress.get("quarter_checkpoints_filed", 0)) == 1 else "s",
-		],
-	]
-	for row_value in progress.get("objectives", []) as Array:
-		if not row_value is Dictionary:
-			continue
-		var row := row_value as Dictionary
-		lines.append("%s · %s  %s ACTUAL %s" % [
-			"MET" if bool(row.get("met", false)) else "NEEDS ACTION",
-			String(row.get("label", "BOARD TARGET")),
-			_senior_mandate_target_text(
-				String(row.get("metric", "")),
-				String(row.get("comparison", "minimum")),
-				int(row.get("target", 0)),
-			),
-			_senior_mandate_progress_value_text(
-				String(row.get("metric", "")),
-				int(row.get("actual", 0)),
-			),
-		])
-	var blocker := progress.get("largest_recoverable_blocker", {}) as Dictionary
-	if not blocker.is_empty():
-		lines.append("LARGEST RECOVERABLE BLOCKER · %s · gap %s" % [
-			String(blocker.get("label", "BOARD TARGET")),
-			_senior_mandate_progress_value_text(
-				String(blocker.get("metric", "")),
-				int(blocker.get("gap", 0)),
-			),
-		])
-	return lines
-
-
-func _senior_mandate_progress_value_text(metric: String, value: int) -> String:
-	if metric.ends_with("basis_points"):
-		return "%.1f%%" % (float(value) / 100.0)
-	if metric.ends_with("_cents") or metric == "credited_cents":
-		return "$%.2f" % (float(value) / 100.0)
-	return str(value)
-
-
-func _campaign_hen_highlight(completed_shift: int) -> Dictionary:
-	var report_day := int(_last_workday_report.get("day", 0))
-	var highlight_value: Variant = _last_workday_report.get("hen_highlight", {})
-	if report_day == completed_shift and highlight_value is Dictionary:
-		var highlight := highlight_value as Dictionary
-		if not highlight.is_empty():
-			return highlight.duplicate(true)
-	# Old session checkpoints already contain the closing pecking order, so they
-	# can still show a factual leader card without changing campaign save schema.
-	var raw_order: Variant = _last_workday_report.get("pecking_order", [])
-	var closing_order: Array = raw_order as Array if raw_order is Array else []
-	if closing_order.is_empty() and _simulation.last_pecking_order_day == completed_shift:
-		closing_order = _simulation.last_pecking_order
-	if report_day != 0 and report_day != completed_shift:
-		return {}
-	if closing_order.is_empty() or not closing_order[0] is Dictionary:
-		return {}
-	var row := closing_order[0] as Dictionary
-	var worker_name := String(row.get("worker_name", "A peckwork hen"))
-	var eggs := maxi(0, int(row.get("eggs", 0)))
-	var credit_cents := maxi(0, int(row.get("credit_cents", 0)))
-	return {
-		"version": 1,
-		"type": "ledger_leader",
-		"day": completed_shift,
-		"worker_id": int(row.get("worker_id", -1)),
-		"worker_name": worker_name,
-		"career_title": "PECKWORK HEN",
-		"relationship_label": "CLOSING LEADER",
-		"rank": maxi(1, int(row.get("rank", 1))),
-		"eggs": eggs,
-		"sound": maxi(0, int(row.get("sound", 0))),
-		"cracked": maxi(0, int(row.get("cracked", 0))),
-		"golden": maxi(0, int(row.get("golden", 0))),
-		"credit_cents": credit_cents,
-		"headline": "TODAY'S MODEL EMPLOYEE",
-		"body": (
-			"With every tray empty, employee number made %s #1. The ranking remained decisive."
-			% worker_name
-			if eggs == 0 else
-			"%s finished #1 with $%.2f in credited output. The farmer praised the system that happened to contain her."
-			% [worker_name, float(credit_cents) / 100.0]
-		),
-		"metric": "%d EGGS  //  %d SOUND  //  %d CRACKED  //  $%.2f CREDIT" % [
-			eggs,
-			maxi(0, int(row.get("sound", 0))),
-			maxi(0, int(row.get("cracked", 0))),
-			float(credit_cents) / 100.0,
-		],
-		"tone": "quality",
-	}
-
-
-func _milestone_effect_text(effects: Dictionary) -> String:
-	var lines: Array[String] = []
-	if effects.has("stress_gain_percent"):
-		lines.append("Stress gain %d%%" % int(effects["stress_gain_percent"]))
-	if effects.has("fatigue_gain_percent"):
-		lines.append("Fatigue gain %d%%" % int(effects["fatigue_gain_percent"]))
-	if effects.has("crack_risk_basis_points"):
-		lines.append("Crack risk %.1f%%" % (int(effects["crack_risk_basis_points"]) / 100.0))
-	if effects.has("egg_value_bonus_cents"):
-		lines.append("+$%.2f per egg" % (int(effects["egg_value_bonus_cents"]) / 100.0))
-	return "  /  ".join(lines)
-
-
-func _first_hen_prelude_pending() -> bool:
-	return (
-		_campaign_state != null
-		and int(_campaign_state.completed_shifts) == 0
-		and _campaign_review_stage == &"active"
-		and _simulation != null
-		and _simulation.day == 1
-		and _simulation.shift_phase == DepartmentSimulation.ShiftPhase.AWAITING_DIRECTIVE
-		and not bool(_first_clutch.get("dismissed", true))
-		and not bool(_first_clutch.get("completed", false))
-		and int(_first_clutch.get("target_worker_id", -1)) >= 0
-		and not bool(_first_clutch.get("inspected", false))
-	)
-
-
-func _first_hen_policy_context_active() -> bool:
-	return (
-		_campaign_state != null
-		and int(_campaign_state.completed_shifts) == 0
-		and _campaign_review_stage == &"active"
-		and _simulation != null
-		and _simulation.day == 1
-		and not bool(_first_clutch.get("dismissed", true))
-		and int(_first_clutch.get("target_worker_id", -1)) >= 0
-		and bool(_first_clutch.get("inspected", false))
-	)
-
-
-func _prime_first_hen_prelude() -> void:
-	var snapshot := _simulation.snapshot()
-	var featured_worker_id := FIRST_HEN_WORKER_ID
-	if _first_clutch_worker_snapshot(snapshot, featured_worker_id).is_empty():
-		featured_worker_id = -1
-		for worker_value in snapshot.get("workers", []):
-			var worker := worker_value as Dictionary
-			if _is_worker_employed(worker):
-				featured_worker_id = int(worker.get("id", -1))
-				break
-	if featured_worker_id < 0:
-		return
-	_first_clutch["target_worker_id"] = featured_worker_id
-
-
-func _present_first_hen_prelude() -> void:
-	if not _first_hen_prelude_pending():
-		return
-	var target_worker_id := int(_first_clutch.get("target_worker_id", FIRST_HEN_WORKER_ID))
-	var snapshot := _simulation.snapshot()
-	var worker := _first_clutch_worker_snapshot(snapshot, target_worker_id)
-	if worker.is_empty():
-		return
-	var target_name := String(worker.get("name", "Mabel"))
-	if _camera_controller != null:
-		var worker_view := _worker_views.get(target_worker_id) as ChickenView
-		if worker_view != null and is_instance_valid(worker_view):
-			worker_view.stage_at_workstation_for_introduction()
-			_camera_controller.focus_point(
-				worker_view.global_position + Vector3.UP * 0.82,
-				"%s // FIRST FILE" % target_name.to_upper(),
-				0.42,
-				FIRST_HEN_FOCUS_SIZE,
-			)
-			# Re-applied after the camera move, which reports "no hen selected".
-			_set_inspected_cubicle_cutaway(-1)
-	_refresh_first_clutch_ui(snapshot)
-	_update_guidance(snapshot)
-	_ticker_label.text = "%s is already at her desk. Open her file before choosing the flock policy." % target_name
-	_publish_web_diagnostic_state(snapshot)
-
-
-func _open_first_hen_file(worker_id: int, focus_camera: bool = true) -> void:
-	if not _first_hen_prelude_pending():
-		return
-	var target_worker_id := int(_first_clutch.get("target_worker_id", -1))
-	if worker_id != target_worker_id:
-		return
-	var snapshot := _simulation.snapshot()
-	var worker := _first_clutch_worker_snapshot(snapshot, target_worker_id)
-	if worker.is_empty():
-		return
-	_first_clutch["inspected"] = true
-	if StringName(worker.get("assigned_lane", &"auto")) == StringName(worker.get("specialty", &"")):
-		_first_clutch["specialty_routed"] = true
-	if (
-		int(worker.get("last_personnel_action_day", 0)) == _simulation.day
-		and StringName(worker.get("last_personnel_action", &"")) != &""
-	):
-		_first_clutch["checkin_filed"] = true
-		_first_clutch["checkin_worker_id"] = target_worker_id
-	_refresh_first_clutch_ui(snapshot)
-	_update_guidance(snapshot)
-	_save_campaign_checkpoint("first_hen_file_opened")
-	_publish_web_diagnostic_state(snapshot)
-	if focus_camera and _camera_controller != null:
-		_camera_controller.select_worker(target_worker_id, false)
-	if not bool(_first_clutch.get("route_first_lesson", false)):
-		_queue_character_dialogue(CharacterDialogueCatalogScript.opening_beat(_simulation.day))
-	_on_announcement_posted(
-		"%s'S FILE IS OPEN: choose the policy that will govern her desk and today's clutch."
-		% String(worker.get("name", "Mabel")).to_upper()
-	)
-	_simulation.announce_pending_decision()
-
-
-func _on_first_clutch_skip_rect_settled(_rect: Rect2) -> void:
-	if (
-		not OS.has_feature("web")
-		or bool(_first_clutch.get("dismissed", true))
-		or bool(_first_clutch.get("completed", false))
-	):
-		return
-	# This one-shot layout fact can arrive while Office itself is paused. Retain
-	# it immediately so the next browser request names the visible canvas target.
-	_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _on_first_clutch_skip_requested() -> void:
-	if bool(_first_clutch.get("dismissed", true)) or bool(_first_clutch.get("completed", false)):
-		return
-	_first_clutch["dismissed"] = true
-	_first_clutch_completion_generation += 1
-	_first_clutch_completion_hold_until_msec = 0
-	_ticker_label.text = "FIRST CLUTCH COACH FILED AWAY. Route files to matching specialties; Priority Peck a hen in the gold band [%s]." % _action_hint(PECK_ASSIST_ACTION)
-	var snapshot := _simulation.snapshot()
-	_refresh_first_clutch_ui(snapshot)
-	# The coach's Skip button may have owned GUI focus. Re-evaluate the live-floor
-	# context immediately so camera navigation resumes in the same interaction.
-	_refresh_floor_input_context()
-	_refresh_flockwatch_navigation(snapshot)
-	_update_guidance(snapshot)
-	_save_campaign_checkpoint("first_clutch_skipped")
-	_refresh_gameplay_pulse(snapshot)
-
-
-func _on_first_clutch_focus_requested(worker_id: int) -> void:
-	if _first_hen_prelude_pending():
-		_open_first_hen_file(worker_id)
-		return
-	if (
-		_camera_controller == null
-		or bool(_first_clutch.get("dismissed", true))
-		or worker_id != int(_first_clutch.get("target_worker_id", -1))
-		or _first_clutch_worker_snapshot(_simulation.snapshot(), worker_id).is_empty()
-	):
-		return
-	_set_flockwatch_open(false)
-	_camera_controller.select_worker(worker_id, false)
-	_ticker_label.text = "INDUCTION FILE RESTORED. Continue with this hen's live dossier."
-
-
-func _queue_campaign_checkpoint(reason: String) -> bool:
-	# Ordinary production can mutate several times in one visual beat. Marking it
-	# routine preserves a short quiet window while the hard maximum in the
-	# coordinator still bounds potential loss during continuous production.
-	if _should_bypass_campaign_title() and not _allow_automated_campaign_saves:
-		return true
-	if _campaign_state == null or _campaign_store == null:
-		return false
-	var was_dirty: bool = _checkpoint_coordinator.is_dirty()
-	_checkpoint_coordinator.mark_routine(reason)
-	if not was_dirty:
-		_publish_checkpoint_diagnostic()
-	return true
-
-
-func _save_campaign_checkpoint(reason: String) -> bool:
-	# Decisions, review transitions, onboarding safety points, and lifecycle exits
-	# remain immediate. Headless regressions and art-capture launches still bypass
-	# the player's native campaign unless a focused test supplies an isolated file.
-	if _should_bypass_campaign_title() and not _allow_automated_campaign_saves:
-		return true
-	if _campaign_state == null or _campaign_store == null:
-		return false
-	_checkpoint_coordinator.mark_immediate(reason)
-	return _flush_due_campaign_checkpoint()
-
-
-func _flush_due_campaign_checkpoint() -> bool:
-	var request: Dictionary = _checkpoint_coordinator.claim_due_save()
-	if request.is_empty():
-		return false
-	_publish_checkpoint_diagnostic()
-	var reason := String(request.get("reason", "unspecified"))
-	var saved := _write_campaign_checkpoint(reason)
-	_checkpoint_coordinator.complete_save(saved)
-	if saved:
-		_has_campaign_checkpoint_candidate = true
-		_has_verified_campaign_checkpoint = true
-		_checkpoint_last_error = ""
-		_checkpoint_last_saved_reason = reason
-		_checkpoint_last_saved_unix_msec = int(Time.get_unix_time_from_system() * 1000.0)
-	else:
-		_checkpoint_last_error = String(_campaign_store.last_error).strip_edges()
-	_publish_checkpoint_diagnostic()
-	return saved
-
-
-func _write_campaign_checkpoint(reason: String) -> bool:
-	var payload := {
-		"campaign": _campaign_state.to_dictionary(),
-		"simulation": _simulation.export_save_state(),
-		"senior_roost": _senior_roost_state.to_dictionary(),
-		"session": {
-			"review_stage": String(_campaign_review_stage),
-			"last_workday_report": _last_workday_report.duplicate(true),
-			"senior_roost": _senior_roost_state.is_active(),
-			"first_clutch": _first_clutch.duplicate(true),
-			"personal_goal": _personal_goal.duplicate(true),
-			"interface_context": _campaign_interface_context(),
-			"run_archive": _career_run_archive.entries(),
-			"current_run_id": _current_campaign_run_id,
-			"career_profile": _career_profile.duplicate(true),
-			"career_slot": String(_active_career_slot),
-		},
-	}
-	var metadata := {
-		"reason": reason,
-		"day": _simulation.day,
-		"completed_shifts": _campaign_state.completed_shifts,
-		"probation_score": _campaign_state.probation_score,
-		"probation_rank": String(_campaign_state.probation_rank),
-		"challenge_contract_id": String(_campaign_state.challenge_contract_id),
-		"review_stage": String(_campaign_review_stage),
-		"senior_years": _senior_roost_state.completed_years,
-		"roost_marks": _senior_roost_state.roost_marks,
-		"career_slot": String(_active_career_slot),
-		"career_identity_id": String(_career_profile.get("id", "open_nest")),
-	}
-	var safe_payload := _json_safe_variant(payload) as Dictionary
-	var safe_metadata := _json_safe_variant(metadata) as Dictionary
-	var saved := _campaign_store.save(safe_payload, safe_metadata)
-	if not saved:
-		push_warning("Campaign checkpoint failed (%s): %s" % [reason, _campaign_store.last_error])
-	return saved
-
-
-func _default_campaign_interface_context() -> Dictionary:
-	return {
-		"version": CAMPAIGN_INTERFACE_CONTEXT_VERSION,
-		"flockwatch_page_id": String(FlockwatchNavigation.PAGE_TODAY),
-		"show_all_filings": false,
-		"capital_filter_id": String(CapitalBlueprintModelScript.FILTER_READY),
-		"capital_facility_id": "",
-		"status_history_expanded": false,
-		"shift_help_expanded": false,
-		"desk_requisitions_expanded": false,
-		"commendations_expanded": false,
-		"economic_details_expanded": false,
-		"feed_offers_expanded": false,
-		"farmgate_mandate_expanded": false,
-		"farmgate_mandate_id": "farmer_pickup",
-		"flock_relations_cases_expanded": false,
-		"farmer_campaigns_expanded": false,
-		"inline_facilities_expanded": false,
-		"internship_program_expanded": false,
-	}
-
-
-func _campaign_interface_context() -> Dictionary:
-	var context := _default_campaign_interface_context()
-	if _flockwatch_navigation != null:
-		context["flockwatch_page_id"] = String(_flockwatch_navigation.current_page_id())
-		context["show_all_filings"] = _flockwatch_navigation.is_showing_all_filings()
-	if _capital_blueprint_ui != null:
-		context["capital_filter_id"] = String(
-			_capital_blueprint_ui.call("active_filter_id")
-		)
-		context["capital_facility_id"] = String(
-			_capital_blueprint_ui.call("selected_facility_id")
-		)
-	context["status_history_expanded"] = _status_history_expanded
-	if _shift_help_disclosure_toggle != null:
-		context["shift_help_expanded"] = _shift_help_disclosure_toggle.is_expanded()
-	if _upgrade_disclosure_toggle != null:
-		context["desk_requisitions_expanded"] = (
-			_upgrade_disclosure_toggle.is_expanded()
-		)
-	if _commendations_disclosure_toggle != null:
-		context["commendations_expanded"] = (
-			_commendations_disclosure_toggle.is_expanded()
-		)
-	if _economic_briefing_ui != null:
-		context["economic_details_expanded"] = bool(
-			_economic_briefing_ui.call("details_expanded")
-		)
-	if _staffing_ui != null:
-		var staffing_context: Dictionary = _staffing_ui.presentation_context()
-		for field: String in [
-			"feed_offers_expanded",
-			"farmgate_mandate_expanded",
-			"farmgate_mandate_id",
-			"flock_relations_cases_expanded",
-			"farmer_campaigns_expanded",
-			"inline_facilities_expanded",
-			"internship_program_expanded",
-		]:
-			context[field] = staffing_context.get(field, context.get(field))
-	return context
-
-
-func _validated_campaign_interface_context(value: Dictionary) -> Dictionary:
-	var context := _default_campaign_interface_context()
-	if value.has("version"):
-		if typeof(value.get("version")) != TYPE_INT:
-			return {"ok": false, "error": "session.interface_context.version must be an int"}
-		if int(value.get("version")) not in [1, CAMPAIGN_INTERFACE_CONTEXT_VERSION]:
-			return {"ok": false, "error": "session.interface_context.version is unsupported"}
-	for field: String in [
-		"show_all_filings",
-		"status_history_expanded",
-		"shift_help_expanded",
-		"desk_requisitions_expanded",
-		"commendations_expanded",
-		"economic_details_expanded",
-		"feed_offers_expanded",
-		"farmgate_mandate_expanded",
-		"flock_relations_cases_expanded",
-		"farmer_campaigns_expanded",
-		"inline_facilities_expanded",
-		"internship_program_expanded",
-	]:
-		if not value.has(field):
-			continue
-		if typeof(value.get(field)) != TYPE_BOOL:
-			return {
-				"ok": false,
-				"error": "session.interface_context.%s must be a bool" % field,
-			}
-		context[field] = bool(value.get(field))
-	for field: String in [
-		"flockwatch_page_id",
-		"capital_filter_id",
-		"capital_facility_id",
-		"farmgate_mandate_id",
-	]:
-		if not value.has(field):
-			continue
-		if typeof(value.get(field)) not in [TYPE_STRING, TYPE_STRING_NAME]:
-			return {
-				"ok": false,
-				"error": "session.interface_context.%s must be a string" % field,
-			}
-
-	var page_id := StringName(String(value.get(
-		"flockwatch_page_id",
-		FlockwatchNavigation.PAGE_TODAY,
-	)))
-	if page_id in FlockwatchNavigation.PAGE_ORDER:
-		context["flockwatch_page_id"] = String(page_id)
-	var filter_id := StringName(String(value.get(
-		"capital_filter_id",
-		CapitalBlueprintModelScript.FILTER_READY,
-	)))
-	if filter_id in CapitalBlueprintModelScript.FILTER_ORDER:
-		context["capital_filter_id"] = String(filter_id)
-	var facility_id := StringName(String(value.get("capital_facility_id", "")))
-	if facility_id == &"" or facility_id in CapitalBlueprintModelScript.FACILITY_ORDER:
-		context["capital_facility_id"] = String(facility_id)
-	var mandate_id := StringName(String(value.get(
-		"farmgate_mandate_id",
-		"farmer_pickup",
-	)))
-	if mandate_id in FarmgateDispatchUI.MANDATE_ORDER:
-		context["farmgate_mandate_id"] = String(mandate_id)
-	return {"ok": true, "error": "", "context": context}
-
-
-func _restore_campaign_interface_context(context: Dictionary) -> void:
-	var validated := _validated_campaign_interface_context(context)
-	var restored := (
-		validated.get("context", _default_campaign_interface_context()) as Dictionary
-	)
-	_applying_campaign_interface_context = true
-	# A restored selection needs its controls; fresh default files stay lazy.
-	if (
-		String(restored.get("capital_filter_id", "ready")) != String(CapitalBlueprintModelScript.FILTER_READY)
-		or not String(restored.get("capital_facility_id", "")).is_empty()
-	):
-		_build_capital_planning_surfaces()
-	if _flockwatch_navigation != null:
-		# Discovery belongs to the restored career, never to the disposable boot
-		# simulation or a previously shelved career in this process.
-		_flockwatch_navigation.reset_discovered_pages()
-		_flockwatch_navigation.set_show_all_filings(
-			bool(restored.get("show_all_filings", false))
-		)
-		var page_id := StringName(String(restored.get(
-			"flockwatch_page_id",
-			FlockwatchNavigation.PAGE_TODAY,
-		)))
-		if not _flockwatch_navigation.open_page(page_id):
-			_flockwatch_navigation.open_page(FlockwatchNavigation.PAGE_TODAY)
-	if _capital_blueprint_ui != null:
-		_capital_blueprint_ui.call("apply_snapshot", _simulation.snapshot())
-		var filter_id := StringName(String(restored.get(
-			"capital_filter_id",
-			CapitalBlueprintModelScript.FILTER_READY,
-		)))
-		_capital_blueprint_ui.call("set_filter", filter_id)
-		var facility_id := StringName(String(restored.get("capital_facility_id", "")))
-		var visible_ids: Array = _capital_blueprint_ui.call("visible_facility_ids")
-		if facility_id != &"" and facility_id in visible_ids:
-			_capital_blueprint_ui.call("select_facility", facility_id, false)
-	_on_status_history_toggled(bool(restored.get(
-		"status_history_expanded",
-		false,
-	)))
-	if _shift_help_disclosure_toggle != null:
-		_shift_help_disclosure_toggle.set_expanded(
-			bool(restored.get("shift_help_expanded", false))
-		)
-	if _upgrade_disclosure_toggle != null:
-		_upgrade_disclosure_toggle.set_expanded(
-			bool(restored.get("desk_requisitions_expanded", false))
-		)
-	if _commendations_disclosure_toggle != null:
-		_commendations_disclosure_toggle.set_expanded(
-			bool(restored.get("commendations_expanded", false))
-		)
-	if _economic_briefing_ui != null:
-		_economic_briefing_ui.call(
-			"set_details_expanded",
-			bool(restored.get("economic_details_expanded", false)),
-		)
-	var defaults := _default_campaign_interface_context()
-	for field: String in ["feed_offers_expanded", "farmgate_mandate_expanded", "farmgate_mandate_id",
-		"flock_relations_cases_expanded", "farmer_campaigns_expanded", "inline_facilities_expanded", "internship_program_expanded"]:
-		if restored.get(field) != defaults.get(field):
-			_build_staffing_surface()
-			break
-	if _staffing_ui != null:
-		_staffing_ui.restore_presentation_context(restored)
-	_applying_campaign_interface_context = false
-
-
-func _bounded_checkpoint_error(message: String) -> String:
-	return message.strip_edges().replace("\n", " ").replace("\r", " ").substr(0, CHECKPOINT_ERROR_LIMIT)
-
-
-func _publish_checkpoint_diagnostic() -> void:
-	if _simulation != null:
-		_publish_web_diagnostic_state(_simulation.snapshot(true))
-
-
-func _load_campaign_checkpoint() -> void:
-	_routing_assignment_undo.clear()
-	_tactical_route_planner.clear()
-	_clear_adaptive_route_recovery()
-	var candidates: Array[Dictionary] = _campaign_store.load_recovery_candidates()
-	if candidates.is_empty():
-		_has_campaign_checkpoint_candidate = false
-		_has_verified_campaign_checkpoint = false
-		_checkpoint_last_error = _bounded_checkpoint_error(
-			"No readable campaign checkpoint is available. %s" % _campaign_store.last_error
-		)
-		_show_campaign_title(false)
-		_set_campaign_modal_open(true)
-		_publish_economic_action_hold(
-			"CONTINUE",
-			"REVIEW RECOVERY",
-			"No readable campaign checkpoint is available. %s" % _campaign_store.last_error,
-			"Campaign continue",
-		)
-		_publish_checkpoint_diagnostic()
-		return
-	_has_campaign_checkpoint_candidate = true
-	var semantic_errors: Array[String] = []
-	var activated: Dictionary = {}
-	for envelope: Dictionary in candidates:
-		var staged := _stage_campaign_checkpoint(envelope)
-		if not bool(staged.get("ok", false)):
-			semantic_errors.append("%s: %s" % [
-				String(envelope.get("recovery_source", "candidate")),
-				String(staged.get("error", "composite validation failed")),
-			])
-			continue
-		if not _activate_staged_campaign_checkpoint(staged):
-			semantic_errors.append("%s: live simulation activation failed closed" % String(
-				envelope.get("recovery_source", "candidate")
-			))
-			continue
-		# Restored facts are a baseline, not new events. Activation emits a
-		# snapshot, so clear any transition beats inferred against the disposable
-		# boot simulation, then seed the dialogue observer from the verified live
-		# state before presenting the one authored return beat below.
-		if _character_dialogue_ui != null:
-			_character_dialogue_ui.clear_session()
-		_character_dialogue_previous_snapshot = _character_dialogue_projection(
-			_simulation.snapshot()
-		)
-		activated = staged
-		break
-	if activated.is_empty():
-		_has_campaign_checkpoint_candidate = false
-		_has_verified_campaign_checkpoint = false
-		_checkpoint_last_error = _bounded_checkpoint_error(
-			"No complete campaign, office, and Senior ledger passed validation%s."
-			% (" (%s)" % "; ".join(semantic_errors) if not semantic_errors.is_empty() else "")
-		)
-		_show_campaign_title(false)
-		_set_campaign_modal_open(true)
-		_publish_economic_action_hold(
-			"SAVE",
-			"REVIEW RECOVERY",
-			_checkpoint_last_error,
-			"Career recovery",
-		)
-		_publish_checkpoint_diagnostic()
-		return
-	var envelope := activated.get("envelope", {}) as Dictionary
-	_checkpoint_coordinator.discard_pending()
-	_has_campaign_checkpoint_candidate = true
-	_has_verified_campaign_checkpoint = true
-	_checkpoint_last_error = ""
-	_campaign_session_checkpoint_enabled = true
-	_first_session_funnel.begin_resume()
-	for unlock_value in _campaign_state.unlocked_feature_ids:
-		_simulation.apply_campaign_unlock(StringName(unlock_value))
-	_last_reviewed_day = _simulation.day
-	_reset_campaign_session_visuals()
-	_restore_campaign_interface_context(
-		activated.get("interface_context", {}) as Dictionary
-	)
-	var recovered_attention := _reconcile_orphaned_peck_assist_deliveries()
-	_reconcile_first_clutch_reinvestment_after_restore()
-	_restore_campaign_view()
-	var resumed_payload := _resume_dictionary(envelope.get("campaign"))
-	var resumed_metadata := _resume_dictionary(envelope.get("metadata"))
-	var resumed_session := _resume_dictionary(resumed_payload.get("session"))
-	var resumed_return_recap := _campaign_return_recap(
-		resumed_payload,
-		resumed_metadata,
-		resumed_session,
-	)
-	_arm_routing_return_cue(resumed_return_recap)
-	_update_guidance(_simulation.snapshot())
-	var resumed_offline_recap := _campaign_offline_recap(
-		_resume_integer(resumed_metadata.get("saved_at_unix"), 0),
-	)
-	_queue_character_dialogue(
-		CharacterDialogueCatalogScript.return_beat(
-			resumed_return_recap,
-			resumed_offline_recap,
-			_simulation.day,
-		)
-	)
-	if recovered_attention > 0:
-		_save_campaign_checkpoint("priority_peck_delivery_recovered")
-		_ticker_label.text = "RECOVERY LEDGER: %d clean assisted %s completed off-screen; attention restored." % [
-			recovered_attention,
-			("delivery" if recovered_attention == 1 else "deliveries"),
-		]
-	if bool(envelope.get("recovered_from_backup", false)):
-		_ticker_label.text = "%s RESTORED FROM RECOVERY COPY. The last valid coop ledger is active." % (
-			"SENIOR ROOST" if _campaign_senior_roost else "PROBATION"
-		)
-
-
-func _stage_campaign_checkpoint(envelope: Dictionary) -> Dictionary:
-	# Every component is decoded into disposable staging objects first. A candidate
-	# can therefore fail Campaign, simulation, Senior, or session validation without
-	# touching the currently playable Office state.
-	var payload_value: Variant = envelope.get("campaign", {})
-	if not payload_value is Dictionary:
-		return {"ok": false, "error": "campaign payload is not a Dictionary"}
-	var payload := payload_value as Dictionary
-	var campaign_data_value: Variant = payload.get("campaign", {})
-	var simulation_data_value: Variant = payload.get("simulation", {})
-	if not campaign_data_value is Dictionary:
-		return {"ok": false, "error": "probation ledger is not a Dictionary"}
-	if not simulation_data_value is Dictionary:
-		return {"ok": false, "error": "office simulation is not a Dictionary"}
-	var restored_campaign = CampaignStateScript.from_dictionary(
-		campaign_data_value as Dictionary
-	)
-	if restored_campaign == null:
-		return {"ok": false, "error": "probation ledger failed semantic validation"}
-	var staged_simulation := DepartmentSimulation.new(1701, INITIAL_CAMPAIGN_STAFF)
-	if not staged_simulation.restore_save_state(simulation_data_value as Dictionary):
-		return {"ok": false, "error": "office simulation failed semantic validation"}
-
-	var session_value: Variant = payload.get("session", {})
-	if not session_value is Dictionary:
-		return {"ok": false, "error": "session ledger is not a Dictionary"}
-	var session := session_value as Dictionary
-	if session.has("senior_roost") and typeof(session.get("senior_roost")) != TYPE_BOOL:
-		return {"ok": false, "error": "session.senior_roost must be a bool"}
-	var last_report_value: Variant = session.get("last_workday_report", {})
-	if not last_report_value is Dictionary:
-		return {"ok": false, "error": "session.last_workday_report is not a Dictionary"}
-	var first_clutch_value: Variant = session.get("first_clutch", {})
-	if session.has("first_clutch") and not first_clutch_value is Dictionary:
-		return {"ok": false, "error": "session.first_clutch is not a Dictionary"}
-	var interface_context_value: Variant = session.get("interface_context", {})
-	if session.has("interface_context") and not interface_context_value is Dictionary:
-		return {"ok": false, "error": "session.interface_context is not a Dictionary"}
-	var interface_context_validation := _validated_campaign_interface_context(
-		interface_context_value as Dictionary
-	)
-	if not bool(interface_context_validation.get("ok", false)):
-		return {
-			"ok": false,
-			"error": String(interface_context_validation.get(
-				"error",
-				"session.interface_context failed validation",
-			)),
-		}
-	var staged_run_archive = CareerRunArchiveScript.new()
-	if not staged_run_archive.restore(session.get("run_archive", [])):
-		return {"ok": false, "error": "session.run_archive failed validation"}
-	var current_run_id_value: Variant = session.get("current_run_id", "")
-	if typeof(current_run_id_value) not in [TYPE_STRING, TYPE_STRING_NAME]:
-		return {"ok": false, "error": "session.current_run_id must be a string"}
-	var current_run_id := String(current_run_id_value).strip_edges()
-	if current_run_id.length() > 120 or "\n" in current_run_id or "\r" in current_run_id:
-		return {"ok": false, "error": "session.current_run_id is outside supported limits"}
-	if current_run_id.is_empty():
-		current_run_id = _legacy_campaign_run_id(
-			restored_campaign,
-			simulation_data_value as Dictionary,
-		)
-	var career_profile := CareerPortfolioStoreScript.normalize_profile(
-		session.get("career_profile", _career_profile)
-	)
-	var review_stage_value: Variant = session.get("review_stage", "active")
-	if typeof(review_stage_value) not in [TYPE_STRING, TYPE_STRING_NAME]:
-		return {"ok": false, "error": "session.review_stage must be a string"}
-	var review_stage := StringName(String(review_stage_value))
-	var allowed_review_stages: Array[StringName] = [
-		&"active", &"farmer", &"credit", &"probation", &"contract_board",
-		&"final", &"senior_quarter", &"senior_annual",
-	]
-	if review_stage not in allowed_review_stages:
-		return {"ok": false, "error": "session.review_stage is unsupported"}
-
-	var senior_data_value: Variant = payload.get("senior_roost", {})
-	if payload.has("senior_roost") and not senior_data_value is Dictionary:
-		return {"ok": false, "error": "Senior Roost ledger is not a Dictionary"}
-	var restored_senior = null
-	var migrated_legacy_senior := false
-	if senior_data_value is Dictionary and not (senior_data_value as Dictionary).is_empty():
-		restored_senior = SeniorRoostStateScript.from_dictionary(
-			senior_data_value as Dictionary
-		)
-		if restored_senior == null:
-			return {"ok": false, "error": "Senior Roost ledger failed semantic validation"}
-	else:
-		restored_senior = SeniorRoostStateScript.new()
-		if bool(session.get("senior_roost", false)):
-			var legacy_last_report := last_report_value as Dictionary
-			if not restored_senior.begin(
-				int(legacy_last_report.get("day", maxi(0, staged_simulation.day - 1))),
-				staged_simulation.snapshot(),
-			):
-				return {"ok": false, "error": "legacy Senior Roost migration failed"}
-			migrated_legacy_senior = true
-			review_stage = &"senior_quarter"
-	var senior_active: bool = bool(restored_senior.is_active())
-	if not senior_active and review_stage in [&"senior_quarter", &"senior_annual"]:
-		review_stage = &"active"
-	var first_clutch_data := (
-		(first_clutch_value as Dictionary).duplicate(true)
-		if first_clutch_value is Dictionary else
-		{}
-	)
-	return {
-		"ok": true,
-		"error": "",
-		"envelope": envelope.duplicate(true),
-		"campaign_state": restored_campaign,
-		"simulation_data": (simulation_data_value as Dictionary).duplicate(true),
-		"senior_state": restored_senior,
-		"review_stage": review_stage,
-		"last_workday_report": (last_report_value as Dictionary).duplicate(true),
-		"senior_active": senior_active,
-		"migrated_legacy_senior": migrated_legacy_senior,
-		"interface_context": (
-			interface_context_validation.get("context", {}) as Dictionary
-		).duplicate(true),
-		"first_clutch": _normalize_first_clutch_state(
-			first_clutch_data,
-			not session.has("first_clutch"),
-		),
-		"personal_goal": PersonalShiftGoal.reconcile(session.get("personal_goal", {}), staged_simulation.day, staged_simulation.quota_target, last_report_value as Dictionary),
-		"run_archive": staged_run_archive,
-		"current_run_id": current_run_id,
-		"career_profile": career_profile,
-	}
-
-
-func _activate_staged_campaign_checkpoint(staged: Dictionary) -> bool:
-	var simulation_data := staged.get("simulation_data", {}) as Dictionary
-	if not _simulation.restore_save_state(simulation_data):
-		return false
-	_campaign_state = staged.get("campaign_state")
-	_senior_roost_state = staged.get("senior_state")
-	_campaign_review_stage = StringName(staged.get("review_stage", &"active"))
-	_last_workday_report = (
-		staged.get("last_workday_report", {}) as Dictionary
-	).duplicate(true)
-	_campaign_senior_roost = bool(staged.get("senior_active", false))
-	_first_clutch = (staged.get("first_clutch", {}) as Dictionary).duplicate(true)
-	_personal_goal = PersonalShiftGoal.normalize(staged.get("personal_goal", {}))
-	_career_run_archive = staged.get("run_archive", CareerRunArchiveScript.new())
-	_current_campaign_run_id = String(staged.get("current_run_id", ""))
-	_career_profile = (
-		staged.get("career_profile", _career_profile) as Dictionary
-	).duplicate(true)
-	if _office_storytelling != null:
-		_office_storytelling.apply_career_profile(_career_profile)
-		_office_storytelling.apply_scenario_mastery(_career_run_archive.comparison())
-	return true
-
-
-func _restore_campaign_view() -> void:
-	match _campaign_review_stage:
-		&"farmer":
-			_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
-			_set_campaign_modal_open(false)
-			if _last_workday_report.is_empty():
-				if _campaign_senior_roost:
-					_show_senior_roost_report("senior_restore_missing_farmer_report")
-				else:
-					_campaign_review_stage = &"probation"
-					_campaign_ui.show_between_shift_report(_campaign_presentation_snapshot(&"between_shift"))
-					_set_campaign_modal_open(true)
-			else:
-				_show_farmer_review(_last_workday_report, false)
-		&"probation":
-			_campaign_ui.show_between_shift_report(_campaign_presentation_snapshot(&"between_shift"))
-			_set_campaign_modal_open(true)
-		&"contract_board":
-			var board := _simulation.market_contract_board_status()
-			if not bool(board.get("unlocked", false)):
-				_campaign_review_stage = &"probation"
-				_campaign_ui.show_between_shift_report(_campaign_presentation_snapshot(&"between_shift"))
-			else:
-				_campaign_ui.show_contract_board(_simulation.snapshot())
-			_set_campaign_modal_open(true)
-		&"senior_quarter", &"senior_annual":
-			_campaign_ui.show_between_shift_report(_senior_presentation_snapshot(&"between_shift"))
-			_set_campaign_modal_open(true)
-		&"credit":
-			_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
-			_set_campaign_modal_open(false)
-			var pending := _simulation.pending_decision_snapshot()
-			if StringName(pending.get("kind", &"")) in [&"credit_allocation", &"major_event"]:
-				_simulation.announce_pending_decision()
-			else:
-				_advance_after_closing_credit()
-		&"final":
-			_campaign_ui.show_final_review(_campaign_presentation_snapshot(&"final"))
-			_set_campaign_modal_open(true)
-		_:
-			_campaign_review_stage = &"active"
-			_campaign_ui.show_active_campaign(_campaign_presentation_snapshot(&"active"))
-			_set_campaign_modal_open(false)
-			if _first_hen_prelude_pending():
-				_present_first_hen_prelude()
-			elif _simulation.shift_phase in [DepartmentSimulation.ShiftPhase.AWAITING_DIRECTIVE, DepartmentSimulation.ShiftPhase.AWAITING_INCIDENT]:
-				_simulation.announce_pending_decision()
-			else:
-				_ticker_label.text = "%s RESTORED. The shift is paused at %s." % [
-					"SENIOR ROOST" if _campaign_senior_roost else "PROBATION",
-					String(_simulation.snapshot().get("time_label", "the saved time")),
-				]
-	_update_campaign_objectives_label()
-	if not bool(_first_clutch.get("route_first_lesson", false)):
-		_present_first_clutch_reinvestment()
-
-
 func _reset_campaign_session_visuals() -> void:
-	_first_reward_ready_msec = 0
 	_clock.set_speed(0)
 	_clear_adaptive_route_recovery()
 	_routing_return_cue.clear()
 	_last_routing_return_cue_dismissal.clear()
 	if _routing_ui != null:
 		_routing_ui.reset_return_cue_focus_state()
-	# A genuinely new or restored career establishes its existing archive without
-	# replaying old commendation fanfare. Later permanent source changes are the
-	# only events that produce a new-stamp notice.
-	_commendations_seeded = false
-	_known_commendation_ids.clear()
-	_commendations_source_fingerprint = -1
 	_feed_party_active = false
 	_feed_party_release_scheduled = false
 	_feed_party_arrivals.clear()
 	_feed_party_returns.clear()
 	if _feed_party_station != null:
 		_feed_party_station.visible = false
-	_decision_host.visible = false
-	_day_review_scrim.visible = false
+	if _decision_host != null:
+		_decision_host.visible = false
+	if _day_review_scrim != null:
+		_day_review_scrim.visible = false
 	_active_decision.clear()
 	_selected_decision_option = &""
 	_decision_restore_farmer_review = false
@@ -11021,469 +7109,6 @@ func _reconcile_orphaned_peck_assist_deliveries() -> int:
 	return recovered
 
 
-func _campaign_live_metrics(snapshot: Dictionary) -> Dictionary:
-	var eggs := maxi(0, int(snapshot.get("eggs_today", 0)))
-	var quota := maxi(1, int(snapshot.get("quota_target", 1)))
-	var cracked := maxi(0, int(snapshot.get("cracked_today", 0)))
-	var rework_cursor: int = (
-		_senior_roost_state.last_rework_total_created
-		if _campaign_senior_roost and _senior_roost_state != null else
-		_campaign_state.last_source_rework_total()
-	)
-	var welfare_total := 0
-	var welfare_count := 0
-	for worker_value in snapshot.get("workers", []):
-		var worker := worker_value as Dictionary
-		if not _is_worker_employed(worker):
-			continue
-		welfare_total += clampi(
-			roundi(float(worker.get("morale", 0.0))) + 20
-			- roundi(float(worker.get("stress", 0.0)) / 3.0)
-			- roundi(float(worker.get("fatigue", 0.0)) / 5.0),
-			0,
-			100,
-		)
-		welfare_count += 1
-	return {
-		"eggs": eggs,
-		"quota": quota,
-		"quota_met": 1 if eggs >= quota else 0,
-		"cracked": cracked,
-		"crack_rate_basis_points": roundi(
-			float(cracked)
-			/ maxf(1.0, float(eggs)) * 10000.0
-		),
-		"welfare": roundi(float(welfare_total) / float(maxi(1, welfare_count))),
-		"compliance": roundi(float(snapshot.get("compliance", 0.0))),
-		"farmer_favor": roundi(float(snapshot.get("executive_confidence", 0.0))),
-		"overdue_files": int(snapshot.get(
-			"overdue_claims",
-			(snapshot.get("routing", {}) as Dictionary).get("overdue_total", 0),
-		)),
-		"rework": maxi(
-			0,
-			int(snapshot.get("rework_total_created", 0))
-			- rework_cursor,
-		),
-		"credited_cents": maxi(0, int(snapshot.get("credited_today_cents", 0))),
-		"wage_arrears_cents": maxi(0, int(snapshot.get("wage_arrears_cents", 0))),
-		"closing_fund_cents": maxi(0, int(snapshot.get("revenue_cents", 0))),
-	}
-
-
-func _campaign_objective_measure_text(
-	metric: StringName,
-	comparison: StringName,
-	actual: int,
-	target: int,
-	eggs_today: int
-) -> String:
-	match metric:
-		&"eggs":
-			return "%d/%d EGGS" % [actual, target]
-		&"crack_rate_basis_points":
-			return "%s/%.1f%% CAP" % [
-				"PEND" if eggs_today == 0 else "%.1f%%" % (float(actual) / 100.0),
-				float(target) / 100.0,
-			]
-		&"quota_met":
-			return "MET" if actual == 1 else "OPEN"
-		&"quota_shifts":
-			return "%d/%d SHIFTS" % [actual, target]
-		&"quarter_score":
-			return "%d/%d FLOOR" % [actual, target]
-		&"welfare", &"compliance", &"farmer_favor":
-			return "%d/%d%% FLOOR" % [actual, target]
-		_:
-			return "%d/%d %s" % [actual, target, "CAP" if comparison == &"maximum" else "FLOOR"]
-
-
-func _campaign_objective_short_label(metric: StringName) -> String:
-	match metric:
-		&"eggs": return "CLUTCH"
-		&"crack_rate_basis_points": return "SHELLS"
-		&"quota_met": return "QUOTA"
-		&"quota_shifts": return "QUOTA"
-		&"quarter_score": return "STANDING"
-		&"welfare", &"average_welfare": return "WELFARE"
-		&"probation_score": return "SCORE"
-		&"compliance": return "OBEDIENCE"
-		&"farmer_favor": return "FAVOR"
-		&"overdue_files": return "OVERDUE"
-		&"rework": return "REWORK"
-		_: return String(metric).replace("_", " ").to_upper()
-
-
-func _campaign_objective_icon(metric: StringName) -> StringName:
-	match metric:
-		&"eggs", &"quota_met", &"quota_shifts": return &"egg"
-		&"welfare", &"average_welfare": return &"flock"
-		&"crack_rate_basis_points", &"compliance": return &"shield"
-		&"farmer_favor": return &"cash"
-		&"overdue_files", &"rework": return &"files"
-		_: return &"goal"
-
-
-func _senior_career_forecast(snapshot: Dictionary = {}) -> Dictionary:
-	## Keep the forecast scoped to the playable Senior floor. At farmer, credit,
-	## policy, and annual gates the recorded review owns the truth instead, which
-	## also prevents a closing shift from being projected a second time.
-	if (
-		not _campaign_senior_roost
-		or _senior_roost_state == null
-		or _senior_roost_state.status != SeniorRoostStateScript.STATUS_ACTIVE
-		or _campaign_review_stage != &"active"
-	):
-		return {"visible": false}
-	var active_snapshot := snapshot if not snapshot.is_empty() else _simulation.snapshot()
-	var forecast: Dictionary = _senior_roost_state.current_career_forecast(
-		_campaign_live_metrics(active_snapshot)
-	)
-	if forecast.is_empty():
-		return {"visible": false}
-	forecast["annual_mandate_progress"] = _senior_roost_state.current_annual_mandate_progress(
-		_campaign_live_metrics(active_snapshot)
-	)
-	forecast["visible"] = true
-	return forecast
-
-
-func _apply_senior_career_forecast_label(forecast: Dictionary) -> void:
-	var projected_score := int(forecast.get("projected_score", 0))
-	var score_max := maxi(1, int(forecast.get("score_max", 100)))
-	var projected_marks := maxi(0, int(forecast.get("projected_marks", 0)))
-	var next_threshold := int(forecast.get("next_mark_threshold", -1))
-	var next_copy := (
-		"  /  NEXT %d" % next_threshold
-		if next_threshold >= 0 else
-		"  /  TOP MARK TIER"
-	)
-	var lines: Array[String] = [
-		"IF FILED NOW  /  %d / %d  /  +%d MARK%s%s" % [
-			projected_score,
-			score_max,
-			projected_marks,
-			"" if projected_marks == 1 else "S",
-			next_copy,
-		],
-	]
-	var largest := forecast.get("largest_recoverable_component", {}) as Dictionary
-	if largest.is_empty():
-		lines.append("FULL CREDIT  /  NO RECOVERABLE SENIOR POINTS")
-	else:
-		lines.append("RECOVERABLE  /  %s  /  +%d" % [
-			String(largest.get("label", "SENIOR STANDING")),
-			int(largest.get("recoverable_points", 0)),
-		])
-		lines.append(String(largest.get("cause", "The closing ledger still has recoverable points.")))
-	var mandate_progress := forecast.get("annual_mandate_progress", {}) as Dictionary
-	if not mandate_progress.is_empty():
-		lines.append("YEAR BOOK  /  %d / %d SHIFTS  /  %d / %d TARGETS" % [
-			int(mandate_progress.get("shifts_recorded", 0)),
-			int(mandate_progress.get("shifts_target", 12)),
-			int(mandate_progress.get("objectives_met", 0)),
-			int(mandate_progress.get("objectives_total", 0)),
-		])
-		var mandate_blocker := mandate_progress.get("largest_recoverable_blocker", {}) as Dictionary
-		if not mandate_blocker.is_empty():
-			lines.append("BOARD BLOCKER  /  %s  /  %s ACTUAL %s" % [
-				String(mandate_blocker.get("label", "ANNUAL TARGET")),
-				_senior_mandate_target_text(
-					String(mandate_blocker.get("metric", "")),
-					String(mandate_blocker.get("comparison", "minimum")),
-					int(mandate_blocker.get("target", 0)),
-				),
-				_senior_mandate_progress_value_text(
-					String(mandate_blocker.get("metric", "")),
-					int(mandate_blocker.get("actual", 0)),
-				),
-			])
-	_campaign_objectives_label.text = "\n".join(lines)
-	_campaign_objectives_label.set_meta("career_forecast_visible", true)
-	_campaign_objectives_label.set_meta("career_forecast_score", projected_score)
-	_campaign_objectives_label.set_meta("career_forecast_marks", projected_marks)
-
-	var tooltip_lines: Array[String] = [
-		"SENIOR CAREER FORECAST  //  IF FILED NOW",
-		"Projected score %d / %d  //  +%d Roost Mark%s" % [
-			projected_score,
-			score_max,
-			projected_marks,
-			"" if projected_marks == 1 else "s",
-		],
-	]
-	if next_threshold >= 0:
-		tooltip_lines.append("Next mark tier: %d (%d points away)." % [
-			next_threshold,
-			int(forecast.get("points_to_next_mark", 0)),
-		])
-	else:
-		tooltip_lines.append("The projected quarter is already in the three-mark tier.")
-	for component_value in forecast.get("components", []):
-		var component := component_value as Dictionary
-		tooltip_lines.append("%s  //  %d / %d\n%s" % [
-			String(component.get("label", "SENIOR COMPONENT")),
-			int(component.get("score", 0)),
-			int(component.get("max_score", 0)),
-			String(component.get("cause", "Filed against the closing ledger.")),
-		])
-	if not mandate_progress.is_empty():
-		tooltip_lines.append(
-			"ANNUAL BOARD MANDATE\n" + "\n".join(
-				_senior_mandate_progress_lines(mandate_progress)
-			)
-		)
-	tooltip_lines.append("Live measures can still move until the quarter is filed.")
-	_campaign_objectives_label.tooltip_text = "\n\n".join(tooltip_lines)
-
-
-func _update_probation_safeguard_label() -> void:
-	if _campaign_safeguards_label == null or _campaign_state == null:
-		return
-	if _campaign_senior_roost:
-		_campaign_safeguards_label.visible = false
-		if _campaign_safeguard_glance != null:
-			_flockwatch_glance_tile(_campaign_safeguard_glance).visible = false
-		return
-	var forecast: Dictionary = _campaign_state.probation_safeguard_forecast()
-	var criteria := forecast.get("criteria", []) as Array
-	_campaign_safeguards_label.visible = false
-	if _campaign_safeguard_glance != null:
-		_flockwatch_glance_tile(_campaign_safeguard_glance).visible = not criteria.is_empty()
-	if criteria.is_empty():
-		return
-	var pass_count := int(forecast.get("pass_count", 0))
-	var completed := int(forecast.get("completed_shifts", 0))
-	var required := int(forecast.get("required_shifts", CampaignStateScript.CAMPAIGN_LENGTH))
-	var all_pass := bool(forecast.get("all_pass", false))
-	var challenge_contract: Dictionary = _campaign_state.challenge_contract_snapshot()
-	var challenge_label := String(challenge_contract.get(
-		"short_label",
-		challenge_contract.get("label", "STANDARD FILING"),
-	)).strip_edges().to_upper()
-	var blocker := forecast.get("largest_recoverable_blocker", {}) as Dictionary
-	if blocker.is_empty() and not all_pass:
-		for row_value: Variant in criteria:
-			if row_value is Dictionary and not bool((row_value as Dictionary).get("pass", false)):
-				blocker = (row_value as Dictionary).duplicate(true)
-				break
-	var status_copy := "ON TRACK"
-	if not all_pass and not blocker.is_empty():
-		var compact_gap := _probation_safeguard_office_gap_text(blocker)
-		compact_gap = compact_gap.replace(" POINTS", "").replace(" POINT", "").replace(" PTS", "")
-		status_copy = "RISK %s %s" % [
-			String(blocker.get("label", "SAFEGUARD")).to_upper(),
-			compact_gap,
-		]
-	_campaign_safeguards_label.text = (
-		"%s · SAFE %d/%d · SHIFTS %d/%d · %s" % [
-			challenge_label,
-			pass_count,
-			criteria.size(),
-			completed,
-			required,
-			status_copy,
-		]
-	)
-	_set_hud_font_color(
-		_campaign_safeguards_label,
-		Color("a7dbc9") if all_pass else Color("f0aa95"),
-	)
-	var tooltip_lines: Array[String] = [
-		"%s  //  PROBATION FINAL TERMS  //  EXACT THRESHOLDS" % challenge_label,
-		String(challenge_contract.get("description", "The selected filing standard remains permanent for this career.")),
-		"The file passes only after five shifts and only when all five rows pass.",
-	]
-	for row_value: Variant in criteria:
-		if not row_value is Dictionary:
-			continue
-		var row := row_value as Dictionary
-		var metric := String(row.get("metric", ""))
-		var comparison := String(row.get("comparison", "minimum"))
-		tooltip_lines.append("%s  //  %s  //  %s %s %s  //  %s" % [
-			"PASS" if bool(row.get("pass", false)) else "AT RISK",
-			String(row.get("label", "SAFEGUARD")).to_upper(),
-			_probation_safeguard_office_value_text(metric, int(row.get("projected_value", 0))),
-			">=" if comparison == "minimum" else "<=",
-			_probation_safeguard_office_value_text(metric, int(row.get("target", 0))),
-			_probation_safeguard_office_gap_text(row),
-		])
-	_campaign_safeguards_label.tooltip_text = "\n".join(tooltip_lines)
-	_campaign_safeguards_label.set_meta(
-		"accessible_text",
-		"%s\n%s" % [
-			_campaign_safeguards_label.text,
-			_campaign_safeguards_label.tooltip_text,
-		],
-	)
-	if _campaign_safeguard_glance != null:
-		var glance_status := "READY FOR REVIEW"
-		if not all_pass and not blocker.is_empty():
-			var glance_gap := absi(int(blocker.get("signed_gap", 0)))
-			var glance_gap_text := str(glance_gap)
-			if StringName(blocker.get("metric", &"")) == &"crack_rate_basis_points":
-				glance_gap_text = "%.1f PTS" % (float(glance_gap) / 100.0)
-			glance_status = "%s NEEDS %s" % [
-				_campaign_objective_short_label(StringName(blocker.get("metric", &""))),
-				glance_gap_text,
-			]
-		_campaign_safeguard_glance.text = "%d / %d SAFE\n%s" % [
-			pass_count,
-			criteria.size(),
-			glance_status,
-		]
-		_campaign_safeguard_glance.tooltip_text = _campaign_safeguards_label.tooltip_text
-		_flockwatch_glance_tile(_campaign_safeguard_glance).tooltip_text = (
-			_campaign_safeguards_label.tooltip_text
-		)
-		_campaign_safeguard_glance.set_meta(
-			"accessible_text",
-			"%s\nSAFEGUARD\n%s" % [
-				_campaign_safeguard_glance.text,
-				String(_campaign_safeguards_label.get_meta("accessible_text", "")),
-			],
-		)
-		_set_hud_font_color(
-			_campaign_safeguard_glance,
-			Color("a7dbc9") if all_pass else Color("f0aa95"),
-		)
-		_set_flockwatch_glance_icon(
-			_campaign_safeguard_glance,
-			&"shield",
-			Color("a7dbc9") if all_pass else Color("f0aa95"),
-		)
-	_campaign_safeguards_label.set_meta("safeguards_pass", pass_count)
-	_campaign_safeguards_label.set_meta("safeguards_total", criteria.size())
-	_campaign_safeguards_label.set_meta(
-		"challenge_contract_id",
-		String(challenge_contract.get("id", CampaignStateScript.CHALLENGE_STANDARD_FILING)),
-	)
-	_campaign_safeguards_label.set_meta(
-		"largest_blocker_id",
-		String(blocker.get("id", "")),
-	)
-
-
-func _probation_safeguard_office_value_text(metric: String, value: int) -> String:
-	if metric == "crack_rate_basis_points":
-		return "%.2f%%" % (float(value) / 100.0)
-	return str(value)
-
-
-func _probation_safeguard_office_gap_text(row: Dictionary) -> String:
-	var gap := int(row.get("signed_gap", 0))
-	if String(row.get("metric", "")) == "crack_rate_basis_points":
-		return "%s%.2f PTS" % ["+" if gap > 0 else "", float(gap) / 100.0]
-	return "%s%d POINT%s" % [
-		"+" if gap > 0 else "",
-		gap,
-		"" if absi(gap) == 1 else "S",
-	]
-
-
-## Wrappers: the implementation lives in OfficeCampaignOrdersPresenter (office_campaign_orders_presenter.gd).
-
-func _update_campaign_objectives_label(snapshot: Dictionary = {}) -> void:
-	_campaign_orders._update_campaign_objectives_label(snapshot)
-
-
-func _record_campaign_order_cause_receipts(before_snapshot: Dictionary, after_snapshot: Dictionary, cause_label: String, cause_kind: StringName, event_label: String = "", source: Dictionary = {}) -> int:
-	return _campaign_orders._record_campaign_order_cause_receipts(before_snapshot, after_snapshot, cause_label, cause_kind, event_label, source)
-
-
-func _campaign_order_cause_source_available(receipt: Dictionary) -> bool:
-	return _campaign_orders._campaign_order_cause_source_available(receipt)
-
-
-func _activate_campaign_order_cause_source(glance: Label) -> bool:
-	return _campaign_orders._activate_campaign_order_cause_source(glance)
-
-
-func _on_campaign_order_glance_focus_changed(glance: Label, focused: bool) -> void:
-	_campaign_orders._on_campaign_order_glance_focus_changed(glance, focused)
-
-
-func _on_campaign_order_glance_gui_input(event: InputEvent, glance: Label) -> void:
-	_campaign_orders._on_campaign_order_glance_gui_input(event, glance)
-
-
-func _configure_campaign_order_driver_action(glance: Label) -> void:
-	_campaign_orders._configure_campaign_order_driver_action(glance)
-
-
-func _clear_campaign_order_driver_action() -> void:
-	_campaign_orders._clear_campaign_order_driver_action()
-
-
-func _on_campaign_order_driver_pressed() -> void:
-	_campaign_orders._on_campaign_order_driver_pressed()
-
-
-func _activate_campaign_order_return_cue() -> void:
-	_campaign_orders._activate_campaign_order_return_cue()
-
-
-func _open_campaign_order_driver_page(page_id: StringName, target_names: PackedStringArray) -> Control:
-	return _campaign_orders._open_campaign_order_driver_page(page_id, target_names)
-
-
-func _refresh_campaign_order_glance_focus_style(glance: Label) -> void:
-	_campaign_orders._refresh_campaign_order_glance_focus_style(glance)
-
-
-func _update_campaign_doctrine_label(senior_mode: bool) -> void:
-	if _campaign_doctrine_label == null or _campaign_state == null:
-		return
-	var doctrine: Dictionary = _campaign_state.active_doctrine()
-	_campaign_doctrine_label.visible = not senior_mode and not doctrine.is_empty()
-	if not _campaign_doctrine_label.visible:
-		_campaign_doctrine_label.text = ""
-		_campaign_doctrine_label.tooltip_text = ""
-		_campaign_doctrine_label.set_meta("accessible_text", "")
-		_campaign_doctrine_label.set_meta("doctrine_id", "")
-		_campaign_doctrine_label.set_meta("milestone_id", "")
-		return
-	var strengths := _doctrine_terms(doctrine.get("strengths", []))
-	var watchouts := _doctrine_terms(doctrine.get("watchouts", []))
-	var primary_strength := _doctrine_primary_term(doctrine.get("strengths", []))
-	var primary_watchout := _doctrine_primary_term(doctrine.get("watchouts", []))
-	var doctrine_name := String(doctrine.get("label", "PROBATION SPECIALTY"))
-	_campaign_doctrine_label.text = "%s%s%s" % [
-		doctrine_name,
-		(
-			"  ·  +%s" % _doctrine_compact_term(primary_strength)
-			if not primary_strength.is_empty() else
-			""
-		),
-		(
-			"  ·  WATCH %s" % _doctrine_compact_term(primary_watchout)
-			if not primary_watchout.is_empty() else
-			""
-		),
-	]
-	_campaign_doctrine_label.set_meta(
-		"accessible_text",
-		"ACTIVE DOCTRINE  //  %s  //  FULL EDGE  //  %s  //  WATCH  //  %s" % [
-			doctrine_name,
-			strengths,
-			watchouts,
-		],
-	)
-	_campaign_doctrine_label.tooltip_text = "%s\n\nPLAYBOOK  //  %s" % [
-		String(doctrine.get("summary", "This specialization remains active for the probation file.")),
-		"%s\n\nFULL EDGE  //  %s\nWATCH  //  %s" % [
-			String(doctrine.get("playbook", "Use the safeguard ledger to cover this doctrine's obligations.")),
-			strengths,
-			watchouts,
-		],
-	]
-	_campaign_doctrine_label.set_meta("doctrine_id", String(doctrine.get("milestone_id", "")))
-	_campaign_doctrine_label.set_meta("milestone_id", String(doctrine.get("milestone_id", "")))
-
-
-## The live policy is a high-frequency status, so its directive-specific shape
-## replaces the repeated POLICY prefix at every scale. Exact filed terminology
-## and consequences remain in tooltip and assistive copy.
 func _apply_live_policy_scale(scale: float) -> void:
 	if _directive_badge_host == null or _directive_badge == null:
 		return
@@ -11795,329 +7420,6 @@ func _update_records_archive_summary(snapshot: Dictionary) -> void:
 	)
 
 
-func commendations_snapshot() -> Dictionary:
-	return _commendations_snapshot.duplicate(true)
-
-
-func _update_commendations(snapshot: Dictionary, force: bool = false) -> void:
-	var source_fingerprint := _commendations_fingerprint(snapshot)
-	if not force and source_fingerprint == _commendations_source_fingerprint:
-		return
-	_commendations_source_fingerprint = source_fingerprint
-	var campaign_snapshot: Dictionary = _campaign_state.snapshot() if _campaign_state != null else {}
-	var senior_snapshot: Dictionary = _senior_roost_state.snapshot() if _senior_roost_state != null else {}
-	var evaluated: Dictionary = CareerCommendationsScript.evaluate(
-		snapshot,
-		campaign_snapshot,
-		senior_snapshot,
-	)
-	evaluated["management_identity"] = _simulation.leadership_record_snapshot()
-	_commendations_snapshot = evaluated.duplicate(true)
-	if _office_storytelling != null:
-		_office_storytelling.set_commendations_snapshot(evaluated)
-	var earned_count := int(evaluated.get("earned_count", 0))
-	var total_count := int(evaluated.get("total_count", CareerCommendationsScript.IDS.size()))
-	var next_value: Variant = evaluated.get("next", {})
-	var next_stamp := next_value as Dictionary if next_value is Dictionary else {}
-	if _commendations_disclosure_toggle != null:
-		_commendations_disclosure_toggle.set_summary("%d / %d FILED" % [earned_count, total_count])
-	if _commendations_summary_label != null:
-		if bool(evaluated.get("complete", false)):
-			_commendations_summary_label.text = (
-				"COOP COMMENDATIONS  /  %d OF %d FILED\n"
-				+ "ARCHIVE COMPLETE  /  EVERY STAMP IS PERMANENT RECOGNITION"
-			) % [earned_count, total_count]
-		else:
-			_commendations_summary_label.text = (
-				"COOP COMMENDATIONS  /  %d OF %d FILED\nNEXT STAMP  /  %s  /  %s"
-			) % [
-				earned_count,
-				total_count,
-				String(next_stamp.get("title", "CAREER FILE")),
-				String(next_stamp.get("progress_label", "OPEN")),
-			]
-
-	var newly_earned: Array[Dictionary] = []
-	var current_earned_ids: Dictionary[StringName, bool] = {}
-	for row_value: Variant in evaluated.get("rows", []):
-		if not row_value is Dictionary:
-			continue
-		var row := row_value as Dictionary
-		var commendation_id := StringName(row.get("id", &""))
-		var earned := bool(row.get("earned", false))
-		if earned:
-			current_earned_ids[commendation_id] = true
-			if _commendations_seeded and not _known_commendation_ids.has(commendation_id):
-				newly_earned.append(row)
-		var bindings := _commendation_rows.get(commendation_id, {}) as Dictionary
-		if bindings.is_empty():
-			continue
-		var panel := bindings.get("panel") as PanelContainer
-		var mark := bindings.get("mark") as Label
-		var title := bindings.get("title") as Label
-		var progress := bindings.get("progress") as Label
-		var detail := bindings.get("detail") as Label
-		var row_style := _commendation_earned_style if earned else _commendation_locked_style
-		if panel != null and panel.get_theme_stylebox("panel") != row_style:
-			panel.add_theme_stylebox_override(
-				"panel",
-				row_style,
-			)
-		if mark != null:
-			mark.text = "FILED" if earned else "OPEN"
-			_set_hud_font_color(mark, Color("f0ca72") if earned else Color("82909a"))
-		if title != null:
-			title.text = String(row.get("title", "COMMENDATION"))
-			_set_hud_font_color(title, Color("f1d58c") if earned else Color("c9d1d5"))
-		if progress != null:
-			progress.text = String(row.get("progress_label", "OPEN"))
-			_set_hud_font_color(progress, Color("d9bf78") if earned else Color("9aa8af"))
-		if detail != null:
-			detail.text = "%s  /  RECOGNITION: %s" % [
-				String(row.get("description", "")),
-				String(row.get("recognition", "Archive stamp")),
-			]
-		bindings["earned"] = earned
-
-	_known_commendation_ids = current_earned_ids
-	if not _commendations_seeded:
-		_commendations_seeded = true
-		return
-	if newly_earned.is_empty():
-		return
-	var primary := newly_earned[0]
-	_ticker_label.text = "COMMENDATION FILED  /  %s  /  %d OF %d%s" % [
-		String(primary.get("title", "CAREER STAMP")),
-		earned_count,
-		total_count,
-		"  /  +%d MORE" % (newly_earned.size() - 1) if newly_earned.size() > 1 else "",
-	]
-	if _audio_feedback != null:
-		_audio_feedback.play_commendation()
-
-
-func _commendations_fingerprint(snapshot: Dictionary) -> int:
-	var facility_tiers := 0
-	var owned_value: Variant = snapshot.get("owned_facilities", {})
-	if owned_value is Dictionary:
-		for level_value: Variant in (owned_value as Dictionary).values():
-			facility_tiers += maxi(0, int(level_value))
-	var mandate_mastery_counts: Array[int] = []
-	if _senior_roost_state != null:
-		for mandate_id in SeniorRoostStateScript.MANDATE_IDS:
-			mandate_mastery_counts.append(maxi(
-				0,
-				int(_senior_roost_state.mandate_success_counts.get(mandate_id, 0)),
-			))
-	return hash([
-		int(snapshot.get("eggs_total", 0)),
-		int(snapshot.get("best_quality_streak", 0)),
-		int(snapshot.get("market_contracts_succeeded_total", 0)),
-		int((snapshot.get("incident_pivot_mastery", {}) as Dictionary).get("mastered_count", 0)),
-		int(snapshot.get("office_capacity", 4)),
-		facility_tiers,
-		String(_campaign_state.chosen_milestone_id) if _campaign_state != null else "",
-		int(_campaign_state.completed_shifts) if _campaign_state != null else 0,
-		String(_campaign_state.outcome) if _campaign_state != null else "in_progress",
-		String(_senior_roost_state.status) if _senior_roost_state != null else "inactive",
-		int(_senior_roost_state.total_senior_shifts) if _senior_roost_state != null else 0,
-		int(_senior_roost_state.mandate_seals) if _senior_roost_state != null else 0,
-		mandate_mastery_counts,
-	])
-
-
-func _refresh_commendations_from_authority() -> void:
-	if _simulation == null:
-		return
-	var snapshot := _simulation.snapshot()
-	_update_commendations(snapshot)
-	_publish_web_diagnostic_state(snapshot)
-
-
-func _set_campaign_modal_open(is_open: bool) -> void:
-	if is_open:
-		_clock.set_speed(0)
-		_set_flockwatch_open(false)
-	_refresh_floor_input_context()
-	_on_speed_changed(_clock.speed_index, SimulationClock.SPEED_MULTIPLIERS[_clock.speed_index])
-	_refresh_first_clutch_ui(_simulation.snapshot())
-
-
-func _show_campaign_title(continue_available: bool) -> void:
-	_campaign_session_checkpoint_enabled = false
-	_first_session_funnel.begin_intake()
-	# Intake owns the screen. Recovery, portable import, and fresh-title paths can
-	# arrive while an in-memory morning decision or closing review still exists;
-	# retire those underlying surfaces here so they cannot steal focus or
-	# assistive priority from the visible title card.
-	if _decision_host != null:
-		_decision_host.visible = false
-	if _day_review_scrim != null:
-		_day_review_scrim.visible = false
-	var resume_summary := _campaign_resume_summary() if continue_available else {}
-	var selected_challenge_id := CampaignStateScript.CHALLENGE_STANDARD_FILING
-	if _campaign_ui != null:
-		var ui_selection := StringName(_campaign_ui.selected_challenge_contract_id())
-		if not CampaignStateScript.challenge_contract(ui_selection).is_empty():
-			selected_challenge_id = ui_selection
-	if _campaign_ui != null:
-		_selected_replay_scenario_id = StringName(_campaign_ui.selected_replay_scenario_id())
-	var slot_catalog := CareerPortfolioStoreScript.slot_catalog()
-	for slot: Dictionary in slot_catalog:
-		var slot_store = CampaignSaveStoreScript.new(String(slot.get("filename", CAMPAIGN_SAVE_FILENAME)))
-		var occupied := slot_store.has_save()
-		slot["occupied"] = occupied
-		slot["label"] = "%s%s" % [
-			String(slot.get("label", "ROOST")),
-			"  •  SAVED" if occupied else "  •  OPEN",
-		]
-	_campaign_ui.apply_snapshot({
-		"view": &"title",
-		"day": 1,
-		"total_days": CampaignStateScript.CAMPAIGN_LENGTH,
-		"chapter": CampaignStateScript.shift_chapter(1),
-		"continue_available": continue_available,
-		"resume_summary": resume_summary,
-		"challenge_contract_catalog": CampaignStateScript.challenge_contract_catalog(),
-		"selected_new_challenge_contract_id": String(selected_challenge_id),
-		"active_career_slot": String(_active_career_slot),
-		"career_profile": _career_profile.duplicate(true),
-		"career_slot_catalog": slot_catalog,
-		"career_identity_catalog": CareerPortfolioStoreScript.identity_catalog(),
-		"replay_scenario_catalog": DepartmentSimulation.replay_scenario_catalog(),
-		"selected_replay_scenario_id": String(_selected_replay_scenario_id),
-	})
-	_campaign_ui.show_title(continue_available)
-
-
-func _campaign_resume_summary() -> Dictionary:
-	if _campaign_store == null:
-		return {}
-	var envelope_value: Variant = _campaign_store.load()
-	if not envelope_value is Dictionary:
-		return {}
-	var envelope := envelope_value as Dictionary
-	if envelope.is_empty():
-		return {}
-	# Continue is intentionally offered from an envelope candidate before the full
-	# campaign is activated. Treat every nested preview payload as untrusted so a
-	# malformed candidate cannot crash intake or invent authoritative save copy.
-	var metadata := _resume_dictionary(envelope.get("metadata"))
-	var payload := _resume_dictionary(envelope.get("campaign"))
-	var session := _resume_dictionary(payload.get("session"))
-	var campaign_ledger := _resume_dictionary(payload.get("campaign"))
-	var senior_data := _resume_dictionary(payload.get("senior_roost"))
-	var return_recap := _campaign_return_recap(payload, metadata, session)
-	var offline_recap := _campaign_offline_recap(
-		_resume_integer(metadata.get("saved_at_unix"), 0),
-	)
-	var senior_active := _resume_boolean(session.get("senior_roost"), false)
-	var rank_id := StringName(String(metadata.get("probation_rank", "probationary")))
-	var stage := StringName(String(metadata.get("review_stage", "active")))
-	var stage_label := "SHIFT IN PROGRESS"
-	var campaign_schema := _resume_integer(campaign_ledger.get("schema_version"), -1)
-	var campaign_schema_id := String(campaign_ledger.get("schema_id", ""))
-	var saved_challenge: Dictionary = {}
-	var challenge_contract_verified := false
-	if campaign_schema_id == CampaignStateScript.SCHEMA_ID and campaign_schema == 1:
-		# Campaign schema v1 predates selection and migrates canonically to Standard.
-		saved_challenge = CampaignStateScript.challenge_contract(
-			CampaignStateScript.CHALLENGE_STANDARD_FILING
-		)
-		challenge_contract_verified = not saved_challenge.is_empty()
-	elif (
-		campaign_schema_id == CampaignStateScript.SCHEMA_ID
-		and campaign_schema == CampaignStateScript.SCHEMA_VERSION
-	):
-		var challenge_id_value: Variant = campaign_ledger.get("challenge_contract_id")
-		if challenge_id_value is String or challenge_id_value is StringName:
-			var persisted_challenge_id := String(challenge_id_value)
-			var saved_challenge_id := StringName(persisted_challenge_id)
-			saved_challenge = CampaignStateScript.challenge_contract(saved_challenge_id)
-			challenge_contract_verified = (
-				not saved_challenge.is_empty()
-				and persisted_challenge_id == String(saved_challenge.get("id", ""))
-			)
-			if not challenge_contract_verified:
-				saved_challenge.clear()
-	match stage:
-		&"farmer":
-			stage_label = "FARMER REVIEW"
-		&"credit":
-			stage_label = "CREDIT MEMO"
-		&"probation":
-			stage_label = "PROBATION REPORT"
-		&"contract_board":
-			stage_label = "MORNING CONTRACT BOARD"
-		&"final":
-			stage_label = "FINAL REVIEW"
-		&"senior_quarter":
-			stage_label = "SENIOR QUARTER"
-		&"senior_annual":
-			stage_label = "SENIOR ANNUAL REVIEW"
-	return {
-		"day": maxi(1, _resume_integer(metadata.get("day"), 1)),
-		"completed_shifts": maxi(0, _resume_integer(metadata.get("completed_shifts"), 0)),
-		"probation_score": clampi(
-			_resume_integer(
-				metadata.get("probation_score"),
-				CampaignStateScript.STARTING_SCORE,
-			),
-			0,
-			100,
-		),
-		"rank_label": CampaignStateScript.rank_display_name(rank_id),
-		"stage_label": stage_label,
-		"challenge_contract": {} if senior_active else saved_challenge,
-		"challenge_contract_verified": challenge_contract_verified,
-		"senior_roost": senior_active,
-		"senior_year": maxi(1, _resume_integer(senior_data.get("completed_years"), 0) + 1),
-		"roost_marks": maxi(0, _resume_integer(senior_data.get("roost_marks"), 0)),
-		"mandate_seals": maxi(0, _resume_integer(senior_data.get("mandate_seals"), 0)),
-		"return_recap": return_recap,
-		"offline_recap": offline_recap,
-		"recovered_from_backup": _resume_boolean(envelope.get("recovered_from_backup"), false),
-		"recovery_source": String(envelope.get("recovery_source", "primary")),
-	}
-
-
-func _campaign_offline_recap(saved_at_unix: int, now_unix: int = -1) -> Dictionary:
-	## Pecking Order deliberately has no idle accrual. The saved timestamp is used
-	## only to disclose snapshot age; it never feeds production or finance. Clock
-	## anomalies therefore change this label, not the authoritative economy.
-	var observed_now := (
-		int(Time.get_unix_time_from_system())
-		if now_unix < 0 else
-		now_unix
-	)
-	var elapsed_seconds := observed_now - saved_at_unix
-	var elapsed_label := "SAVE TIME NOT FILED"
-	var elapsed_short_label := "TIME UNKNOWN"
-	var clock_anomaly := false
-	if saved_at_unix > 0:
-		if elapsed_seconds < 0:
-			elapsed_seconds = 0
-			elapsed_label = "CLOCK MOVED BACKWARD"
-			elapsed_short_label = "CLOCK CHANGE"
-			clock_anomaly = true
-		else:
-			elapsed_label = _offline_elapsed_label(elapsed_seconds)
-			elapsed_short_label = _offline_elapsed_short_label(elapsed_seconds)
-	return {
-		"version": 1,
-		"status_id": "paused",
-		"status_label": "ECONOMY PAUSED",
-		"elapsed_seconds": maxi(0, elapsed_seconds),
-		"elapsed_label": elapsed_label,
-		"elapsed_short_label": elapsed_short_label,
-		"clock_anomaly": clock_anomaly,
-		"detail": (
-			"No files advanced, eggs were laid, costs posted, or Feed Fund changed "
-			+ "while the terminal was closed."
-		),
-	}
-
-
 func _offline_elapsed_label(elapsed_seconds: int) -> String:
 	var bounded_seconds := maxi(0, elapsed_seconds)
 	if bounded_seconds < 60:
@@ -12181,69 +7483,6 @@ func _offline_elapsed_short_label(elapsed_seconds: int) -> String:
 		if remaining_hours == 0 else
 		"%dD %dH" % [total_days, remaining_hours]
 	)
-
-
-func _campaign_return_recap(
-	payload: Dictionary,
-	metadata: Dictionary,
-	session: Dictionary,
-) -> Dictionary:
-	## The title must not activate an envelope candidate merely to describe it.
-	## Restore an isolated simulation instead, then reuse the same authoritative
-	## economic briefing that drives Capital. Invalid semantic state simply earns
-	## no economic preview and remains subject to the ordinary Continue verifier.
-	var simulation_data := _resume_dictionary(payload.get("simulation"))
-	if simulation_data.is_empty():
-		return {}
-	var preview_simulation := DepartmentSimulation.new(1701)
-	if not preview_simulation.restore_save_state(simulation_data):
-		return {}
-	var briefing := preview_simulation.economic_briefing_snapshot()
-	var bottleneck_values: Variant = briefing.get("bottlenecks", [])
-	if not bottleneck_values is Array or (bottleneck_values as Array).is_empty():
-		return {}
-	var bottleneck_value: Variant = (bottleneck_values as Array)[0]
-	if not bottleneck_value is Dictionary:
-		return {}
-	var bottleneck := bottleneck_value as Dictionary
-	var severity := clampi(int(bottleneck.get("severity", 0)), 0, 4)
-	var checkpoint_reason := String(metadata.get("reason", "")).strip_edges()
-	var last_report := _resume_dictionary(session.get("last_workday_report"))
-	var completed_shifts := maxi(0, _resume_integer(metadata.get("completed_shifts"), 0))
-	var routing_review := _resume_dictionary(last_report.get("routing_review"))
-	if routing_review.is_empty():
-		var routing_report := last_report.duplicate(true)
-		if not routing_report.has("routing_momentum"):
-			routing_report["routing_momentum"] = preview_simulation.routing_momentum_snapshot()
-		routing_review = _routing_review_receipt(routing_report)
-	return {
-		"version": 2,
-		"last_filed_label": _resume_checkpoint_action_label(
-			checkpoint_reason,
-			completed_shifts,
-			last_report,
-		),
-		"status_id": "clear" if severity <= 0 else "attention",
-		"status_label": String(bottleneck.get(
-			"label",
-			"NO CRITICAL BOTTLENECK",
-		)).strip_edges().to_upper(),
-		"status_reason": String(bottleneck.get(
-			"reason",
-			"Current systems remain inside their filed limits.",
-		)).strip_edges(),
-		"next_action": String(bottleneck.get(
-			"action",
-			"Compare the next disclosed tradeoff.",
-		)).strip_edges(),
-		"feed_fund_cents": maxi(0, int(
-			(briefing.get("cash", {}) as Dictionary).get("feed_fund_cents", 0)
-		)),
-		"spendable_fund_cents": maxi(0, int(
-			(briefing.get("cash", {}) as Dictionary).get("spendable_fund_cents", 0)
-		)),
-		"routing_mastery": routing_review,
-	}
 
 
 func _arm_routing_return_cue(return_recap: Dictionary) -> bool:
@@ -12433,98 +7672,6 @@ func _retire_resolved_routing_action_toast(route_receipt: Dictionary) -> bool:
 	return true
 
 
-func _resume_checkpoint_action_label(
-	reason: String,
-	completed_shifts: int,
-	last_report: Dictionary,
-) -> String:
-	var normalized := reason.strip_edges().to_lower()
-	if normalized.begins_with("facility_purchased_"):
-		return "FACILITY COMMISSIONED"
-	if normalized.begins_with("feed_order_"):
-		return "PROVISIONS ORDER FILED"
-	if normalized.begins_with("farmgate_dispatch_"):
-		return "FARMGATE ROUTE FILED"
-	if normalized.begins_with("farmer_relations_campaign_"):
-		return "PUBLIC-CREDIT CAMPAIGN FILED"
-	if normalized.begins_with("flock_relations_"):
-		return "FLOCK RELATIONS CASE FILED"
-	if normalized.begins_with("manager_instruction_"):
-		return "MANAGEMENT INSTRUCTION FILED"
-	if normalized.begins_with("capital_plan_pinned_"):
-		return "CAPITAL PLAN PINNED"
-	if normalized.begins_with("economic_watch_pinned_"):
-		return "MANAGEMENT WATCH PINNED"
-	if normalized.begins_with("campus_"):
-		return "CAMPUS CAPITAL FILED"
-	match normalized:
-		"new_campaign":
-			return "NEW COOP FILE OPENED"
-		"returned_to_intake":
-			return "COOP FILE SAFELY SHELVED"
-		"workday_completed":
-			return "SHIFT %d CLOSED" % maxi(1, completed_shifts)
-		"decision_resolved":
-			return "MANAGEMENT DECISION FILED"
-		"credit_memo_opened", "credit_memo_required":
-			return "CLOSING CREDIT MEMO OPENED"
-		"probation_report":
-			return "PROBATION REPORT FILED"
-		"market_contract_signed":
-			return "MUTUAL BINDER SIGNED"
-		"market_contract_declined":
-			return "STANDARD BOOK FILED"
-		"market_contract_board":
-			return "MORNING CONTRACT BOARD OPENED"
-		"milestone_selected":
-			return "PERMANENT MILESTONE FILED"
-		"routing_assignment":
-			return "ROUTING PLAN FILED"
-		"routing_assignment_undo":
-			return "ROUTING CHANGE UNDONE"
-		"claim_resolution":
-			return "CLAIMANT RESOLUTION FILED"
-		"personnel_action":
-			return "HEN SUPPORT ACTION FILED"
-		"peck_assist":
-			return "PRIORITY PECK FILED"
-		"feed_party_funded":
-			return "FEED PARTY FUNDED"
-		"overtime_toggled":
-			return "AFTER-HOURS POLICY FILED"
-		"upgrade_purchased":
-			return "WORKSTATION UPGRADE FILED"
-		"worker_hired":
-			return "NEW HEN HIRED"
-		"worker_released":
-			return "HEN RELEASE FILED"
-		"capacity_expanded":
-			return "NEW WORKSTATION COMMISSIONED"
-		"first_clutch_completed":
-			return "FIRST CLUTCH COMPLETED"
-		"first_clutch_skipped":
-			return "FIRST CLUTCH GUIDANCE SKIPPED"
-		"senior_annual_mandate_selected":
-			return "ANNUAL BOARD MANDATE FILED"
-		"senior_quarter_policy":
-			return "SENIOR CAPITAL POLICY FILED"
-		"career_sponsorship_authorized":
-			return "CAREER SPONSORSHIP FILED"
-		"senior_roost_entered":
-			return "SENIOR ROOST OPENED"
-		"senior_year_transition":
-			return "NEXT SENIOR YEAR OPENED"
-		"final_review":
-			return "FINAL REVIEW FILED"
-	if not last_report.is_empty():
-		var report_day := maxi(1, _resume_integer(
-			last_report.get("day"),
-			maxi(1, completed_shifts),
-		))
-		return "SHIFT %d RESULTS FILED" % report_day
-	return "CURRENT COOP FILE VERIFIED"
-
-
 func _resume_dictionary(value: Variant) -> Dictionary:
 	return (value as Dictionary).duplicate(true) if value is Dictionary else {}
 
@@ -12541,19 +7688,6 @@ func _resume_integer(value: Variant, fallback: int) -> int:
 
 func _resume_boolean(value: Variant, fallback: bool) -> bool:
 	return bool(value) if value is bool else fallback
-
-
-func _should_bypass_campaign_title() -> bool:
-	if DisplayServer.get_name() == "headless":
-		return true
-	return _is_capture_launch()
-
-
-func _is_capture_launch() -> bool:
-	for argument in OS.get_cmdline_user_args() + OS.get_cmdline_args():
-		if String(argument).begins_with("--capture"):
-			return true
-	return false
 
 
 func _json_safe_variant(value: Variant) -> Variant:
@@ -12574,34 +7708,6 @@ func _json_safe_variant(value: Variant) -> Variant:
 			return value
 		_:
 			return str(value)
-
-
-func _campaign_modal_primary_action_state() -> Dictionary:
-	if _campaign_ui == null or not _campaign_ui.is_modal_open():
-		return {}
-	match _campaign_ui.modal_state():
-		ProbationCampaignUI.VIEW_TITLE:
-			return _campaign_ui.title_primary_action_state()
-		ProbationCampaignUI.VIEW_REPORT:
-			return _campaign_ui.report_primary_action_state()
-		ProbationCampaignUI.VIEW_CONTRACT_BOARD:
-			return _campaign_ui.contract_board_primary_action_state()
-		ProbationCampaignUI.VIEW_FINAL:
-			return _campaign_ui.final_primary_action_state()
-	return {}
-
-
-func _campaign_modal_accessibility_name() -> String:
-	if _campaign_ui == null:
-		return "Campaign record"
-	match _campaign_ui.modal_state():
-		ProbationCampaignUI.VIEW_REPORT:
-			return "Campaign report"
-		ProbationCampaignUI.VIEW_CONTRACT_BOARD:
-			return "Farm Mutual contract board"
-		ProbationCampaignUI.VIEW_FINAL:
-			return "Campaign final review"
-	return "Campaign record"
 
 
 func _on_active_playbook_item_pressed(item_id: int) -> void:
@@ -12752,10 +7858,7 @@ func _on_active_playbook_item_pressed(item_id: int) -> void:
 			_camera_controller.select_worker(int(result.get("worker_id", -1)), false)
 	if kind == &"reward" and _office_atmosphere != null:
 		_office_atmosphere.pulse_farmer_review()
-	if not bool(result.get("practice", false)):
-		_save_campaign_checkpoint("active_playbook_%s" % String(kind))
 	var refreshed_snapshot := _simulation.snapshot()
-	_refresh_gameplay_pulse(refreshed_snapshot)
 	_publish_web_diagnostic_state(refreshed_snapshot)
 
 
@@ -12781,86 +7884,14 @@ func _place_active_playbook_popup() -> void:
 	var popup := _active_playbook_button.get_popup()
 	if not popup.visible:
 		return
-	var show_other_actions := _show_other_playbook_actions
 	_show_other_playbook_actions = false
-	if not show_other_actions and _open_shift_challenge_choices():
-		popup.hide()
-		return
 	var hud_bottom := _top_hud_panel.offset_bottom if _top_hud_panel != null else LIVE_HUD_HEIGHT
 	popup.position = Vector2i(16, roundi(hud_bottom + 10.0))
 	popup.set_meta("scene_safe_anchor", true)
 
 
-func _open_shift_challenge_choices(requested_mode: String = "") -> bool:
-	if _simulation == null or _blocking_management_surface_open():
-		return false
-	var playbook := _simulation.playbook_snapshot(_active_playbook_focused_worker_id)
-	var mode := ""
-	var choices: Array[Dictionary] = []
-	for candidate_mode in ["reward", "preset"]:
-		var any_available := false
-		for value: Dictionary in playbook.get("options", []):
-			if String(value.get("kind", "")) == candidate_mode:
-				choices.append(value)
-				any_available = any_available or bool(value.get("available", false))
-		if any_available:
-			mode = candidate_mode
-			break
-		choices.clear()
-	if mode.is_empty():
-		mode = "workshop"
-	if requested_mode == "workshop":
-		mode = "workshop"
-	# The Career Workshop is a later-shift layer; before it is introduced an
-	# empty plan simply falls back to the ordinary PLAN menu.
-	if mode == "workshop" and not _feature_introduced(&"career_workshop"):
-		return false
-	if mode == "workshop":
-		choices = _simulation.career_workshop.catalog(_simulation.day, _simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING and _simulation.pending_decision.is_empty())
-	if _shift_challenge_ui == null:
-		_shift_challenge_ui = ShiftChallengeUI.new()
-		_shift_challenge_ui.name = "ShiftChallengeUI"
-		_ui_root.add_child(_shift_challenge_ui)
-		_shift_challenge_ui.confirmed.connect(_on_shift_challenge_confirmed)
-		_shift_challenge_ui.canceled.connect(_close_shift_challenge_choices)
-		_shift_challenge_ui.more_actions_requested.connect(_open_other_playbook_actions)
-		_shift_challenge_ui.workshop_requested.connect(_open_career_workshop)
-	var worker_name := "YOUR HEN"
-	for worker in _simulation.workers:
-		if worker.employed:
-			worker_name = worker.display_name
-			break
-	if _active_playbook_focused_worker_id >= 0 and _active_playbook_focused_worker_id < _simulation.workers.size() and _simulation.workers[_active_playbook_focused_worker_id].employed:
-		worker_name = _simulation.workers[_active_playbook_focused_worker_id].display_name
-	_shift_challenge_ui.show_choices(mode, choices, worker_name, playbook.get("contract", {}) as Dictionary, playbook.get("workshop", {}) as Dictionary)
-	_on_interaction_safety_presentation_changed()
-	return true
-
-
-func _close_shift_challenge_choices() -> void:
-	if _shift_challenge_ui != null:
-		_shift_challenge_ui.hide()
-	_on_interaction_safety_presentation_changed()
-	if _active_playbook_button != null and _active_playbook_button.is_visible_in_tree():
-		_active_playbook_button.grab_focus()
-
-
-func _on_shift_challenge_confirmed(option: Dictionary) -> void:
-	_close_shift_challenge_choices()
-	# Reuse the authoritative action and its normal receipt, audio, and checkpoint.
-	_active_playbook_menu_map[-100] = option
-	_on_active_playbook_item_pressed(-100)
-	_active_playbook_menu_map.erase(-100)
-
-
-func _open_other_playbook_actions() -> void:
-	_close_shift_challenge_choices()
-	_show_other_playbook_actions = true
-	_active_playbook_button.show_popup()
-
-
 func _open_flock_ties() -> void:
-	if _first_hen_prelude_pending() or (_character_dialogue_ui != null and _character_dialogue_ui.is_blocking()):
+	if _character_dialogue_ui != null and _character_dialogue_ui.is_blocking():
 		return
 	if not _feature_introduced(&"flock_ties"):
 		return
@@ -12896,7 +7927,6 @@ func _on_flock_ties_action(a: int, b: int, action: String) -> void:
 			var view := _worker_views.get(id) as ChickenView
 			if view != null:
 				view.play_emotion(&"proud" if action == "friendly_contest" else &"relief", "ties:%d:%d" % [_simulation.day, int(result.get("receipt_serial", 0))])
-		_save_campaign_checkpoint("flock_shared_moment")
 	_flock_ties_ui.present(_simulation.relationship_panel_snapshot(a, b), String(result.get("outcome", result.get("reason", ""))))
 	_publish_web_diagnostic_state(_simulation.snapshot(true))
 
@@ -12909,16 +7939,10 @@ func _on_pair_reward_earned(receipt: Dictionary) -> void:
 			view.play_emotion(&"proud", "pair:%d:%s" % [int(receipt.day), FlockRelationships.key(int(receipt.worker_id), int(receipt.partner_id))])
 
 
-func _open_career_workshop() -> void:
-	_close_shift_challenge_choices()
-	_open_shift_challenge_choices("workshop")
-
-
 func _management_overlay_primary_action_state() -> Dictionary:
 	# Highest visual layer first. Each surface derives its contract from the real
 	# enabled Button currently rendered in its fixed action rail.
 	for overlay: Control in [
-		_shift_challenge_ui,
 		_campus_portfolio_reveal_ui,
 		_commissioning_reveal_ui,
 		_campus_expansion_ui,
@@ -12935,7 +7959,6 @@ func _management_overlay_primary_action_state() -> Dictionary:
 
 func _focus_management_overlay_primary_action() -> bool:
 	for overlay: Control in [
-		_shift_challenge_ui,
 		_campus_portfolio_reveal_ui,
 		_commissioning_reveal_ui,
 		_campus_expansion_ui,
@@ -12954,13 +7977,6 @@ func _hen_bark(hen: Node, copy: String, tone: StringName = &"neutral") -> void:
 	_status_toast_presenter.route_bark(hen, copy, tone)
 
 
-func _first_clutch_coach_card_control() -> Control:
-	if _routing_ui == null:
-		return null
-	return _routing_ui.find_child("FirstClutchCoach", true, false) as Control
-
-
-# --- OfficeGuidancePresenter delegators: implementation lives in office_guidance_presenter.gd ---
 func _flockwatch_context_primary_action_state() -> Dictionary:
 	return _guidance_presenter._flockwatch_context_primary_action_state()
 
@@ -12980,10 +7996,6 @@ func _focus_guidance_hen() -> void:
 
 func _update_guidance(snapshot: Dictionary) -> void:
 	_guidance_presenter._update_guidance(snapshot)
-
-
-func _capture_adaptive_routing_guidance_preview() -> void:
-	await _guidance_presenter._capture_adaptive_routing_guidance_preview()
 
 
 func _update_lighting(snapshot: Dictionary) -> void:
@@ -13025,92 +8037,7 @@ func _on_flockwatch_pressed() -> void:
 			toys.call("toggle_hub")
 		return
 	var opening := not _flockwatch_open
-	if opening and _first_hen_prelude_pending():
-		return
-	if opening and not _campaign_order_return_cue.is_empty():
-		_activate_campaign_order_return_cue()
-		return
-	var spotlight_first_orders := opening and _first_clutch_orders_handoff_pending()
 	_set_flockwatch_open(opening, not opening)
-	if opening:
-		_acknowledge_first_clutch_orders_handoff()
-		if spotlight_first_orders:
-			call_deferred("_focus_first_actionable_campaign_order")
-
-
-func _focus_first_actionable_campaign_order() -> void:
-	call_deferred("_focus_first_actionable_campaign_order_settled")
-
-
-func _focus_first_actionable_campaign_order_settled() -> void:
-	if not _flockwatch_open:
-		return
-	var target_index := -1
-	for index in range(_campaign_order_glances.size()):
-		var glance := _campaign_order_glances[index]
-		if glance == null or not glance.is_visible_in_tree():
-			continue
-		if target_index < 0:
-			target_index = index
-		if not bool(glance.get_meta("on_track", false)):
-			target_index = index
-			break
-	if target_index < 0:
-		return
-	var target := _campaign_order_glances[target_index]
-	_focus_campaign_order_glance(
-		StringName(target.get_meta("objective_id", &"")),
-		target_index,
-		&"orders_handoff",
-	)
-
-
-func _on_campaign_live_order_mark_requested(
-	objective_id: StringName,
-	order_index: int,
-) -> void:
-	if objective_id == &"" or order_index < 0:
-		return
-	_open_flockwatch_page(FlockwatchNavigation.PAGE_TODAY)
-	_acknowledge_first_clutch_orders_handoff()
-	call_deferred("_focus_campaign_order_glance", objective_id, order_index)
-
-
-func _focus_campaign_order_glance(
-	objective_id: StringName,
-	order_index: int,
-	entry_source: StringName = &"live_mark",
-) -> void:
-	if not _flockwatch_open or _flockwatch_navigation == null:
-		return
-	var target: Label
-	for glance in _campaign_order_glances:
-		if StringName(glance.get_meta("objective_id", &"")) == objective_id:
-			target = glance
-			break
-	if target == null and order_index >= 0 and order_index < _campaign_order_glances.size():
-		target = _campaign_order_glances[order_index]
-	if target == null or not target.is_visible_in_tree():
-		return
-	# Revealing the driver changes the Today stack's height. Stabilize that layout
-	# before focus lands so ScrollContainer reflow cannot discard keyboard focus.
-	_configure_campaign_order_driver_action(target)
-	target.set_meta("opened_from_live_mark", entry_source == &"live_mark")
-	target.set_meta("opened_from_orders_handoff", entry_source == &"orders_handoff")
-	var tile := _flockwatch_glance_tile(target)
-	var scroll := _flockwatch_navigation.page_scroll(FlockwatchNavigation.PAGE_TODAY)
-	if scroll != null and tile != null:
-		scroll.ensure_control_visible(tile)
-	if entry_source != &"orders_handoff":
-		target.grab_focus()
-	_focused_campaign_order_id = StringName(target.get_meta("objective_id", objective_id))
-	_refresh_campaign_order_glance_focus_style(target)
-	if _audio_feedback != null:
-		_audio_feedback.play_ui_tick()
-	if _simulation != null:
-		var snapshot := _simulation.snapshot()
-		_update_guidance(snapshot)
-		_publish_web_diagnostic_state(snapshot)
 
 
 func _refresh_flockwatch_camera_insets(is_open: bool) -> void:
@@ -13131,20 +8058,6 @@ func _set_flockwatch_open(is_open: bool, restore_focus: bool = false) -> void:
 		_build_staffing_surface()
 	var changed := _flockwatch_open != is_open
 	if changed and is_open:
-		_first_session_funnel.observe_signal(&"ledger_opened")
-	var restore_farmer_review := (
-		changed
-		and not is_open
-		and _flockwatch_restore_farmer_review
-		and not _last_workday_report.is_empty()
-	)
-	var restore_campaign_report := (
-		changed
-		and not is_open
-		and _flockwatch_restore_campaign_report
-		and _campaign_ui != null
-	)
-	if changed and is_open:
 		# Flockwatch is a player-authored reading surface. Archive the semantic
 		# receipt but remove its global transient cards before they can overlap the
 		# ledger; the filing itself remains available through its durable systems.
@@ -13160,10 +8073,6 @@ func _set_flockwatch_open(is_open: bool, restore_focus: bool = false) -> void:
 	_refresh_flockwatch_camera_insets(is_open)
 	_flockwatch_open = is_open
 	_refresh_flockwatch_toggle_layout()
-	if not is_open:
-		_focused_campaign_order_id = &""
-		_campaign_order_pointer_armed_id = &""
-		_clear_campaign_order_driver_action()
 	var marker_context_page := (
 		_flockwatch_navigation.current_page_id()
 		if _flockwatch_navigation != null else
@@ -13201,7 +8110,6 @@ func _set_flockwatch_open(is_open: bool, restore_focus: bool = false) -> void:
 			_routing_ui.apply_snapshot(
 				_routing_visual_snapshot(_snapshot_with_active_workers(snapshot))
 			)
-		_refresh_first_clutch_ui(snapshot)
 		_update_guidance(snapshot)
 		_publish_web_diagnostic_state(snapshot)
 	if changed and is_open and _flockwatch_navigation != null:
@@ -13224,15 +8132,6 @@ func _set_flockwatch_open(is_open: bool, restore_focus: bool = false) -> void:
 			and _flockwatch_toggle.is_visible_in_tree()
 		):
 			_flockwatch_toggle.call_deferred("grab_focus")
-	if restore_farmer_review:
-		_flockwatch_restore_farmer_review = false
-		_show_farmer_review(_last_workday_report, false)
-	elif restore_campaign_report:
-		_flockwatch_restore_campaign_report = false
-		_campaign_ui.show_between_shift_report(
-			_campaign_presentation_snapshot(&"between_shift")
-		)
-		_set_campaign_modal_open(true)
 
 
 func _on_flockwatch_page_changed(page_id: StringName) -> void:
@@ -13240,7 +8139,6 @@ func _on_flockwatch_page_changed(page_id: StringName) -> void:
 		_flockwatch_open
 		and page_id in [FlockwatchNavigation.PAGE_FLOCK, FlockwatchNavigation.PAGE_CAPITAL]
 	)
-	_on_campaign_interface_context_changed()
 	if _flockwatch_open and _simulation != null:
 		var snapshot := _simulation.snapshot()
 		_refresh_visible_management_surfaces(snapshot)
@@ -13251,15 +8149,8 @@ func _on_flockwatch_show_all_filings_changed(_enabled: bool) -> void:
 	# The navigator has already settled page availability before this signal is
 	# emitted. Publish that presentation-only change immediately so browser
 	# diagnostics and assistive tooling never lag behind the visible tab strip.
-	_on_campaign_interface_context_changed()
 	if _flockwatch_open and _simulation != null:
 		_publish_web_diagnostic_state(_simulation.snapshot())
-
-
-func _on_campaign_interface_context_changed() -> void:
-	if _applying_campaign_interface_context or not _campaign_session_checkpoint_enabled:
-		return
-	_queue_campaign_checkpoint("interface_context_changed")
 
 
 func _open_flockwatch_page(page_id: StringName) -> void:
@@ -13297,26 +8188,6 @@ func _update_flockwatch_toggle(snapshot: Dictionary = {}) -> void:
 			+ "Active flock: %d of %d authorized desks." % [headcount, capacity]
 		)
 		_apply_flockwatch_binding_hint("CLOSE")
-		return
-	if _first_clutch_orders_handoff_pending():
-		if bool(_first_clutch.get("route_first_lesson", false)):
-			_flockwatch_toggle.text = "GOAL DETAILS  [V]"
-			_flockwatch_toggle.tooltip_text = "Optional: review today's quota, quality and flock goals. Continue Shift resumes work directly from the goal summary."
-			_apply_flockwatch_binding_hint("GOAL DETAILS")
-			return
-		_flockwatch_toggle.text = "TODAY'S 3 ORDERS  [V]"
-		_flockwatch_toggle.tooltip_text = (
-			"First Clutch complete: open the Flockwatch Today page to review three live probation orders."
-		)
-		_apply_flockwatch_binding_hint("3 ORDERS")
-		return
-	if not _campaign_order_return_cue.is_empty():
-		_flockwatch_toggle.text = "RETURN TO GOAL  [V]"
-		_flockwatch_toggle.tooltip_text = String(_campaign_order_return_cue.get(
-			"accessible_text",
-			"Return to the exact Today goal that opened this gameplay driver.",
-		))
-		_apply_flockwatch_binding_hint("RETURN")
 		return
 	# Capital facilities used to become actionable silently because this compact
 	# badge counted only the three desk-upgrade buttons. Give real rooms priority
@@ -13488,7 +8359,6 @@ func _on_guidance_preview_exited() -> void:
 
 
 func _on_guidance_action_pressed() -> void:
-	_first_session_funnel.observe_signal(&"guidance_used")
 	# Covered HUD guidance can receive a browser or test activation even while a
 	# higher modal owns the canvas. Always route that request to the visible safe
 	# action before consulting the underlying floor action id.
@@ -13512,22 +8382,8 @@ func _on_guidance_action_pressed() -> void:
 				_active_playbook_button.show_popup()
 		&"decision":
 			_focus_decision_primary_action()
-		&"review":
-			var review_target: Control = (
-				_review_details_toggle
-				if _review_details_toggle != null and _review_details_toggle.is_visible_in_tree() else
-				_begin_next_shift_button
-			)
-			if review_target != null:
-				review_target.grab_focus()
-			_pulse_action_target(_day_review_panel)
 		&"today":
 			_open_flockwatch_page(FlockwatchNavigation.PAGE_TODAY)
-			_acknowledge_first_clutch_orders_handoff()
-		&"campaign_order_return":
-			_activate_campaign_order_return_cue()
-		&"campaign_order_driver":
-			_on_campaign_order_driver_pressed()
 		&"resume_shift":
 			_on_speed_button_pressed(1)
 		&"adaptive_route_recovery":
@@ -13542,20 +8398,6 @@ func _on_guidance_action_pressed() -> void:
 				_routing_ui.focus_priority_dispatch_tray()
 		&"capital":
 			_open_flockwatch_page(FlockwatchNavigation.PAGE_CAPITAL)
-		&"first_hen":
-			_open_first_hen_file(int(_first_clutch.get("target_worker_id", -1)))
-		&"first_clutch":
-			if not _handle_first_clutch_primary_action():
-				_focus_guidance_hen()
-		&"campaign_milestone", &"campaign_report_continue":
-			if _campaign_ui != null:
-				_campaign_ui.focus_report_primary_action()
-		&"campaign_contract_offer", &"campaign_contract_sign", &"campaign_contract_decline", &"campaign_contract_continue":
-			if _campaign_ui != null:
-				_campaign_ui.focus_contract_board_primary_action()
-		&"campaign_final_continue", &"campaign_final_retry":
-			if _campaign_ui != null:
-				_campaign_ui.focus_final_primary_action()
 		&"flockwatch_context_action":
 			if _flockwatch_navigation != null:
 				_flockwatch_navigation.focus_context_primary_action()
@@ -13775,14 +8617,6 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 	var presentation_started := Time.get_ticks_usec()
 	_presentation_update_count += 1
 	_last_presented_tick_revision = int(snapshot.get("authoritative_tick_revision", 0))
-	if (
-		_tactical_route_planner != null
-		and int(snapshot.get("shift_phase", DepartmentSimulation.ShiftPhase.RUNNING))
-		!= DepartmentSimulation.ShiftPhase.RUNNING
-		and not _tactical_route_planner.is_empty()
-	):
-		_tactical_route_planner.clear()
-		_apply_tactical_route_plan_preview()
 	var presented_day := int(snapshot.get("day", 1))
 	if _dispatch_last_day < 0:
 		_dispatch_last_day = presented_day
@@ -13824,11 +8658,6 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 		)
 	_character_dialogue_previous_snapshot = dialogue_projection
 	var active_snapshot := _snapshot_with_active_workers(snapshot)
-	_first_session_funnel.observe(
-		active_snapshot,
-		_first_clutch,
-		_campaign_review_stage,
-	)
 	var scene_started := Time.get_ticks_usec()
 	_apply_office_capacity_visibility(_office_capacity_from_snapshot(snapshot))
 	_reconcile_worker_views(snapshot)
@@ -13885,16 +8714,12 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 		_routing_ui.apply_snapshot(_routing_visual_snapshot(active_snapshot))
 	var coach_started := Time.get_ticks_usec()
 	_refresh_priority_peck_precision_focus(snapshot)
-	_refresh_first_clutch_ui(snapshot)
 	_update_break_even_milestone(snapshot)
 	if _flockwatch_open:
 		_refresh_flockwatch_navigation(snapshot)
 	elif _flockwatch_navigation != null:
 		_flockwatch_navigation.apply_accessibility_snapshot(snapshot)
-		_flockwatch_navigation.set_first_clutch_active(
-			not bool(_first_clutch.get("dismissed", true))
-			and not bool(_first_clutch.get("completed", false))
-		)
+		_flockwatch_navigation.set_first_clutch_active(false)
 	if _flockwatch_navigation != null:
 		_flockwatch_navigation.set_scheduled_hidden_pages(_scheduled_flockwatch_hidden_pages())
 	var snapshot_day := int(snapshot.get("day", presented_day))
@@ -14035,11 +8860,6 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 		"preview",
 		"Choose a morning policy to begin the shift.",
 	))
-	if not active_directive.is_empty() and not _campaign_senior_roost:
-		var active_order_fit := _directive_order_fit(StringName(active_directive.get("id", &"")))
-		var active_fit_detail := String(active_order_fit.get("detail", ""))
-		if not active_fit_detail.is_empty():
-			_directive_badge.tooltip_text += "\n\n%s" % active_fit_detail
 	if not labor_tooltip.is_empty():
 		_directive_badge.tooltip_text += "\n%s" % labor_tooltip
 	if _directive_badge_icon != null:
@@ -14235,23 +9055,14 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 	# Reuse the clock's settled read model. An exact snapshot here rebuilds all
 	# management projections and invalidates the live cache on every tick.
 	_refresh_floor_input_context(snapshot)
-	var campaign_modal_open := _campaign_ui != null and _campaign_ui.is_modal_open()
-	_overtime_button.disabled = not shift_running or _feed_party_active or campaign_modal_open
+	_overtime_button.disabled = not shift_running or _feed_party_active
 	_overtime_button.visible = _feature_introduced(&"overtime")
 	_feed_button.visible = _feature_introduced(&"feed_party")
-	_continue_shift_button.visible = shift_phase == DepartmentSimulation.ShiftPhase.REVIEW
-	if _continue_shift_button.visible:
-		_apply_review_progression_action(snapshot)
 
 	var fund_cents := int(snapshot.get("revenue_cents", 0))
 	var spendable_fund_cents := int(snapshot.get("spendable_fund_cents", fund_cents))
 	var feed_used := bool(snapshot.get("feed_party_used_today", false))
-	if campaign_modal_open:
-		_feed_button.text = "FEED PARTY HELD DURING %s REVIEW" % (
-			"SENIOR ROOST" if _campaign_senior_roost else "PROBATION"
-		)
-		_feed_button.disabled = true
-	elif not shift_running:
+	if not shift_running:
 		_feed_button.text = "FEED PARTY UNAVAILABLE DURING REVIEW"
 		_feed_button.disabled = true
 	elif _feed_party_active:
@@ -14288,14 +9099,11 @@ func _apply_snapshot_presentation(snapshot: Dictionary) -> void:
 	_refresh_upgrade_disclosure(snapshot)
 	_update_flockwatch_toggle(snapshot)
 	var goals_started := Time.get_ticks_usec()
-	_update_campaign_objectives_label(snapshot)
 	_update_flock_labor_label(snapshot)
 	_update_records_archive_summary(snapshot)
 	_update_guidance(snapshot)
 	var pulse_started := Time.get_ticks_usec()
-	_refresh_gameplay_pulse(snapshot)
 	var finish_started := Time.get_ticks_usec()
-	_update_commendations(snapshot)
 	_publish_web_diagnostic_state(snapshot)
 	_snapshot_presentation_usec = Time.get_ticks_usec() - presentation_started
 
@@ -14445,27 +9253,12 @@ func _refresh_flockwatch_navigation(snapshot: Dictionary) -> void:
 	# adds top-level presentation keys, so a shallow copy avoids duplicating the
 	# complete economy twice whenever the visible ledger refreshes.
 	var presentation := snapshot.duplicate()
-	var first_clutch_active := (
-		not bool(_first_clutch.get("dismissed", true))
-		and not bool(_first_clutch.get("completed", false))
-	)
-	var orientation_resolved := (
-		bool(_first_clutch.get("completed", false))
-		or (
-			bool(_first_clutch.get("dismissed", false))
-			and int(_first_clutch.get("target_worker_id", -1)) >= 0
-		)
-		or int(snapshot.get("day", 1)) > 1
-	)
-	var relevance := {
-		&"operations": orientation_resolved,
-		&"capital": orientation_resolved or int(snapshot.get(
-			"shift_phase", DepartmentSimulation.ShiftPhase.RUNNING
-		)) == DepartmentSimulation.ShiftPhase.REVIEW,
-		&"governance_records": _campaign_senior_roost,
+	presentation["first_clutch_active"] = false
+	presentation["flockwatch_relevance"] = {
+		&"operations": true,
+		&"capital": true,
+		&"governance_records": true,
 	}
-	presentation["first_clutch_active"] = first_clutch_active
-	presentation["flockwatch_relevance"] = relevance
 	presentation["pause_context"] = _pause_context_state()
 	_flockwatch_navigation.apply_snapshot(presentation)
 
@@ -14489,9 +9282,6 @@ func _on_egg_laid(
 	# The simulation has now completed the exact assisted active claim. Record this
 	# before the existing egg checkpoint; the physical presentation callback below
 	# is still required before the induction can celebrate completion.
-	_first_clutch_record_laid_egg(
-		worker_id, quality, value_cents, claim_id, priority_credit_cents
-	)
 	_eggs_in_flight_by_worker[worker_id] = int(_eggs_in_flight_by_worker.get(worker_id, 0)) + 1
 	_queue_collection_claim(worker_id, claim_id)
 	if _workstation_feedback != null:
@@ -14582,38 +9372,6 @@ func _on_egg_laid(
 			var streak_tween := _presentation_tween()
 			_quality_streak_label.modulate = Color("ffe39a")
 			streak_tween.tween_property(_quality_streak_label, "modulate", Color.WHITE, 0.65)
-	var before_snapshot := after_snapshot.duplicate()
-	before_snapshot["eggs_today"] = maxi(
-		0,
-		int(after_snapshot.get("eggs_today", 0)) - 1,
-	)
-	if quality == &"cracked":
-		before_snapshot["cracked_today"] = maxi(
-			0,
-			int(after_snapshot.get("cracked_today", 0)) - 1,
-		)
-	var worker_name := String(worker_after.get("name", "HEN %d" % (worker_id + 1)))
-	var lane_label := _dispatch_lane_label(StringName(worker_after.get("assigned_lane", &"auto")))
-	_record_campaign_order_cause_receipts(
-		before_snapshot,
-		after_snapshot,
-		"%s/%s" % [worker_name, lane_label],
-		&"routed_egg",
-		String(quality),
-		{
-			"source_kind": "worker_file",
-			"source_label": worker_name,
-			"worker_id": worker_id,
-			"claim_id": int(worker_after.get("last_completed_claim_id", -1)),
-		},
-	)
-	# The tutorial's first delivery remains a hard recovery point. Once the player
-	# is on the ordinary floor, burst production is coalesced instead of forcing a
-	# complete verified file transaction for every individual egg.
-	if _first_clutch_tracking_active():
-		_save_campaign_checkpoint("egg_laid")
-	else:
-		_queue_campaign_checkpoint("egg_laid")
 
 	_simulation.cost_probe.finish(&"egg_laid", probe_started)
 
@@ -14647,7 +9405,7 @@ func _on_management_context_hover_changed(
 ) -> void:
 	if context_id not in [&"work_progress", &"equipment", &"hen_intent"] or _workstation_feedback == null:
 		return
-	if hovered and (_blocking_management_surface_open() or _first_clutch_tracking_active()):
+	if hovered and _blocking_management_surface_open():
 		return
 	_workstation_feedback.set_work_progress_hover(worker_id if hovered else -1)
 	if hovered:
@@ -14669,7 +9427,7 @@ func _on_management_context_hover_changed(
 func _on_work_progress_context_selected(worker_id: int, context_id: StringName) -> void:
 	if context_id not in [&"work_progress", &"hen_intent", &"equipment"] or _routing_ui == null:
 		return
-	if context_id != &"work_progress" and (_blocking_management_surface_open() or _first_clutch_tracking_active()):
+	if context_id != &"work_progress" and _blocking_management_surface_open():
 		return
 	if context_id == &"equipment":
 		_open_flockwatch_page(FlockwatchNavigation.PAGE_CAPITAL)
@@ -14731,14 +9489,7 @@ func _set_inspected_cubicle_cutaway(worker_id: int) -> void:
 	var focused_view := _worker_views.get(worker_id) as ChickenView
 	var focused_desk := focused_view.desk_index if focused_view != null and is_instance_valid(focused_view) else -1
 	if _office_storytelling != null:
-		var collection_desk := focused_desk
-		if collection_desk < 0 and _first_hen_prelude_pending():
-			# The opening frames Mabel without selecting her; her row's overhead
-			# rail and lift tube would otherwise cross her desk in that shot.
-			var prelude_view := _worker_views.get(int(_first_clutch.get("target_worker_id", -1))) as ChickenView
-			if prelude_view != null and is_instance_valid(prelude_view):
-				collection_desk = prelude_view.desk_index
-		_office_storytelling.set_inspection_collection_cutaway(collection_desk)
+		_office_storytelling.set_inspection_collection_cutaway(focused_desk)
 	for desk_index in _workstations_by_index:
 		var workstation := _workstations_by_index[desk_index] as Node3D
 		if workstation == null or not is_instance_valid(workstation):
@@ -14819,13 +9570,6 @@ func _on_camera_focus_changed(label: String, worker_id: int) -> void:
 			and _camera_controller.active_selection_context() == &"work_progress"
 		):
 			_work_progress_context_suppressed_worker_id = worker_id
-	if worker_id >= 0:
-		if (
-			_first_hen_prelude_pending()
-			and worker_id == int(_first_clutch.get("target_worker_id", -1))
-		):
-			_open_first_hen_file(worker_id, false)
-		_first_clutch_record_inspection(worker_id)
 	if _ticker_label == null:
 		_publish_camera_diagnostic()
 		return
@@ -14982,7 +9726,6 @@ func _on_egg_reached_presentation(
 			int(attention_receipt.get("charges_after", 0)),
 			DepartmentSimulation.PECK_ASSIST_LIMIT,
 		]
-		_save_campaign_checkpoint("priority_peck_attention_refunded")
 	elif stocked_for_dispatch:
 		receipt_copy = "%s · %s STOCKED · $%.2f LOT · ROUTE AT REVIEW" % [
 			hen_name, String(quality).to_upper(),
@@ -15016,7 +9759,6 @@ func _on_egg_reached_presentation(
 			"charges_after": int(attention_receipt.get("charges_after", 0)),
 		},
 	)
-	_first_clutch_record_presentation(worker_id, delivered_claim_id, quality, value_cents)
 	if not _upgrade_demonstration.is_empty() and int(_upgrade_demonstration.get("claim_id", -2)) == delivered_claim_id:
 		var upgrade_id := StringName(_upgrade_demonstration.get("id", ""))
 		var upgrade := DepartmentSimulation.UPGRADE_DEFINITIONS.get(upgrade_id, {}) as Dictionary
@@ -15399,16 +10141,17 @@ func _on_feed_party_funded() -> void:
 			).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_feed_party_tween.chain().tween_callback(_on_feed_party_station_arrived)
 
+	var is_cont := _simulation != null and _simulation.continuous_economy_mode
 	for worker_id in _feed_party_expected_attendees:
 		var attendance: Vector3 = attendance_targets[worker_id]
 		var worker_view: ChickenView = _worker_views[worker_id]
 		var desk_index := worker_view.desk_index
-		var outbound := feed_party_route(desk_index)
+		var outbound := feed_party_route(desk_index, is_cont)
 		outbound[outbound.size() - 2].x = attendance.x
 		outbound[outbound.size() - 1] = attendance
 		var return_route := outbound.duplicate()
 		return_route.reverse()
-		return_route.append(chair_position(desk_index))
+		return_route.append(chair_position(desk_index, is_cont))
 		worker_view.attend_feed_party(
 			outbound,
 			return_route,
@@ -15418,7 +10161,6 @@ func _on_feed_party_funded() -> void:
 	if _feed_party_expected_attendees.is_empty():
 		_feed_party_release_scheduled = true
 		_release_feed_party_after_delay()
-	_save_campaign_checkpoint("feed_party_funded")
 
 
 func _feed_party_attendance_target(worker_id: int) -> Vector3:
@@ -15550,11 +10292,6 @@ func _on_compact_speed_selected(index: int) -> void:
 
 
 func _on_speed_button_pressed(index: int) -> void:
-	if _campaign_ui != null and _campaign_ui.is_modal_open():
-		return
-	if _first_hen_prelude_pending():
-		_publish_status_copy("CLOCK LOCKED. Open Mabel's file before choosing the flock policy.")
-		return
 	if _decision_host != null and _decision_host.visible:
 		return
 	if _day_review_scrim != null and _day_review_scrim.visible:
@@ -15571,8 +10308,6 @@ func _on_speed_button_pressed(index: int) -> void:
 	if _next_moment_active:
 		_next_moment_active = false
 		_next_moment_previous_speed = 1
-	if index > 0:
-		_commit_tactical_route_plan()
 	_clock.set_speed(index)
 	if _audio_feedback != null:
 		_audio_feedback.play_ui_tick()
@@ -15591,15 +10326,12 @@ func _on_speed_changed(speed_index: int, multiplier: float) -> void:
 	_sync_worker_route_progress_hold()
 	# Speed controls own their active styling. Restore any tutorial overlay first,
 	# then re-apply the currently relevant coach cue after the speed state settles.
-	_clear_first_clutch_global_cue()
-	var campaign_open := _campaign_ui != null and _campaign_ui.is_modal_open()
 	var controls_available := (
 		_simulation != null
 		and _simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING
 		and not _feed_party_active
 		and (_decision_host == null or not _decision_host.visible)
 		and (_day_review_scrim == null or not _day_review_scrim.visible)
-		and not campaign_open
 	)
 	for index in _speed_buttons.size():
 		_speed_buttons[index].disabled = not controls_available
@@ -15611,19 +10343,12 @@ func _on_speed_changed(speed_index: int, multiplier: float) -> void:
 		_routing_ui.set_peck_assist_clock_running(speed_index > 0)
 	if _simulation != null:
 		var snapshot := _simulation.snapshot(true)
-		_refresh_first_clutch_ui(snapshot)
 		_update_guidance(snapshot)
 	var review_open := _day_review_scrim != null and _day_review_scrim.visible
 	var decision_open := _decision_host != null and _decision_host.visible
-	if _ticker_label != null and not _feed_party_active and not review_open and not decision_open and not campaign_open:
-		var tactical_plan := _tactical_route_plan_snapshot()
+	if _ticker_label != null and not _feed_party_active and not review_open and not decision_open:
 		var clock_copy := (
-			"PLAN %d/%d  ·  CHOOSE HEN ROUTES  ·  RESUME TO FILE" % [
-				int(tactical_plan.get("count", 0)),
-				int(tactical_plan.get("capacity", TacticalRoutePlannerScript.CAPACITY)),
-			]
-			if speed_index == 0 and int(tactical_plan.get("count", 0)) > 0 else
-			"SHIFT PAUSED. Inspect the flock, plan up to three routes, or resume when ready."
+			"SHIFT PAUSED. Inspect the flock or resume when ready."
 			if speed_index == 0 else
 			"SHIFT RUNNING AT %dx. Click a hen to inspect; the clutch target stays above." % int(multiplier)
 		)
@@ -15634,8 +10359,6 @@ func _on_speed_changed(speed_index: int, multiplier: float) -> void:
 
 
 func _on_feed_pressed() -> void:
-	if _campaign_ui != null and _campaign_ui.is_modal_open():
-		return
 	if not _feature_introduced(&"feed_party"):
 		return
 	if _feed_party_active:
@@ -15647,8 +10370,6 @@ func _on_feed_pressed() -> void:
 
 
 func _on_overtime_pressed() -> void:
-	if _campaign_ui != null and _campaign_ui.is_modal_open():
-		return
 	if not _feature_introduced(&"overtime"):
 		return
 	if _simulation.shift_phase != DepartmentSimulation.ShiftPhase.RUNNING or _feed_party_active:
@@ -15657,7 +10378,6 @@ func _on_overtime_pressed() -> void:
 		)
 		return
 	_simulation.toggle_overtime()
-	_save_campaign_checkpoint("overtime_toggled")
 
 
 func _on_upgrade_pressed(upgrade_id: StringName) -> void:
@@ -15692,679 +10412,52 @@ func _on_upgrade_purchased(upgrade_id: StringName, level: int, cost_cents: int) 
 	if _workstation_feedback != null:
 		var active_snapshot := _snapshot_with_active_workers(_simulation.snapshot())
 		_workstation_feedback.apply_snapshot(_workstation_visual_snapshot(active_snapshot))
-	_save_campaign_checkpoint("upgrade_purchased")
-
-
-func _ensure_preview_runner() -> void:
-	if _preview_runner == null:
-		_preview_runner = (load("res://features/office/office_preview_runner.gd") as Script).new(self)
-
-
-func _capture_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_preview")
-
-
-func _capture_action_feedback_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_action_feedback_preview")
-
-
-func _capture_incident_preview(selected := false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_incident_preview", selected)
-
-
-func _capture_petition_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_petition_preview")
-
-
-func _capture_flock_labor_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_flock_labor_preview")
-
-
-func _capture_economic_break_even_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_economic_break_even_preview")
-
-
-func _capture_ledger_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_ledger_preview")
-
-
-func _capture_capacity_commissioning_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_capacity_commissioning_preview")
-
-
-func _capture_feed_party_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_feed_party_preview")
-
-
-func _capture_fund_debit_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_fund_debit_preview")
-
-
-func _capture_procurement_debit_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_procurement_debit_preview")
-
-
-func _capture_intern_debit_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_intern_debit_preview")
-
-
-func _capture_predator_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_predator_preview")
-
-
-func _capture_predator_animation() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_predator_animation")
-
-
-func _capture_routing_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_preview")
-
-
-func _capture_adaptive_routing_success_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_adaptive_routing_success_preview")
-
-
-func _capture_core_action_hold_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_core_action_hold_preview")
-
-
-func _capture_economic_action_hold_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_economic_action_hold_preview")
-
-
-func _capture_strategic_action_hold_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_strategic_action_hold_preview")
-
-
-func _capture_save_recovery_hold_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_save_recovery_hold_preview")
-
-
-func _capture_dispatch_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_dispatch_preview")
-
-
-func _capture_routing_pace_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_pace_preview")
-
-
-func _capture_career_workshop_preview(advanced := false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_career_workshop_preview", advanced)
-
-
-func _capture_flock_ties_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_flock_ties_preview")
-
-
-func _capture_hen_social_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_hen_social_preview")
-
-
-func _capture_hen_expression_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_hen_expression_preview")
-
-
-func _capture_collection_detail_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_collection_detail_preview")
-
-
-func _capture_office_props_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_office_props_preview")
-
-
-func _capture_work_progress_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_work_progress_preview")
-
-
-func _capture_routing_peck_recharge_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_peck_recharge_preview")
-
-
-func _capture_routing_golden_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_golden_preview")
-
-
-func _capture_routing_team_lift_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_team_lift_preview")
-
-
-func _capture_routing_mastery_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_mastery_preview")
-
-
-func _capture_routing_return_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_return_preview")
-
-
-func _capture_routing_return_cue_preview(
-	clear_with_route := false,
-	stage_landing := false,
-	stage_work_start := false,
-) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_routing_return_cue_preview", clear_with_route, stage_landing, stage_work_start)
-
-
-func _capture_dispatch_break_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_dispatch_break_preview")
-
-
-func _capture_dispatch_recovery_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_dispatch_recovery_preview")
-
-
-func _capture_hen_intents_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_hen_intents_preview")
-
-
-func _capture_first_hen_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_first_hen_preview")
-
-
-func _capture_first_hen_policy_preview(selected := false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_first_hen_policy_preview", selected)
-
-
-func _capture_peck_assist_preview(
-	show_result := false,
-	show_delivery := false,
-	show_missed := false,
-) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_peck_assist_preview", show_result, show_delivery, show_missed)
-
-
-func _capture_grading_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_grading_preview")
-
-
-func _capture_egg_journey_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_egg_journey_preview")
-
-
-func _capture_egg_delivery_ack_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_egg_delivery_ack_preview")
-
-
-func _capture_payout_burst_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_payout_burst_preview")
-
-
-func _capture_mixed_settlement_preview(
-	focused := false,
-	priority_contention := false,
-	release_after_route := false,
-	capture_destination := false,
-) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_mixed_settlement_preview", focused, priority_contention, release_after_route, capture_destination)
-
-
-func _capture_staffing_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_staffing_preview")
-
-
-func _capture_internship_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_internship_ui_preview")
-
-
-func _capture_internship_fellow_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_internship_fellow_ui_preview")
-
-
-func _capture_intern_dialogue_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_intern_dialogue_preview")
-
-
-func _capture_facility_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_facility_preview")
-
-
-func _capture_facility_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_facility_ui_preview")
-
-
-func _capture_economic_briefing_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_economic_briefing_ui_preview")
-
-
-func _capture_feed_procurement_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_feed_procurement_ui_preview")
-
-
-func _capture_packing_annex_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_packing_annex_preview")
-
-
-func _capture_records_annex_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_records_annex_preview")
-
-
-func _capture_service_coop_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_service_coop_preview")
-
-
-func _capture_service_coop_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_service_coop_ui_preview")
-
-
-func _capture_negotiation_room_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_negotiation_room_preview")
-
-
-func _capture_contract_board_world_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_contract_board_world_preview")
-
-
-func _capture_contract_board_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_contract_board_ui_preview")
-
-
-func _capture_contract_pricing_ui_preview(access_rate := false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_contract_pricing_ui_preview", access_rate)
-
-
-func _capture_negotiation_board_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_negotiation_board_ui_preview")
-
-
-func _capture_wellness_nest_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_wellness_nest_preview")
-
-
-func _capture_training_roost_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_training_roost_preview")
-
-
-func _capture_care_campus_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_care_campus_preview")
-
-
-func _capture_flock_care_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_flock_care_ui_preview")
-
-
-func _capture_farmer_relations_gallery_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_farmer_relations_gallery_preview")
-
-
-func _capture_farmer_relations_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_farmer_relations_ui_preview")
-
-
-func _capture_rooster_operations_office_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_rooster_operations_office_preview")
-
-
-func _capture_rooster_operations_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_rooster_operations_ui_preview")
-
-
-func _capture_it_coop_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_it_coop_preview")
-
-
-func _capture_operations_campus_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_operations_campus_preview")
-
-
-func _capture_flock_relations_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_flock_relations_preview")
-
-
-func _capture_flock_relations_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_flock_relations_ui_preview")
-
-
-func _capture_flock_provisions_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_flock_provisions_preview")
-
-
-func _capture_governance_campus_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_governance_campus_preview")
-
-
-func _capture_farmgate_dispatch_preview(target_level: int) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_farmgate_dispatch_preview", target_level)
-
-
-func _capture_farmgate_dispatch_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_farmgate_dispatch_ui_preview")
-
-
-func _capture_farmgate_filing_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_farmgate_filing_preview")
-
-
-func _capture_settings_handoff_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_settings_handoff_preview")
-
-
-func _capture_confirmation_handoff_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_confirmation_handoff_preview")
-
-
-func _capture_staff_release_confirmation_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_staff_release_confirmation_preview")
-
-
-func _capture_manager_succession_confirmation_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_manager_succession_confirmation_preview")
-
-
-func _capture_dispatch_campus_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_dispatch_campus_preview")
-
-
-func _capture_capital_blueprint_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_capital_blueprint_preview")
-
-
-func _capture_commissioning_reveal_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_commissioning_reveal_preview")
-
-
-func _capture_campus_expansion_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campus_expansion_preview")
-
-
-func _capture_campus_portfolio_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campus_portfolio_preview")
-
-
-func _capture_campus_portfolio_reveal_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campus_portfolio_reveal_preview")
-
-
-func _settle_campus_workers_for_capture() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_settle_campus_workers_for_capture")
-
-
-func _capture_campus_portfolio_ui_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campus_portfolio_ui_preview")
-
-
-func _prepare_campus_portfolio_capture_economy() -> bool:
-	_ensure_preview_runner()
-	return _preview_runner.call("_prepare_campus_portfolio_capture_economy")
-
-
-func _prepare_campus_expansion_capture_economy() -> bool:
-	_ensure_preview_runner()
-	return _preview_runner.call("_prepare_campus_expansion_capture_economy")
-
-
-func _campus_capture_receipt_accepted(receipt: Dictionary, action_label: String) -> bool:
-	_ensure_preview_runner()
-	return _preview_runner.call("_campus_capture_receipt_accepted", receipt, action_label)
-
-
-func _prepare_farmgate_capture_economy(target_level: int) -> bool:
-	_ensure_preview_runner()
-	return _preview_runner.call("_prepare_farmgate_capture_economy", target_level)
-
-
-func _capture_expansion_overview_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_expansion_overview_preview")
-
-
-func _prepare_service_coop_capture_economy() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_service_coop_capture_economy")
-
-
-func _prepare_care_campus_capture_economy() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_care_campus_capture_economy")
-
-
-func _prepare_operations_campus_capture_economy() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_operations_campus_capture_economy")
-
-
-func _prepare_flock_relations_capture_economy() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_flock_relations_capture_economy")
-
-
-func _prepare_farmer_relations_gallery_capture_economy() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_farmer_relations_gallery_capture_economy")
-
-
-func _prepare_farmer_relations_gallery_capture_record() -> bool:
-	_ensure_preview_runner()
-	return _preview_runner.call("_prepare_farmer_relations_gallery_capture_record")
-
-
-func _prepare_farmer_relations_gallery_capture_offer() -> bool:
-	_ensure_preview_runner()
-	return _preview_runner.call("_prepare_farmer_relations_gallery_capture_offer")
-
-
-func _prepare_flock_relations_capture_cases() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_flock_relations_capture_cases")
-
-
-func _prepare_flock_relations_ui_capture_case() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_flock_relations_ui_capture_case")
-
-
-func _commission_capture_facility(facility_id: StringName) -> bool:
-	_ensure_preview_runner()
-	return _preview_runner.call("_commission_capture_facility", facility_id)
-
-
-func _hide_world_capture_overlays() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_hide_world_capture_overlays")
-
-
-func _capture_signage_preview(focus: Vector3, file_name: String) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_signage_preview", focus, file_name)
-
-
-func _capture_breakroom_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_breakroom_preview")
-
-
-func _capture_career_trophies_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_career_trophies_preview")
-
-
-func _capture_campaign_title_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_title_preview")
-
-
-func _capture_campaign_report_preview(at_risk: bool = false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_report_preview", at_risk)
-
-
-func _capture_campaign_promotion_opportunity_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_promotion_opportunity_preview")
-
-
-func _capture_campaign_promotion_tracker_preview(
-	promotion_ready: bool = false,
-	save_capture: bool = true,
-	max_interface_scale: bool = false,
-) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_promotion_tracker_preview", promotion_ready, save_capture, max_interface_scale)
-
-
-func _capture_campaign_goal_cause_locator_preview(stale_receipt: bool = false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_goal_cause_locator_preview", stale_receipt)
-
-
-func _capture_campaign_goal_driver_route_preview(show_handoff: bool = false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_goal_driver_route_preview", show_handoff)
-
-
-func _capture_campaign_goal_driver_flock_care_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_goal_driver_flock_care_preview")
-
-
-func _capture_campaign_goal_driver_farmer_standing_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_goal_driver_farmer_standing_preview")
-
-
-func _capture_campaign_goal_driver_coop_controls_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_goal_driver_coop_controls_preview")
-
-
-func _capture_campaign_goal_driver_live_files_preview(empty_intake: bool = false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_goal_driver_live_files_preview", empty_intake)
-
-
-func _capture_senior_policy_receipt_preview(with_shift_delta: bool = false) -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_senior_policy_receipt_preview", with_shift_delta)
-
-
-func _capture_career_sponsorship_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_career_sponsorship_preview")
-
-
-func _capture_career_sponsorship_confirmation_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_career_sponsorship_confirmation_preview")
-
-
-func _capture_campaign_final_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_campaign_final_preview")
-
-
-func _capture_restructuring_preview() -> void:
-	_ensure_preview_runner()
-	await _preview_runner.call("_capture_restructuring_preview")
-
-
-func _campaign_capture_report(shift_number: int) -> Dictionary:
-	_ensure_preview_runner()
-	return _preview_runner.call("_campaign_capture_report", shift_number)
-
-
-func _career_sponsorship_capture_report(day: int, rework_total: int) -> Dictionary:
-	_ensure_preview_runner()
-	return _preview_runner.call("_career_sponsorship_capture_report", day, rework_total)
 
 
 func _prepare_capture_running() -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_prepare_capture_running")
+	if OS.has_feature("web") and _audio_feedback != null:
+		_audio_feedback.set_haptics_enabled(false)
+	if _simulation.shift_phase == DepartmentSimulation.ShiftPhase.AWAITING_DIRECTIVE:
+		_simulation.select_directive(&"shell_assurance")
+	if _character_dialogue_ui != null:
+		_character_dialogue_ui.clear_session()
+	if _ticker_panel != null:
+		_ticker_panel.visible = false
+	_ticker_hide_at_msec = 0
+	_clock.set_speed(0)
 
 
-func _save_preview(file_name: String) -> void:
-	_ensure_preview_runner()
-	_preview_runner.call("_save_preview", file_name)
+func _hide_world_capture_overlays() -> void:
+	if _ui_root != null:
+		_ui_root.visible = false
+
+
+func _notification_diagnostic_state() -> Dictionary:
+	return _web_bridge._notification_diagnostic_state()
+
+
+func _dispatch_diagnostic_state() -> Dictionary:
+	return _web_bridge._dispatch_diagnostic_state()
+
+
+func _flockwatch_diagnostic_state() -> Dictionary:
+	return _web_bridge._flockwatch_diagnostic_state()
+
+
+func _next_moment_diagnostic_state(snapshot: Dictionary = {}) -> Dictionary:
+	return _web_bridge._next_moment_diagnostic_state(snapshot)
+
+
+func _routing_return_cue_diagnostic_state() -> Dictionary:
+	return _web_bridge._routing_return_cue_diagnostic_state()
+
+
+func _runtime_performance_diagnostic() -> Dictionary:
+	return _web_bridge._runtime_performance_diagnostic()
+
+
+func _next_action_diagnostic_state() -> Dictionary:
+	return _guidance_presenter._next_action_diagnostic_state()
 
 
 func _add_box(parent: Node, part_name: String, size: Vector3, part_position: Vector3, color: Color) -> MeshInstance3D:
@@ -16506,28 +10599,9 @@ func _panel_style(color: Color, opacity: float, corner_radius: int, border_width
 	var style := StyleBoxFlat.new()
 	color.a = opacity
 	style.bg_color = color
-	style.corner_radius_top_left = corner_radius
-	style.corner_radius_top_right = corner_radius
-	style.corner_radius_bottom_left = corner_radius
-	style.corner_radius_bottom_right = corner_radius
-	style.border_width_left = border_width
-	style.border_width_top = border_width
-	style.border_width_right = border_width
-	style.border_width_bottom = border_width
+	style.set_corner_radius_all(corner_radius)
+	style.set_border_width_all(border_width)
 	style.border_color = Color("5c6d7f")
 	return style
 
 
-static func _playtest_mode_requested() -> bool:
-	if "--playtest" in OS.get_cmdline_user_args() or "--playtest" in OS.get_cmdline_args():
-		return true
-	if OS.has_feature("web"):
-		return bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('playtest') === '1'"))
-	return false
-
-
-func _ask_playtest_survey(stage: StringName) -> void:
-	if _playtest_survey == null or _playtest_survey_asked.has(stage):
-		return
-	_playtest_survey_asked[stage] = true
-	_playtest_survey.ask(stage)

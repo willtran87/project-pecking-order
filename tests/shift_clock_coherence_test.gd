@@ -56,9 +56,6 @@ func _run() -> void:
 		_check(time_label.text == "8:24 AM", "changing pace should synchronize the visible clock before resuming", failures)
 		office_simulation.eggs_today = 2
 		office_simulation.quota_target = 16
-		var first_clutch := (office.get("_first_clutch") as Dictionary).duplicate(true)
-		first_clutch["dismissed"] = true
-		office.set("_first_clutch", first_clutch)
 		office.call("_on_clock_tick_batch_completed", 1)
 		var quota_label := office.get("_quota_progress_label") as Label
 		_check(
@@ -67,18 +64,6 @@ func _run() -> void:
 			failures,
 		)
 		office_simulation.shift_phase = DepartmentSimulation.ShiftPhase.RUNNING
-		office_simulation.eggs_today = 1
-		first_clutch["dismissed"] = false
-		first_clutch["route_first_lesson"] = true
-		first_clutch["delivery_laid"] = true
-		office.set("_first_clutch", first_clutch)
-		office.call("_sync_authoritative_shift_objective_display")
-		_check(quota_label != null and "FIRST EGG · 1/1" == quota_label.text, "the first-egg reward should stay visible until the choice is filed", failures)
-		first_clutch["reinvestment_grandfathered"] = true
-		office.set("_first_clutch", first_clutch)
-		office.call("_sync_authoritative_shift_objective_display")
-		office.call("_apply_readable_loop_hud", office_simulation.snapshot(), {})
-		_check(quota_label != null and "QUOTA  ·  1 / 16" == quota_label.text, "filing the first reward must reveal the real shift quota without inserting a competing three-egg target", failures)
 		office_simulation.eggs_today = 3
 		office.call("_sync_authoritative_shift_objective_display")
 		_check(
@@ -87,19 +72,6 @@ func _run() -> void:
 			"the third egg should reveal the remaining shift quota without waiting for a fourth egg",
 			failures,
 		)
-		first_clutch["inspected"] = true
-		first_clutch["specialty_routed"] = true
-		first_clutch["target_worker_id"] = 0
-		first_clutch["delivery_laid"] = false
-		office.set("_first_clutch", first_clutch)
-		office_simulation.eggs_today = 0
-		office_simulation.minute_of_day = DepartmentSimulation.SHIFT_START_MINUTE
-		office_clock.set_speed(0)
-		var fresh_coach := office.call("_first_clutch_coach_snapshot", office_simulation.snapshot()) as Dictionary
-		_check(String(fresh_coach.get("primary_label", "")) == "START WORK", "the first paused work action should still say start", failures)
-		office_simulation.minute_of_day += DepartmentSimulation.MINUTES_PER_TICK
-		var resumed_coach := office.call("_first_clutch_coach_snapshot", office_simulation.snapshot()) as Dictionary
-		_check(String(resumed_coach.get("primary_label", "")) == "RESUME SHIFT", "a paused shift with elapsed work time should offer resume, not start again", failures)
 
 	office.set("_last_workday_report", {"day": 1})
 	var closing_stamp := office.call("_clock_stamp_for_snapshot", {

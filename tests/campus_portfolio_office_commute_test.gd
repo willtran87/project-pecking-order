@@ -24,7 +24,6 @@ func _run() -> void:
 	root.add_child(office)
 	await process_frame
 	await process_frame
-	office.call("_set_campaign_modal_open", false)
 	office.call("_on_snapshot_changed", simulation.snapshot())
 	await process_frame
 

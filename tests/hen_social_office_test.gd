@@ -15,7 +15,6 @@ func _run() -> void:
 	var social := office.get("_hen_social") as HenSocialDirector
 	var views := office.get("_worker_views") as Dictionary
 	live.select_directive(&"shell_assurance")
-	(office.get("_campaign_ui") as ProbationCampaignUI).hide_modal()
 	(office.get("_decision_host") as Control).hide()
 	(office.get("_character_dialogue_ui") as CharacterDialogueUI).clear_session()
 	clock.set_speed(0)

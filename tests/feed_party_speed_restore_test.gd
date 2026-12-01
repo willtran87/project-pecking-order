@@ -60,13 +60,10 @@ func _run() -> void:
 	# Every blocking management surface remains authoritative over remembered
 	# event speed. The shared gate protects these views as the UI grows.
 	var decision_host := office.get("_decision_host") as Control
-	var day_review := office.get("_day_review_scrim") as Control
 	var settings := office.get("_settings_ui") as Control
 	var capital_blueprint := office.get("_capital_blueprint_ui") as Control
-	var campaign := office.get("_campaign_ui") as ProbationCampaignUI
 	var blocking_surfaces: Array[Dictionary] = [
 		{"name": "decision", "control": decision_host},
-		{"name": "day review", "control": day_review},
 		{"name": "settings", "control": settings},
 		{"name": "capital blueprint", "control": capital_blueprint},
 	]
@@ -87,18 +84,6 @@ func _run() -> void:
 			failures,
 		)
 		surface.visible = false
-
-	clock.set_speed(3)
-	office.call("_on_feed_party_funded")
-	campaign.show_title(false)
-	office.call("_complete_feed_party_visual")
-	_check(clock.speed_index == 0, "campaign review should suppress remembered Feed Party speed", failures)
-	_check(
-		"remains paused while a management file is open" in ticker.text,
-		"campaign-gated completion should explain why speed was not restored",
-		failures,
-	)
-	campaign.hide_modal()
 
 	# Capital transitions can retain their speed hold for a frame after a panel
 	# closes; that ownership must also beat the event's remembered 10x intent.
