@@ -45,10 +45,8 @@ func _run() -> void:
 		if flockwatch_navigation != null else null
 	) as ScrollContainer
 	var camera := office.get("_camera_controller") as ManagementCameraController
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var character_dialogue = office.get("_character_dialogue_ui")
 	var decision_host := office.get("_decision_host") as Control
-	var review_scrim := office.get("_day_review_scrim") as Control
 	_check(
 		staffing != null
 		and flockwatch != null
@@ -74,10 +72,6 @@ func _run() -> void:
 		await _finish(office, failures)
 		return
 
-	# Use the real review ledger while suppressing unrelated campaign/review scrims.
-	office.call("_set_campaign_modal_open", false)
-	if review_scrim != null:
-		review_scrim.visible = false
 	office.call("_on_snapshot_changed", simulation.snapshot())
 	office.call("_set_flockwatch_open", true)
 	_check(
@@ -159,9 +153,7 @@ func _run() -> void:
 		"authorizing an inline order should keep Flockwatch open and avoid hijacking the camera",
 		failures,
 	)
-	_check(campaign_ui == null or not campaign_ui.is_modal_open(), "authorization should not open a campaign modal", failures)
 	_check(decision_host == null or not decision_host.visible, "authorization should not open the management decision modal", failures)
-	_check(review_scrim == null or not review_scrim.visible, "authorization should not create or reopen a review scrim", failures)
 	_check(_modal_node_count(office) == modal_node_count_before, "authorization should not add a modal node", failures)
 	_check(InputMap.get_actions() == input_actions_before and not _has_procurement_input_action(), "authorization should not register a hotkey", failures)
 	office.call("_set_flockwatch_open", true)

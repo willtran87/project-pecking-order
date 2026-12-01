@@ -1,8 +1,5 @@
 extends SceneTree
 
-const CampaignSaveStoreScript := preload("res://core/persistence/campaign_save_store.gd")
-
-const TEST_SAVE_FILENAME := "office_physical_staging_test.json"
 const CAPTURE_ARGUMENT := "--capture-office-capacities"
 const CAPTURE_SIZE := Vector2i(2560, 1440)
 const PARTITION_ROUTE_CLEARANCE := 0.70
@@ -47,10 +44,7 @@ func _run() -> void:
 	var failures: Array[String] = []
 	var capture_capacities := CAPTURE_ARGUMENT in OS.get_cmdline_user_args()
 	root.size = CAPTURE_SIZE if capture_capacities else Vector2i(1280, 720)
-	var store = CampaignSaveStoreScript.new(TEST_SAVE_FILENAME)
-	store.delete()
 	var office := Office.new()
-	office.set("_campaign_store", store)
 	root.add_child(office)
 	await process_frame
 	await process_frame
@@ -70,7 +64,7 @@ func _run() -> void:
 	)
 	var presentation_roots := _presentation_roots(office, presentation, failures)
 	if not office.has_method("office_physical_presentation_snapshot") or presentation == null:
-		await _finish(office, store, failures)
+		await _finish(office, failures)
 		return
 	_check(
 		presentation.visible and presentation.is_visible_in_tree(),
@@ -350,7 +344,7 @@ func _run() -> void:
 		_stage = "capturing capacity baselines"
 		await _capture_capacity_sequence(office, failures)
 
-	await _finish(office, store, failures)
+	await _finish(office, failures)
 
 
 func _capture_capacity_sequence(office: Office, failures: Array[String]) -> void:
@@ -699,7 +693,7 @@ func _is_subset(subset: Array[String], superset: Array[String]) -> bool:
 	return true
 
 
-func _finish(office: Office, store: Variant, failures: Array[String]) -> void:
+func _finish(office: Office, failures: Array[String]) -> void:
 	if office != null and is_instance_valid(office):
 		# Capacity changes rebuild optional storytelling over several frames. Let the
 		# staged builder settle before freeing its owner so rendered capture runs end
@@ -714,7 +708,6 @@ func _finish(office: Office, store: Variant, failures: Array[String]) -> void:
 			await process_frame
 		office.free()
 	await process_frame
-	store.delete()
 	if not failures.is_empty():
 		for failure: String in failures:
 			push_error("OFFICE_PHYSICAL_STAGING_TEST_FAILED: %s" % failure)

@@ -141,26 +141,6 @@ func _run() -> void:
 	if settings != null:
 		settings.close_requested.emit()
 	await process_frame
-	var remembered_category_before_backup_route := String(
-		(office.get("_player_preferences") as Dictionary).get("settings_category", "")
-	)
-	office.call("_on_web_mobile_action_requested", ["career_backup"])
-	await process_frame
-	await process_frame
-	_check(
-		settings != null and settings.is_open()
-		and settings.active_category() == &"career"
-		and String((office.get("_player_preferences") as Dictionary).get(
-			"settings_category",
-			"",
-		)) == remembered_category_before_backup_route
-		and career_category != null and career_category.has_focus(),
-		"the allow-listed Web backup route should open and focus Career Backup without replacing the player's remembered Settings category",
-		failures,
-	)
-	if settings != null:
-		settings.close_requested.emit()
-	await process_frame
 
 	if open_button != null:
 		open_button.pressed.emit()
@@ -606,11 +586,8 @@ func _run() -> void:
 		"extended notice duration should publish the exact bounded toast hold",
 		failures,
 	)
-	var notice_campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
-	if notice_campaign_ui != null:
-		notice_campaign_ui.hide_modal()
 	for notice_surface_name: String in [
-		"_decision_host", "_day_review_scrim", "_settings_ui",
+		"_decision_host", "_settings_ui",
 		"_capital_blueprint_ui", "_campus_portfolio_ui", "_campus_expansion_ui",
 		"_commissioning_reveal_ui", "_campus_portfolio_reveal_ui",
 	]:
@@ -653,12 +630,9 @@ func _run() -> void:
 	# Losing application focus during a live shift should pause only when the
 	# default-on safety preference is enabled, then restore the exact prior clock
 	# speed after focus returns and no management modal owns the pause.
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var clock := office.get("_clock") as SimulationClock
-	if campaign_ui != null:
-		campaign_ui.hide_modal()
 	for field_name: String in [
-		"_decision_host", "_day_review_scrim", "_settings_ui",
+		"_decision_host", "_settings_ui",
 		"_capital_blueprint_ui", "_campus_portfolio_ui", "_campus_expansion_ui",
 		"_commissioning_reveal_ui", "_campus_portfolio_reveal_ui",
 	]:

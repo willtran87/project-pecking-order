@@ -19,10 +19,11 @@ const CONTACT_DISTANCE := 0.30
 const BASE_FOX_SCALE := 1.10
 
 enum Phase { INACTIVE, APPROACH, CLAMP, GRAB_SEQUENCE, EXIT }
-enum RaidMode { NONE, APPROACHING_BASKET, FLEEING }
+enum RaidMode { NONE, APPROACHING_BASKET, LURKING_AT_BASKET, FLEEING }
 
 var _phase := Phase.INACTIVE
 var _raid_mode := RaidMode.NONE
+var _raid_lurk_mode := false
 var _raid_waypoints: Array[Vector3] = []
 var _raid_flee_waypoints: Array[Vector3] = []
 var _raid_waypoint_index := 0
@@ -75,7 +76,7 @@ func play(victim: ChickenView, entry_point: Vector3, approach_route: Array[Vecto
 
 
 func is_raid_active() -> bool:
-	return _raid_mode == RaidMode.APPROACHING_BASKET
+	return _raid_mode in [RaidMode.APPROACHING_BASKET, RaidMode.LURKING_AT_BASKET]
 
 
 func raid_world_position() -> Vector3:
@@ -84,12 +85,13 @@ func raid_world_position() -> Vector3:
 	return Vector3(INF, INF, INF)
 
 
-func start_basket_raid(entry_point: Vector3, route: Array[Vector3], hits_required: int = 3) -> bool:
+func start_basket_raid(entry_point: Vector3, route: Array[Vector3], hits_required: int = 3, lurk_at_basket: bool = false) -> bool:
 	if _phase != Phase.INACTIVE or _raid_mode != RaidMode.NONE or route.is_empty():
 		return false
 	_build_fox()
 	if _fox_root == null:
 		return false
+	_raid_lurk_mode = lurk_at_basket
 	_raid_waypoints = route.duplicate()
 	_raid_flee_waypoints = [Vector3(1.5, 0.0, 3.65), entry_point]
 	_raid_waypoint_index = 0
@@ -107,15 +109,26 @@ func start_basket_raid(entry_point: Vector3, route: Array[Vector3], hits_require
 	_raid_badge.outline_size = 11
 	_raid_badge.modulate = Color("ffd97d")
 	_raid_badge.outline_modulate = Color("281814")
-	_raid_badge.text = "CLICK FOX TO SHOO! (%d)" % _raid_hits_remaining
+	_raid_badge.text = "CLICK FOX (%d) BEFORE BELL!" % _raid_hits_remaining if lurk_at_basket else "CLICK FOX TO SHOO! (%d)" % _raid_hits_remaining
 	_fox_root.add_child(_raid_badge)
 	_play_fox_animation(&"Fox_SneakProwl", 1.15, 0.12)
 	_raid_mode = RaidMode.APPROACHING_BASKET
 	return true
 
 
+func trigger_lurk_heist() -> void:
+	if not is_raid_active() or _fox_root == null or not is_instance_valid(_fox_root):
+		return
+	if _raid_badge != null:
+		_raid_badge.text = "HEISTED PTS!"
+		_raid_badge.modulate = Color("f28472")
+	_raid_mode = RaidMode.FLEEING
+	_raid_waypoint_index = 0
+	_play_fox_animation(&"Fox_SprintRun", 1.48, 0.12)
+
+
 func shoo_hit(instant_banish: bool = false) -> Dictionary:
-	if _raid_mode != RaidMode.APPROACHING_BASKET or _fox_root == null or not is_instance_valid(_fox_root):
+	if not is_raid_active() or _fox_root == null or not is_instance_valid(_fox_root):
 		return {"hit": false}
 	_raid_hits_remaining = 0 if instant_banish else maxi(0, _raid_hits_remaining - 1)
 	_raid_flinch_timer = 0.24
@@ -380,6 +393,13 @@ func _process_raid(delta: float) -> void:
 		if offset.length() <= 0.25:
 			_raid_waypoint_index += 1
 			if _raid_waypoint_index >= _raid_waypoints.size():
+				if _raid_lurk_mode:
+					_raid_mode = RaidMode.LURKING_AT_BASKET
+					if _raid_badge != null:
+						_raid_badge.text = "LURKING! CLICK (%d)!" % _raid_hits_remaining
+						_raid_badge.modulate = Color("ffbe6b")
+					_play_fox_animation(&"Fox_Idle", 1.0, 0.22)
+					return
 				if _raid_badge != null:
 					_raid_badge.text = "STOLE EGGS!"
 					_raid_badge.modulate = Color("f28472")
@@ -395,6 +415,9 @@ func _process_raid(delta: float) -> void:
 			_fox_root.global_position += offset.normalized() * minf(RAID_APPROACH_SPEED * delta, offset.length())
 			_steer_toward(target, delta, 9.5, true)
 		_play_fox_animation(&"Fox_SneakProwl", 1.15, 0.16)
+	elif _raid_mode == RaidMode.LURKING_AT_BASKET:
+		_steer_toward(Vector3(9.40, 0.0, -6.85), delta, 6.0, false)
+		_play_fox_animation(&"Fox_Idle", 1.05, 0.20)
 	elif _raid_mode == RaidMode.FLEEING:
 		var exit_pt := _raid_flee_waypoints[_raid_waypoint_index]
 		var out_offset := exit_pt - _fox_root.global_position

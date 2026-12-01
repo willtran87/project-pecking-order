@@ -5,8 +5,12 @@ export const metadata: Metadata = {
   title: "Pecking Order — Egg Yield Bureau",
   description: "A darkly comic corporate chicken management game.",
   icons: {
-    icon: "/game/index.icon.png",
-    shortcut: "/game/index.icon.png",
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/game/index.icon.png", type: "image/png", sizes: "128x128" },
+      { url: "/favicon.ico", sizes: "48x48" },
+    ],
+    shortcut: "/favicon.ico",
     apple: "/game/index.apple-touch-icon.png",
   },
 };

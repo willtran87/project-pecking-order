@@ -1,9 +1,10 @@
 class_name FloorToyActions
 extends RefCounted
 
-## Deterministic simulation authority for Continuous Incremental Coop mode and
-## tactile floor actions. Zero wall-clock or unseeded RNG reads.
+## Deterministic simulation authority for Rotisserie Tribute Roguelike mode,
+## Continuous Incremental Coop, and tactile floor actions. Zero wall-clock or unseeded RNG reads.
 
+const TributeRunStateScript := preload("res://core/roguelike/tribute_run_state.gd")
 const MAX_DESK_INBOX_SLOTS := 2
 
 const INCREMENTAL_UPGRADE_ORDER: Array[StringName] = [
@@ -55,6 +56,35 @@ const INCREMENTAL_DEFS := {
 }
 
 
+static func tribute_run_state(sim: Object) -> TributeRunState:
+	if sim == null or not sim.has_meta(&"tribute_run_state"):
+		return null
+	return sim.get_meta(&"tribute_run_state") as TributeRunState
+
+
+static func ensure_tribute_run_state(sim: Object) -> TributeRunState:
+	var existing := tribute_run_state(sim)
+	if existing != null:
+		return existing
+	var created := TributeRunStateScript.new(int(sim.get("seed_value")) if sim.get("seed_value") != null else 20261130)
+	sim.set_meta(&"tribute_run_state", created)
+	return created
+
+
+static func ring_tribute_bell(sim: Object, fox_was_lurking: bool = false) -> Dictionary:
+	var run := tribute_run_state(sim)
+	if run == null:
+		return {"accepted": false}
+	return run.ring_work_bell(sim, fox_was_lurking)
+
+
+static func settle_tribute_after_bell(sim: Object) -> Dictionary:
+	var run := tribute_run_state(sim)
+	if run == null:
+		return {}
+	return run.settle_after_bell_if_done(sim)
+
+
 static func enable_continuous_economy(sim: Object) -> void:
 	if sim == null:
 		return
@@ -65,31 +95,9 @@ static func enable_continuous_economy(sim: Object) -> void:
 	if pending != null:
 		pending.clear()
 	sim.set("shift_phase", 1) # ShiftPhase.RUNNING
-	if first_boot and int(sim.day) == 1 and int(sim.eggs_total) == 0:
-		sim.office_capacity = 1
-		sim.revenue_cents = 2500
-		sim.quota_target = 6
-		for w_val in sim.workers:
-			var w := w_val as ChickenState
-			if w == null:
-				continue
-			if w.id == 0:
-				w.employed = true
-				w.desk_index = 0
-				w.available_for_hire_day = 0
-				w.assigned_lane = &"auto"
-				w.manually_routed = false
-				sim.set_worker_at_workstation(w.id, true)
-			else:
-				w.employed = false
-				w.desk_index = -1
-				w.available_for_hire_day = 1
-				w.current_claim = null
-				w.work_state = ChickenState.WorkState.IDLE
-				w.work_progress = 0.0
-				w.desk_inbox_lanes.clear()
-				sim.set_worker_at_workstation(w.id, false)
-		_trim_initial_claims_for_solo_start(sim, 3)
+	var run := ensure_tribute_run_state(sim)
+	if first_boot and run.shifts_cleared == 0 and run.quota_pts == 0 and run.total_eggs_in_run == 0:
+		run.start_new_run(sim, 20261130 + int(sim.day))
 	else:
 		for w_val in sim.workers:
 			var w := w_val as ChickenState
@@ -120,10 +128,18 @@ static func _trim_initial_claims_for_solo_start(sim: Object, max_total: int) -> 
 static func reset_continuous_economy(sim: Object, fresh_state: Dictionary) -> void:
 	if sim == null:
 		return
+	var prev_deck_id: StringName = &"standard_coop"
+	var existing_run := tribute_run_state(sim)
+	if existing_run != null and not existing_run.selected_deck_id.is_empty():
+		prev_deck_id = existing_run.selected_deck_id
 	var levels: Dictionary = sim.get("incremental_levels") as Dictionary
 	if levels != null:
 		levels.clear()
+	if sim.has_meta(&"tribute_run_state"):
+		sim.remove_meta(&"tribute_run_state")
 	sim.restore_save_state(fresh_state)
+	var next_run := ensure_tribute_run_state(sim)
+	next_run.selected_deck_id = prev_deck_id
 	sim.set("continuous_economy_mode", false)
 	enable_continuous_economy(sim)
 
@@ -269,6 +285,8 @@ static func _hire_next_bench_hen(sim: Object) -> ChickenState:
 static func peck_speed_multiplier(sim: Object) -> float:
 	if sim == null or not bool(sim.get("continuous_economy_mode")):
 		return 1.0
+	if tribute_run_state(sim) != null:
+		return 1.0
 	var speed_lvl := incremental_level(sim, &"peck_speed")
 	return pow(1.28, float(speed_lvl))
 
@@ -290,6 +308,9 @@ static func scaled_base_egg_cents(sim: Object, claim: ClaimState) -> int:
 static func crack_risk_multiplier(sim: Object) -> float:
 	if sim == null or not bool(sim.get("continuous_economy_mode")):
 		return 1.0
+	var run := tribute_run_state(sim)
+	if run != null:
+		return 1.25 if run.active_boss_id() in [&"farmers_harvest", &"overtime_audit"] else 0.78
 	var esp_lvl := incremental_level(sim, &"coop_espresso")
 	return pow(0.72, float(esp_lvl)) * 0.65
 
@@ -300,6 +321,9 @@ static func golden_egg_chance(sim: Object, worker: ChickenState) -> float:
 	var base := clampf(0.025 + maxf(0.0, morale - 70.0) * 0.0005 + mod, 0.025, 0.08)
 	if sim == null or not bool(sim.get("continuous_economy_mode")):
 		return base
+	var run := tribute_run_state(sim)
+	if run != null:
+		return clampf(0.10 + float(run.relic_stacks(&"golden_goose_cert")) * 0.28, 0.10, 0.90)
 	var gen_lvl := incremental_level(sim, &"golden_genetics")
 	return clampf(0.05 + float(gen_lvl) * 0.08, 0.05, 0.85)
 
@@ -312,6 +336,10 @@ static func sweep_bonus_dollars(sim: Object) -> int:
 
 static func tick_continuous_economy(sim: Object) -> void:
 	if sim == null:
+		return
+	_refill_continuous_claims(sim)
+	if tribute_run_state(sim) != null:
+		# TributeRunState.step_realtime owns the shift timer, boss rules, and Tribute settlement.
 		return
 	var esp_lvl := incremental_level(sim, &"coop_espresso")
 	if esp_lvl > 0:
@@ -444,6 +472,138 @@ static func perform(
 ) -> Dictionary:
 	if sim == null:
 		return {"accepted": false, "reason": "SHIFT NOT RUNNING"}
+	var run := tribute_run_state(sim)
+	if run != null:
+		match action_id:
+			&"tribute_cycle_deck":
+				var next_deck := run.cycle_starter_deck(1 if worker_id >= 0 else -1)
+				sim.snapshot_changed.emit(sim.snapshot())
+				return {"accepted": true, "deck_id": next_deck}
+			&"tribute_buy_memo":
+				return run.buy_shop_memo(sim)
+			&"tribute_use_memo":
+				var slot_idx := worker_id % 10
+				var fox_flag := (worker_id / 10) > 0
+				return run.use_pocket_memo(sim, slot_idx, fox_flag)
+			&"tribute_toggle_card":
+				var t_res := run.toggle_hand_card(worker_id)
+				sim.snapshot_changed.emit(sim.snapshot())
+				return t_res
+			&"tribute_shred_claims":
+				return run.shred_selected_claims(sim)
+			&"tribute_move_relic":
+				var r_idx := absi(worker_id) / 10 - 1
+				var dir := 1 if worker_id > 0 else -1
+				if r_idx >= 0 and r_idx < TributeRunDefs.RELIC_ORDER.size():
+					var r_id := TributeRunDefs.RELIC_ORDER[r_idx]
+					var mv := run.move_relic_in_order(r_id, dir)
+					sim.snapshot_changed.emit(sim.snapshot())
+					return mv
+				return {"accepted": false}
+			&"tribute_skip_shift":
+				return run.skip_current_shift(sim)
+			&"tribute_buy_stamp":
+				return run.buy_shop_stamp(sim)
+			&"tribute_buy_policy":
+				return run.buy_shop_policy(sim)
+			&"tribute_buy_voucher":
+				return run.buy_shop_voucher(sim)
+			&"tribute_open_pack":
+				return run.open_shop_pack(sim)
+			&"tribute_pick_pack":
+				return run.pick_booster_pack_choice(sim, worker_id)
+			&"tribute_skip_pack":
+				return run.skip_booster_pack(sim)
+			&"xerox_floor_copy":
+				return run.xerox_floor_copy(sim)
+			&"tribute_open_hr_draft":
+				return run.open_hr_dossier_draft(sim)
+			&"tribute_close_hr_draft":
+				return run.close_hr_dossier_draft(sim)
+			&"tribute_pick_hr_candidate":
+				var pick_res := run.pick_hr_candidate(sim, worker_id)
+				if bool(pick_res.get("accepted", false)):
+					_refill_continuous_claims(sim)
+				return pick_res
+			&"tribute_buy_offer":
+				return run.buy_shop_offer(sim, worker_id)
+			&"tribute_reroll_shop":
+				return run.reroll_shop(sim)
+			&"tribute_buy_hen_plot":
+				var plot_res := run.buy_next_hen_plot(sim)
+				if bool(plot_res.get("accepted", false)):
+					_refill_continuous_claims(sim)
+				return plot_res
+			&"tribute_next_shift":
+				run.advance_from_shop_to_next_shift(sim)
+				var boss_fox := run.active_boss_id() in [&"fox_subpoena", &"farmers_harvest", &"overtime_audit"]
+				return {"accepted": true, "shift_number": run.shift_number, "spawn_boss_fox": boss_fox}
+			&"tribute_cash_out_early":
+				return run.cash_out_early_if_quota_met(sim)
+			&"tribute_enter_overtime":
+				run.enter_endless_overtime(sim)
+				return {"accepted": true}
+			&"tribute_pin_rooster":
+				var pin_res := run.pin_rooster_to_worker(worker_id)
+				sim.snapshot_changed.emit(sim.snapshot())
+				return pin_res
+			&"tribute_swap_desks":
+				var a_id := worker_id / 100
+				var b_id := worker_id % 100
+				var w_a := _find_employed_worker(sim, a_id)
+				var w_b := _find_employed_worker(sim, b_id)
+				if w_a == null or w_b == null or w_a.id == w_b.id:
+					return {"accepted": false, "reason": "PICK TWO DIFFERENT HENS"}
+				var tmp_desk := w_a.desk_index
+				w_a.desk_index = w_b.desk_index
+				w_b.desk_index = tmp_desk
+				sim.set_worker_at_workstation(w_a.id, true)
+				sim.set_worker_at_workstation(w_b.id, true)
+				run.last_combo_headline = "PERCHES SWAPPED: %s <-> %s! Check your new Neighbor Synergies!" % [
+					w_a.display_name.to_upper(),
+					w_b.display_name.to_upper(),
+				]
+				sim.snapshot_changed.emit(sim.snapshot())
+				return {
+					"accepted": true,
+					"worker_a_id": w_a.id,
+					"worker_b_id": w_b.id,
+					"desk_a": w_a.desk_index,
+					"desk_b": w_b.desk_index,
+					"label": "%s <-> %s SWAPPED!" % [w_a.display_name.to_upper(), w_b.display_name.to_upper()],
+				}
+			&"drinking_bird_decoy":
+				var used_shift := int(sim.get_meta(&"drinking_bird_shift_used", -1))
+				if used_shift == run.shift_number:
+					return {"accepted": false, "reason": "DECOY ALREADY DEPLOYED THIS SHIFT"}
+				var decoy_cost := 400
+				if int(sim.revenue_cents) < decoy_cost:
+					return {"accepted": false, "reason": "NEED $4 FOR DRINKING BIRD DECOY"}
+				var d_target := _find_employed_worker(sim, worker_id)
+				if d_target == null and run.pinned_rooster_worker_id >= 0:
+					d_target = _find_employed_worker(sim, run.pinned_rooster_worker_id)
+				if d_target == null:
+					for w_val in sim.workers:
+						var cand := w_val as ChickenState
+						if cand != null and cand.employed:
+							d_target = cand
+							break
+				if d_target == null:
+					return {"accepted": false, "reason": "NO ACTIVE HEN"}
+				sim.revenue_cents -= decoy_cost
+				sim.set_meta(&"drinking_bird_shift_used", run.shift_number)
+				d_target.stress = maxf(0.0, d_target.stress - 38.0)
+				d_target.fatigue = maxf(0.0, d_target.fatigue - 30.0)
+				d_target.morale = minf(100.0, d_target.morale + 14.0)
+				run.shift_mult += 0.20
+				run.last_combo_headline = "DRINKING BIRD DECOY ON %s! Rooster fooled: -38%% Stress & +0.20× Shift Mult!" % d_target.display_name.to_upper()
+				sim.snapshot_changed.emit(sim.snapshot())
+				return {
+					"accepted": true,
+					"worker_id": d_target.id,
+					"desk_index": d_target.desk_index,
+					"label": "DECOY DEPLOYED! -38% STRESS & +0.20×!",
+				}
 	if action_id == &"toggle_manual_routing":
 		var next_manual: bool = not bool(sim.get("manual_routing_only"))
 		sim.set("manual_routing_only", next_manual)
@@ -463,6 +623,8 @@ static func perform(
 	var target: ChickenState = _find_employed_worker(sim, worker_id)
 	match action_id:
 		&"click_peck_boost":
+			if run != null:
+				return run.pin_rooster_to_worker(worker_id)
 			if target == null:
 				return {"accepted": false, "reason": "CLICK A WORKING HEN"}
 			if target.work_state == ChickenState.WorkState.BREAK:
@@ -504,6 +666,16 @@ static func perform(
 		&"deliver_coffee":
 			if target == null:
 				return {"accepted": false, "reason": "DROP COFFEE ON AN EMPLOYED HEN"}
+			if run != null:
+				var cof_res := run.on_coffee_delivered(sim, target.id)
+				if not bool(cof_res.get("accepted", false)):
+					return cof_res
+				return {
+					"accepted": true,
+					"action_id": action_id,
+					"worker_id": target.id,
+					"label": String(cof_res.get("label", "ESPRESSO CHARGED!")),
+				}
 			var cost_cents := 300
 			if int(sim.spendable_fund_cents()) < cost_cents:
 				return {"accepted": false, "reason": "NEED $3 FOR COFFEE"}
@@ -522,6 +694,16 @@ static func perform(
 		&"couch_break":
 			if target == null:
 				return {"accepted": false, "reason": "CHOOSE A HEN"}
+			if run != null:
+				var c_res := run.on_couch_break(sim, target.id)
+				if not bool(c_res.get("accepted", false)):
+					return c_res
+				return {
+					"accepted": true,
+					"action_id": action_id,
+					"worker_id": target.id,
+					"label": String(c_res.get("label", "COUCH BREAK!")),
+				}
 			target.fatigue = maxf(0.0, target.fatigue - 32.0)
 			target.stress = maxf(0.0, target.stress - 26.0)
 			target.morale = minf(100.0, target.morale + 10.0)
@@ -533,6 +715,19 @@ static func perform(
 				"label": "%s RESTED  ·  STRESS & FATIGUE DOWN" % target.display_name.to_upper(),
 			}
 		&"fix_copier_jam":
+			if run != null:
+				var jam_res := run.on_copier_unjammed(sim)
+				for w_val in sim.workers:
+					var w := w_val as ChickenState
+					if w != null and w.employed:
+						w.stress = maxf(0.0, w.stress - 5.0)
+				sim.snapshot_changed.emit(sim.snapshot())
+				return {
+					"accepted": true,
+					"action_id": action_id,
+					"pts_delta": int(jam_res.get("pts_delta", 0)),
+					"label": String(jam_res.get("label", "COPIER UNJAMMED!")),
+				}
 			var fix_bonus := 400 * maxi(1, roundi(egg_value_multiplier(sim)))
 			sim.revenue_cents += fix_bonus
 			for w_val in sim.workers:
@@ -547,6 +742,20 @@ static func perform(
 				"label": "COPIER UNJAMMED!  ·  +$%d BONUS" % (fix_bonus / 100),
 			}
 		&"shoo_fox_bonus":
+			if run != null:
+				var fox_res := run.on_fox_shooed()
+				for w_val in sim.workers:
+					var w := w_val as ChickenState
+					if w != null and w.employed:
+						w.morale = minf(100.0, w.morale + 6.0)
+						w.stress = maxf(0.0, w.stress - 5.0)
+				sim.snapshot_changed.emit(sim.snapshot())
+				return {
+					"accepted": true,
+					"action_id": action_id,
+					"pts_delta": int(fox_res.get("pts_delta", 0)),
+					"label": String(fox_res.get("label", "FOX BOUNCED!")),
+				}
 			var fox_bounty := 600 * maxi(1, roundi(egg_value_multiplier(sim)))
 			sim.revenue_cents += fox_bounty
 			for w_val in sim.workers:
@@ -562,6 +771,15 @@ static func perform(
 				"label": "FOX CHASED OUT!  ·  +$%d BOUNTY" % (fox_bounty / 100),
 			}
 		&"fox_raid_loss":
+			if run != null:
+				var loss_res := run.on_fox_raid_succeeded()
+				sim.snapshot_changed.emit(sim.snapshot())
+				return {
+					"accepted": true,
+					"action_id": action_id,
+					"pts_delta": int(loss_res.get("pts_delta", 0)),
+					"label": String(loss_res.get("label", "FOX SNATCHED PTS!")),
+				}
 			var loss: int = mini(maxi(0, int(sim.revenue_cents)), 600)
 			sim.revenue_cents -= loss
 			sim.snapshot_changed.emit(sim.snapshot())
