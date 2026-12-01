@@ -1308,7 +1308,7 @@ test("reserves every exact safeguard row for probation reports and the final rev
 	assert.doesNotMatch(modalStatus, /Probation safeguards/);
 });
 
-test("keeps the full probation-to-Senior reference in a collapsed responsive handbook", async () => {
+test("keeps the Rotisserie Tribute reference in a collapsed responsive handbook", async () => {
   const [response, page, css] = await Promise.all([
     render(),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
@@ -1326,69 +1326,22 @@ test("keeps the full probation-to-Senior reference in a collapsed responsive han
 	assert.match(page, /<details className="control-details" name="terminal-footer-panel">/);
 	assert.match(page, /<summary>Controls<\/summary>/);
 	assert.match(page, /className="control-grid" aria-label="Keyboard and pointer controls"/);
-  assert.match(html, /Five-shift authored campaign/);
-	assert.match(html, /Optional Senior file/);
-  assert.match(html, /Clear the daily orders/);
-	assert.match(html, /Pick a policy, work the three live goals, then file the shift/);
-	assert.match(html, /Campaign scoring reference/);
-  assert.match(html, /three probation orders each shift/);
-  assert.match(html, /one score across the authored five-shift campaign/);
-	assert.match(html, /optional post-campaign management file/);
-	assert.match(html, /not a prerequisite for seeing the ending/);
-  assert.match(html, /Route the peckwork/);
-	assert.match(html, /Match each hen to the right tray/);
-	assert.match(html, /Routing and claimant reference/);
-  assert.match(html, /specialty and current file/);
-	assert.match(html, /career, temperament, exact work-style tradeoff, closest perchmate bond, trust, and grievance/);
-	assert.match(html, /AUTO remains opt-in for each employed hen and keeps temperament at a neutral baseline/);
-	assert.match(html, /manual tray is an explicit override that engages her disclosed work style/);
-	assert.match(html, /temperament can trade pace, shell safety, strain, or recovery/);
-	assert.match(html, /Open FILE before 55% completion/);
-	assert.match(html, /what happened, what they need, and what delay costs them/);
-	assert.match(html, /Settlement, Fast Denial, or Coverage Exception/);
-	assert.match(html, /Nest paths can restore handler morale, Predator paths carry extra stress, and Appeals paths change audit order/);
-	assert.match(html, /returns the same claimant to tomorrow(?:'|&#x27;)s Appeals tray/i);
-	assert.match(html, /named-hen case files/);
-	assert.match(html, /fund a remedy, mediate, file a coercive PIP/);
-	assert.match(html, /Farmer Relations Gallery can turn one real shift into a Layer Profile, Clutch Results Board, or Farmer(?:'|&#x27;)s Method campaign/i);
-	assert.match(html, /standing, cash effects, and the chosen attribution stay on the permanent wall/i);
-  for (const queue of ["AUTO", "NEST", "PREDATOR", "APPEALS"]) {
-    assert.match(html, new RegExp(`\\b${queue}\\b`));
-  }
-  assert.match(html, /Matched specialties clear files faster/);
-  assert.match(html, /looming deadline/);
-  assert.match(html, /imperfect route/);
-	assert.match(html, /AUTO remains opt-in for each employed hen/);
-	assert.match(html, /manual tray is an explicit override/);
-	assert.match(html, /Rooster Operations check-in allowance/);
-	assert.match(html, /Grow the bureau/);
-	assert.match(html, /solve one bottleneck, then invest with the reserve protected/);
-	assert.match(html, /Facilities and Senior systems/);
-	assert.match(html, /authorize vacant perches/);
-	assert.match(html, /applicant specialties, wages, and profiles/);
-	assert.match(html, /Records Annex raises live-file capacity from 18 to 24, 30, then 36/i);
-	assert.match(html, /Farm Mutual folders with disclosed lane mix, timed arrivals, premium, and breach charge/i);
-	assert.match(html, /Successful binders earn standing and Bronze, Silver, then Gold seals/i);
-	assert.match(html, /three visible Service Coop tiers/i);
-	assert.match(html, /Three-day market seasons begin on Day 6/i);
-	assert.match(html, /Gold accreditation can open a physical Negotiation Room/i);
-	assert.match(html, /one rush, specialist, or welfare rider/i);
-	assert.match(html, /Feed, payroll, upkeep, arrears, settlements, and signed breach exposure are reserved/i);
-	assert.match(html, /When browser storage is available, the terminal checkpoints roster, case, order, and capital decisions/i);
-	assert.match(html, /Pass Shift 5 to unlock three-shift Senior quarters/i);
-	assert.match(html, /live Career Forecasts/);
-	assert.match(html, /promotion marks you can bank or invest/i);
-	assert.match(html, /named hen.*cross-training/i);
-	assert.match(html, /Wellness Nest tiers add recovery perches and protect Rested Flock welfare/i);
-	assert.match(html, /Training Roost tiers reduce sponsorship cost and production drag/i);
-	assert.match(html, /Rooster Operations Office tiers add check-ins but also supervisor payroll and surveillance pressure/i);
-	assert.match(html, /IT Coop tiers improve only AUTO-routed work while raising compliance exposure/i);
-	assert.match(html, /Flockwatch Capital for the exact run rate, cost breakdown, next Farm Mutual market/i);
-	assert.match(html, /Capital also holds the Blueprint and Campus Portfolio for visible office expansion/i);
-	assert.match(html, /Campus Portfolio extends North Meadow(?:'|&#x27;)s shared utilities into Orchard Row and Creekside Yard/i);
-	assert.match(html, /Collection Rail Hub, Grain Recovery Mill, Creekside Chilling Exchange, or Contractor Roost/i);
-	assert.match(html, /Contractor, power, and cold capacity are finite/i);
-	assert.match(html, /completed module only delivers its economic benefit when an available named hen staffs it/i);
+	assert.match(html, /Work Bells, Quota combos, Relics, and Rotisserie survival/);
+	assert.match(html, /Beat the shift quota/);
+	assert.match(html, /Draft a starter deck, play 5 Work Bells per shift, and clear the Rotisserie Tribute target/);
+	assert.match(html, /Rotisserie Tribute rules/);
+	assert.match(html, /9 escalating shifts with Boss Modifiers on Shifts 3, 6, and 9/);
+	assert.match(html, /Spare Voucher protects your flock/);
+	assert.match(html, /Route the peckwork/);
+	assert.match(html, /Match each hen to the right claim card and manage burnout before shells crack/);
+	assert.match(html, /Routing and stress reference/);
+	assert.match(html, /press 1 through 8 to route a claim card onto a perch/);
+	assert.match(html, /Break Couch, Coffee Pot, or Priority Peck/);
+	assert.match(html, /Executive Memos for instant board-wide swings/);
+	assert.match(html, /Build your engine/);
+	assert.match(html, /Spend Corn between shifts on Desk Relics, Perch Upgrades, Memos, and new Claim Cards/);
+	assert.match(html, /Supply Closet &amp; Endless Overtime/);
+	assert.match(html, /Clear Shift 9(?:'|&#x27;)s Boss Audit to win the run and unlock Endless Overtime/i);
 	assert.match(html, /Checking autosave/);
 	assert.doesNotMatch(html, /autosave operational|autosave active/i);
 	assert.match(html, /Hen \/ route file/);

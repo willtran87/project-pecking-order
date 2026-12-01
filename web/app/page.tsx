@@ -907,7 +907,7 @@ export default function Home() {
 		      <details className="briefing-deep-dive">
 		        <summary>Routing and stress reference</summary>
 		        <div className="briefing-deep-body">
-		          <p>Click a hen or press 1–5 to route a claim card onto a perch. Matching a hen&apos;s specialty boosts output, while high stress risks cracked shells and burnout. Rotate tired hens to the Break Couch, spend a Coffee Pot charge to restore focus, or play Executive Memos for instant board-wide swings. When the file bar enters its gold window, press E for Priority Peck.</p>
+		          <p>Click a hen or press 1 through 8 to route a claim card onto a perch. Matching a hen&apos;s specialty boosts output, while high stress risks cracked shells and burnout. Rotate tired hens to the Break Couch, spend a Coffee Pot charge to restore focus, or play Executive Memos for instant board-wide swings. When the file bar enters its gold window, press E for Priority Peck.</p>
 		        </div>
 		      </details>
 		    </article>

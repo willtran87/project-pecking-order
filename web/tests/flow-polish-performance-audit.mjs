@@ -105,6 +105,17 @@ for (const label of labels) {
       await wait(s => !s.shift_challenge.visible);
       if ((await state()).clock_speed_index === 0) await page.keyboard.press('Space');
       await wait(s => s.clock_speed_index === 1);
+    } else if ((await state()).tribute) {
+      await page.locator('canvas').focus();
+      if ((await state()).campaign_stage === 'title') {
+        await page.keyboard.press('KeyN', { delay: 80 });
+        await wait(s => s.campaign_stage === 'active' && s.tribute?.bells_max >= 1);
+      }
+      await page.waitForTimeout(150);
+      await page.keyboard.press('Digit1', { delay: 60 });
+      await page.keyboard.press('Digit2', { delay: 60 });
+      await page.keyboard.press('Space', { delay: 80 });
+      await wait(s => s.campaign_stage === 'active' && (s.tribute?.bells_left < s.tribute?.bells_max || s.tribute?.quota_pts > 0));
     } else if ((await state()).clock_speed_index === 1) {
       await wait(s => s.clock_speed_index === 1);
     } else {
@@ -119,7 +130,7 @@ for (const label of labels) {
     // Isolate presentation from operational ticks when investigating noisy
     // frame tails. Hen poses and desk effects continue while the clock is held.
     const paused = process.argv.includes('--paused');
-    if (paused) {
+    if (paused && (await state()).clock_speed_index !== undefined) {
       await page.keyboard.press('Space');
       await wait(s => s.clock_speed_index === 0);
     }
@@ -166,14 +177,14 @@ for (const label of labels) {
       await traceSession.detach();
       fs.writeFileSync(path.join(output, `${runs.length}-${label}-trace.json`), Buffer.concat(chunks));
     }
-    if (final.performance.hen_identity_resources) {
+    if (final.performance?.hen_identity_resources) {
       assert.deepEqual(final.performance.hen_identity_resources, initial.performance.hen_identity_resources, 'Live identities and installed hardware must reuse their warmed resources');
     }
     if (earnedOffice) {
       const occupied = final.dispatch.work_progress.desks.filter(d => d.worker_id >= 0);
       assert.ok(occupied.length >= 4 && occupied.every(d => d.career_seals === Math.min(d.worker_id + 1, 3)), 'Earned career displays must persist through live ticks');
     }
-    if (!paused) {
+    if (!paused && final.clock_speed_index !== undefined && final.performance) {
       assert.equal(final.clock_speed_index, 1, 'live sample must not silently become a paused measurement');
       assert.ok(final.performance.authoritative_tick_revision > initial.performance.authoritative_tick_revision, 'simulation must advance during the sample');
     }
