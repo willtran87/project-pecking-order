@@ -3603,9 +3603,25 @@ func _input(event: InputEvent) -> void:
 	if run == null:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if _tribute_hud != null and _tribute_hud.is_main_menu_open() and not bool(office._blocking_management_surface_open()):
+			if event.keycode in [KEY_N, KEY_ENTER, KEY_KP_ENTER]:
+				_on_tribute_start_quick_run()
+				get_viewport().set_input_as_handled()
+				return
 		if event.keycode == KEY_V:
 			if not bool(office._blocking_management_surface_open()) and (_tribute_hud == null or not _tribute_hud.is_modal_open()):
 				toggle_hub()
+			get_viewport().set_input_as_handled()
+			return
+		if (
+			event.keycode >= KEY_1
+			and event.keycode <= KEY_8
+			and not bool(office._blocking_management_surface_open())
+			and (_tribute_hud == null or not _tribute_hud.is_modal_open())
+			and not _resolving_bell_sequence
+			and run.phase == TributeRunStateScript.Phase.PLANNING
+		):
+			_on_tribute_toggle_card(int(event.keycode - KEY_1))
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] or event.is_action_pressed(&"pause_simulation"):
