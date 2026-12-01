@@ -1,10 +1,8 @@
 extends SceneTree
 
 
-const CampaignSaveStoreScript := preload("res://core/persistence/campaign_save_store.gd")
 const PlayerPreferencesStoreScript := preload("res://core/settings/player_preferences_store.gd")
 const OfficeActionCatalogScript := preload("res://core/settings/office_action_catalog.gd")
-const TEST_CAMPAIGN_FILENAME := "flockwatch_input_context_test_campaign.json"
 const TEST_PREFERENCES_FILENAME := "flockwatch_input_context_test_preferences.json"
 
 var _stage := "boot"
@@ -18,14 +16,11 @@ func _init() -> void:
 func _run() -> void:
 	var failures: Array[String] = []
 	root.size = Vector2i(1280, 720)
-	var campaign_store = CampaignSaveStoreScript.new(TEST_CAMPAIGN_FILENAME)
 	var preferences_store = PlayerPreferencesStoreScript.new(TEST_PREFERENCES_FILENAME)
-	campaign_store.delete()
 	preferences_store.delete_preferences()
 	OfficeActionCatalogScript.reset_all()
 
 	var office := Office.new()
-	office.set("_campaign_store", campaign_store)
 	office.set("_preferences_store", preferences_store)
 	root.add_child(office)
 	await process_frame
@@ -34,7 +29,6 @@ func _run() -> void:
 
 	var simulation := office.get("_simulation") as DepartmentSimulation
 	var clock := office.get("_clock") as SimulationClock
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var decision_host := office.get("_decision_host") as Control
 	var navigation := office.get("_flockwatch_navigation") as FlockwatchNavigation
 	var camera := office.get("_camera_controller") as ManagementCameraController
@@ -43,7 +37,7 @@ func _run() -> void:
 	var toggle := office.get("_flockwatch_toggle") as Button
 	var panel := office.get("_flockwatch_panel") as PanelContainer
 	_check(
-		[simulation, clock, campaign_ui, decision_host, navigation, camera, routing, ui_root, toggle, panel].all(
+		[simulation, clock, decision_host, navigation, camera, routing, ui_root, toggle, panel].all(
 			func(value: Variant) -> bool: return value != null
 		),
 		"Office should compose every Flockwatch input collaborator",
@@ -63,9 +57,6 @@ func _run() -> void:
 		simulation.pending_decision.clear()
 		simulation.shift_phase = DepartmentSimulation.ShiftPhase.RUNNING
 	office.set("_active_decision", {})
-	if campaign_ui != null:
-		campaign_ui.show_active_campaign()
-	office.call("_set_campaign_modal_open", false)
 	office.call("_set_flockwatch_open", false)
 	if clock != null:
 		clock.set_speed(1)
@@ -259,7 +250,6 @@ func _run() -> void:
 
 	office.free()
 	await process_frame
-	campaign_store.delete()
 	preferences_store.delete_preferences()
 	OfficeActionCatalogScript.reset_all()
 	if not failures.is_empty():

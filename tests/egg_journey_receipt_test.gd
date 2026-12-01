@@ -12,7 +12,6 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var simulation := office.get("_simulation") as DepartmentSimulation
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var routing_ui := office.find_child("PeckworkRoutingUI", true, false) as PeckworkRoutingUI
 	var journey_label := office.find_child("RoutingAutomationHint", true, false) as Label
 	var claim_label := office.find_child("RoutingCurrentClaim", true, false) as Label
@@ -21,7 +20,6 @@ func _run() -> void:
 	var workstation_feedback := office.get("_workstation_feedback") as WorkstationFeedback
 	_check(
 		simulation != null
-		and campaign_ui != null
 		and routing_ui != null
 		and journey_label != null
 		and claim_label != null
@@ -29,8 +27,6 @@ func _run() -> void:
 		"receipt fixture should expose the production Office surfaces",
 		failures,
 	)
-	if campaign_ui != null:
-		campaign_ui.show_title(false)
 	if simulation != null and simulation.shift_phase != DepartmentSimulation.ShiftPhase.RUNNING:
 		_check(simulation.select_directive(&"shell_assurance"), "fixture should enter a running shift", failures)
 	if worker_view != null:

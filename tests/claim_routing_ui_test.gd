@@ -15,7 +15,6 @@ func _run() -> void:
 	await process_frame
 
 	var simulation := office.get("_simulation") as DepartmentSimulation
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var routing_ui := office.find_child("PeckworkRoutingUI", true, false) as PeckworkRoutingUI
 	var queue_strip := office.find_child("PeckworkQueueStrip", true, false) as PanelContainer
 	var queue_title := office.find_child("RoutingQueueTitle", true, false) as Label
@@ -69,10 +68,6 @@ func _run() -> void:
 			routing_audio_cues.append(cue)
 		)
 
-	# Normalize any resumable developer-local file to the authored title surface;
-	# the production frame gate reads this presentation state directly.
-	if campaign_ui != null:
-		campaign_ui.show_title(false)
 	await process_frame
 
 	_check(routing_ui != null, "Office should install the routing interface", failures)
@@ -85,27 +80,7 @@ func _run() -> void:
 			"claim deadline copy should distinguish shift-clock time from an egg ETA at long, near, due, and overdue intervals",
 			failures,
 		)
-	_check(
-		campaign_ui != null and campaign_ui.modal_state() == ProbationCampaignUI.VIEW_TITLE,
-		"the fixture should begin on the blocking campaign title",
-		failures,
-	)
-	_check(
-		routing_ui != null and not routing_ui.is_visible_in_tree(),
-		"routing should stay hidden behind the campaign title instead of competing with it",
-		failures,
-	)
-	_check(
-		queue_strip != null and not queue_strip.is_visible_in_tree(),
-		"the overview queue should stay hidden while the campaign title blocks management",
-		failures,
-	)
-	_check(dossier != null and not dossier.is_visible_in_tree(), "worker dossier should stay hidden behind the campaign title", failures)
 
-	# Enter through the same New Campaign, Mabel prelude, directive, and optional
-	# coach-skip flow used by a player. This proves the modal gate without making
-	# the rest of this full-surface integration test depend on contextual tutorial
-	# disclosure.
 	await _start_normal_running_campaign(office, failures)
 	if routing_ui != null:
 		routing_ui.clear_focus()
@@ -1503,19 +1478,6 @@ func _run() -> void:
 	if assign_predator != null:
 		assign_predator.pressed.emit()
 	await process_frame
-	var tactical_plan := office.call("_tactical_route_plan_snapshot") as Dictionary
-	_check(
-		int(tactical_plan.get("count", 0)) == 1
-		and bool(tactical_plan.get("files_nothing", false)),
-		"a paused dossier route should remain an unfiled tactical preview until Resume",
-		failures,
-	)
-	if int(tactical_plan.get("count", 0)) > 0:
-		office.call("_on_speed_button_pressed", 1)
-		var simulation_clock = office.get("_clock")
-		if simulation_clock != null:
-			simulation_clock.set_speed(0)
-		await process_frame
 	var worker_zero := _worker_snapshot(simulation.snapshot(), 0)
 	_check(StringName(worker_zero.get("assigned_lane", &"")) == &"predator_loss", "routing button should change authoritative worker assignment", failures)
 	_check(assign_predator != null and assign_predator.theme_type_variation == &"SelectedChoiceButton", "selected tray should be visually persistent", failures)
@@ -1627,32 +1589,10 @@ func _worker_snapshot(snapshot: Dictionary, worker_id: int) -> Dictionary:
 
 
 func _start_normal_running_campaign(office: Office, failures: Array[String]) -> void:
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var routing_ui := office.find_child("PeckworkRoutingUI", true, false) as PeckworkRoutingUI
 	var simulation := office.get("_simulation") as DepartmentSimulation
-	if campaign_ui != null:
-		# Isolate the fixture from any resumable local file without bypassing the
-		# production New Campaign signal route.
-		campaign_ui.show_title(false)
-	await process_frame
-	_check(
-		_press(office.find_child("NewCampaignButton", true, false) as Button),
-		"the regression fixture should open a clean campaign through New Campaign",
-		failures,
-	)
-	await process_frame
-	await process_frame
-	_check(
-		campaign_ui != null and not campaign_ui.is_modal_open(),
-		"New Campaign should retire the title before the authored first-hen prelude",
-		failures,
-	)
-	_check(
-		_press(office.find_child("FirstClutchReturnToHen", true, false) as Button),
-		"the regression fixture should open Mabel's pre-policy file",
-		failures,
-	)
-	await process_frame
+	if routing_ui != null:
+		routing_ui.set_focus(0)
 	await process_frame
 
 	var decision_host := office.find_child("ManagementDecisionHost", true, false) as Control
@@ -1660,12 +1600,12 @@ func _start_normal_running_campaign(office: Office, failures: Array[String]) -> 
 	var share_credit := office.find_child("PersonnelAction_share_credit", true, false) as Button
 	_check(
 		decision_host != null and decision_host.is_visible_in_tree(),
-		"opening Mabel's file should reveal the blocking morning directive",
+		"boot should reveal the blocking morning directive",
 		failures,
 	)
 	_check(
 		routing_ui != null and not routing_ui.is_visible_in_tree(),
-		"routing should also stay hidden behind the blocking morning directive",
+		"routing should stay hidden behind the blocking morning directive",
 		failures,
 	)
 	_check(assign_auto != null and assign_auto.disabled, "the hidden routing action should remain authoritatively locked before policy", failures)
@@ -1681,25 +1621,22 @@ func _start_normal_running_campaign(office: Office, failures: Array[String]) -> 
 		"the selected opening directive should start the authoritative shift",
 		failures,
 	)
+	var clock := office.get("_clock") as SimulationClock
+	if clock != null:
+		clock.set_speed(0)
 	await process_frame
 	await process_frame
 	_check(
 		simulation != null and simulation.shift_phase == DepartmentSimulation.ShiftPhase.RUNNING,
-		"the campaign fixture should reach a real running shift",
+		"the fixture should reach a real running shift",
 		failures,
 	)
 
-	var skip := office.find_child("FirstClutchSkip", true, false) as Button
-	_check(skip != null and skip.is_visible_in_tree(), "the optional coach should expose Skip once the policy is filed", failures)
-	_check(_press(skip), "the fixture should dismiss contextual disclosure through the coach's real Skip action", failures)
-	await process_frame
-	await process_frame
 	var dialogue_ui = office.get("_character_dialogue_ui")
 	if dialogue_ui != null and dialogue_ui.has_blocking_dialogue():
 		dialogue_ui.dismiss_current()
 		await process_frame
 		await process_frame
-	_check(bool(office.first_clutch_snapshot().get("dismissed", false)), "Skip should place the campaign in normal full-surface play", failures)
 	_check(routing_ui != null and routing_ui.is_visible_in_tree(), "normal running play should reveal the routing interface", failures)
 
 

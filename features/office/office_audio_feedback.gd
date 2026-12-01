@@ -50,7 +50,8 @@ const SOUND_FIELDS: Array[String] = [
 
 const VOICE_COUNT := 8
 const SAMPLE_RATE := 22050
-const PECK_CONTACT_PITCHES: Array[float] = [0.96, 1.02, 1.08]
+const PECK_CONTACT_PITCHES: Array[float] = [0.944, 1.0, 1.122, 1.260, 1.498]
+const BELL_CASCADE_PITCHES: Array[float] = [1.0, 1.122, 1.260, 1.335, 1.498, 1.682, 1.888, 2.0]
 const BUS_SFX: StringName = &"SFX"
 const BUS_UI: StringName = &"UI"
 const BUS_ALERTS: StringName = &"Alerts"
@@ -444,7 +445,7 @@ func play_peck_contact(contact_index: int, rating: StringName = &"steady") -> bo
 	var pitch_index := posmod(contact_index, PECK_CONTACT_PITCHES.size())
 	var pitch: float = PECK_CONTACT_PITCHES[pitch_index]
 	if rating == &"perfect":
-		pitch *= 1.045
+		pitch *= 1.059
 	return _play(
 		&"peck_contact",
 		_peck_contact,
@@ -453,6 +454,40 @@ func play_peck_contact(contact_index: int, rating: StringName = &"steady") -> bo
 		55,
 		BUS_SFX,
 		PRIORITY_PHYSICAL,
+	)
+
+
+## Ascending chromatic/pentatonic semitone cascade cue for sequential multi-hen & relic chain scoring.
+func play_bell_cascade_egg(step_index: int, quality: StringName = &"sound") -> bool:
+	var semitone_pitch := clampf(pow(1.059463, float(maxi(0, step_index))), 0.96, 2.35)
+	if quality == &"golden":
+		return _play(
+			&"bell_cascade_golden",
+			_golden_egg,
+			minf(2.20, semitone_pitch * 0.98),
+			-5.2,
+			18,
+			BUS_SFX,
+			PRIORITY_IMPORTANT,
+		)
+	if quality == &"cracked":
+		return _play(
+			&"bell_cascade_cracked",
+			_cracked_egg,
+			0.94,
+			-6.2,
+			18,
+			BUS_SFX,
+			PRIORITY_CONFIRMATION,
+		)
+	return _play(
+		&"bell_cascade_sound",
+		_sound_egg,
+		semitone_pitch,
+		-6.8,
+		18,
+		BUS_SFX,
+		PRIORITY_CONFIRMATION,
 	)
 
 

@@ -172,24 +172,6 @@ func _focus_guidance_hen() -> void:
 func _update_guidance(snapshot: Dictionary) -> void:
 	if office._guidance_label == null:
 		return
-	if office._campaign_ui != null and office._campaign_ui.is_modal_open():
-		var campaign_action := office._campaign_modal_primary_action_state()
-		if not campaign_action.is_empty():
-			_set_guidance(
-				String(campaign_action.get("copy", "NEXT: CHOOSE DIFFICULTY")),
-				StringName(String(campaign_action.get("semantic_icon", "goal"))),
-				String(campaign_action.get(
-					"accessible_text",
-					"Complete the highlighted campaign action.",
-				)),
-				StringName(String(campaign_action.get("action_id", ""))),
-			)
-			return
-		var open_file := "%s FILE OPEN: complete the highlighted management action." % (
-			"SENIOR ROOST" if office._campaign_senior_roost else "PROBATION"
-		)
-		_set_guidance("DECIDE: FINISH THE HIGHLIGHTED ACTION", &"goal", open_file)
-		return
 	var flockwatch_action := _flockwatch_context_primary_action_state()
 	if not flockwatch_action.is_empty():
 		_set_guidance(
@@ -214,14 +196,6 @@ func _update_guidance(snapshot: Dictionary) -> void:
 			&"decision",
 		)
 		return
-	if office._day_review_scrim != null and office._day_review_scrim.visible:
-		_set_guidance(
-			"REVIEW: RESULTS, THEN REINVEST",
-			&"files",
-			"Shift complete: review the exact results and choose how to invest.",
-			&"review",
-		)
-		return
 	if office._farmer_relations_gallery_offer_open(snapshot):
 		_set_guidance(
 			"CREDIT: PUBLISH A CAMPAIGN / OR SKIP",
@@ -232,31 +206,14 @@ func _update_guidance(snapshot: Dictionary) -> void:
 		return
 	var shift_phase := int(snapshot.get("shift_phase", DepartmentSimulation.ShiftPhase.RUNNING))
 	if shift_phase == DepartmentSimulation.ShiftPhase.REVIEW:
-		var review_action := office._apply_review_progression_action(snapshot)
 		_set_guidance(
-			String(review_action.get("guidance_copy", "NEXT: REQUISITION OR SHIFT RESULTS")),
+			"NEXT: REQUISITION OR SHIFT RESULTS",
 			&"flock" if bool(snapshot.get("credit_memo_pending", false)) else &"goal",
-			String(review_action.get(
-				"guidance_detail",
-				"Approve any requisitions, then file this shift's results before tomorrow's policy.",
-			)),
+			"Approve any requisitions, then file this shift's results before tomorrow's policy.",
 			&"records" if bool(snapshot.get("credit_memo_pending", false)) else &"capital",
 		)
 		return
 	if shift_phase == DepartmentSimulation.ShiftPhase.AWAITING_DIRECTIVE:
-		if office._first_hen_prelude_pending():
-			var first_hen := office._first_clutch_worker_snapshot(
-				snapshot,
-				int(office._first_clutch.get("target_worker_id", Office.FIRST_HEN_WORKER_ID)),
-			)
-			var first_hen_name := String(first_hen.get("name", "Mabel")).to_upper()
-			_set_guidance(
-				"OPEN %s'S FILE" % first_hen_name,
-				&"files",
-				"First Clutch: open %s's file before choosing the flock policy." % first_hen_name,
-				&"first_hen",
-			)
-			return
 		_set_guidance(
 			"DECIDE: CHOOSE ONE MORNING POLICY",
 			&"goal",
@@ -279,143 +236,12 @@ func _update_guidance(snapshot: Dictionary) -> void:
 			"Production is paused while Feed Party attendance is documented.",
 		)
 		return
-	var first_clutch_coach := office._first_clutch_coach_snapshot(snapshot)
-	if bool(first_clutch_coach.get("visible", false)):
-		var coach_title := String(first_clutch_coach.get("title", "FOLLOW THE ACTIVE HEN"))
-		var coach_detail := String(first_clutch_coach.get("guidance", coach_title))
-		_set_guidance(
-			String(first_clutch_coach.get("visual_title", coach_title)).to_upper(),
-			&"egg",
-			coach_detail,
-			&"first_clutch",
-		)
-		return
-	if bool(first_clutch_coach.get("orders_handoff_pending", false)):
-		var orders_detail := (
-			"First Clutch complete: review today's three probation orders in Flockwatch."
-			if office._flockwatch_open else
-			"First Clutch complete: press %s to open today's three probation orders." % office._action_hint(&"toggle_flockwatch")
-		)
-		_set_guidance(
-			(
-				"ORDERS READY  >  REVIEW TODAY"
-				if office._flockwatch_open else
-				"ORDERS READY  >  OPEN  [%s]" % office._action_hint(&"toggle_flockwatch")
-			),
-			&"goal",
-			orders_detail,
-			&"today",
-		)
-		return
-	var tactical_plan := office._tactical_route_plan_snapshot()
-	if (
-		shift_phase == DepartmentSimulation.ShiftPhase.RUNNING
-		and office._clock != null
-		and office._clock.speed_index == 0
-		and int(tactical_plan.get("count", 0)) > 0
-	):
-		_set_guidance(
-			"PLAN %d/%d  >  RESUME TO FILE" % [
-				int(tactical_plan.get("count", 0)),
-				int(tactical_plan.get("capacity", Office.TacticalRoutePlannerScript.CAPACITY)),
-			],
-			&"route",
-			"Queued routes are previews only. Resume at 1×, 3×, or 10× to file the batch; use a queued hen's Undo action to remove her preview.",
-			&"resume_shift",
-		)
-		return
 	if shift_phase == DepartmentSimulation.ShiftPhase.RUNNING and not office._routing_return_cue.is_empty():
 		_set_guidance(
 			String(office._routing_return_cue.get("copy", "ROUTING RECORD")),
 			&"files",
 			String(office._routing_return_cue.get("accessible_text", "Choose an intake tray to resume routing.")),
 			&"routing_chase",
-		)
-		return
-	if not office._campaign_order_return_cue.is_empty():
-		if (
-			StringName(office._campaign_order_return_cue.get("driver_action_id", &"")) == &"hen_routes"
-			and office._routing_ui != null
-			and office._routing_ui.active_dossier_tab() == &"route"
-		):
-			var route_worker_id := office._routing_ui.focused_worker_id()
-			var route_worker := office._worker_record(snapshot, route_worker_id)
-			var route_worker_name := String(route_worker.get("name", "HEN")).to_upper()
-			var route_fit := office._dispatch_lane_label(StringName(route_worker.get(
-				"specialty",
-				&"auto",
-			)))
-			var route_undo := office._validated_routing_assignment_undo(snapshot)
-			var route_was_set := (
-				not route_undo.is_empty()
-				and int(route_undo.get("worker_id", -1)) == route_worker_id
-			)
-			if route_was_set:
-				var current_lane := StringName(route_undo.get("current_lane", &"auto"))
-				var current_route := (
-					"AUTO"
-					if current_lane == &"auto" else
-					office._dispatch_lane_label(current_lane)
-				)
-				var route_set_detail := (
-					"%s's next tray is now %s. Current files finish before the new tray applies. "
-					+ "Undo restores the prior route without rolling back completed work. "
-					+ "Press %s or activate Return to Goal to restore the exact Today order."
-				) % [
-					route_worker_name,
-					current_route,
-					office._action_hint(&"toggle_flockwatch"),
-				]
-				_set_guidance(
-					(
-						"%s SET  >  RESUME 1×" % current_route
-						if office._clock != null and office._clock.speed_index == 0 else
-						"%s SET  >  WATCH NEXT FILE" % current_route
-					),
-					&"files",
-					route_set_detail,
-					&"resume_shift" if office._clock != null and office._clock.speed_index == 0 else &"",
-				)
-				return
-			_set_guidance(
-				"ROUTE %s  >  %s FIT / AUTO" % [route_worker_name, route_fit],
-				&"files",
-				(
-					"Choose %s's route from the visible dossier. %s is her specialty fit for faster, safer work; Auto favors specialty and deadlines. "
-					+ "Press %s or activate Return to Goal to restore the exact Today order; no route is filed by returning."
-				) % [route_worker_name, route_fit, office._action_hint(&"toggle_flockwatch")],
-			)
-			return
-		_set_guidance(
-			String(office._campaign_order_return_cue.get("copy", "RETURN: TODAY'S GOAL")),
-			StringName(office._campaign_order_return_cue.get("icon_kind", &"goal")),
-			String(office._campaign_order_return_cue.get(
-				"accessible_text",
-				"Return to the originating Flockwatch goal without filing a choice.",
-			)),
-			&"campaign_order_return",
-		)
-		return
-	if (
-		office._flockwatch_open
-		and office._flockwatch_navigation != null
-		and office._flockwatch_navigation.current_page_id() == FlockwatchNavigation.PAGE_TODAY
-		and office._campaign_order_driver_button != null
-		and office._campaign_order_driver_button.is_visible_in_tree()
-		and not office._campaign_order_driver_action.is_empty()
-	):
-		var driver_label := String(office._campaign_order_driver_action.get(
-			"label",
-			"SHOW DRIVER",
-		)).to_upper()
-		_set_guidance(
-			"ORDER PICKED  >  %s" % driver_label,
-			StringName(office._campaign_order_driver_action.get("icon_kind", &"goal")),
-			String(office._campaign_order_driver_button.get_meta(
-				"accessible_text",
-				"The selected order now exposes the live control that most directly affects it.",
-			)),
-			&"campaign_order_driver",
 		)
 		return
 	var eggs := int(snapshot.get("eggs_today", 0))
@@ -618,6 +444,45 @@ func _active_market_contract_next_timing(active: Dictionary, current_minute: int
 	return {}
 
 
-func _capture_adaptive_routing_guidance_preview() -> void:
-	office._ensure_preview_runner()
-	await office._preview_runner.call("_capture_adaptive_routing_guidance_preview")
+func _next_action_diagnostic_state() -> Dictionary:
+	var held_confirmation_action := office._active_held_confirmation_primary_action_state()
+	if not held_confirmation_action.is_empty():
+		return held_confirmation_action
+	if office._settings_ui != null:
+		var settings_action: Dictionary = office._settings_ui.primary_action_state()
+		if not settings_action.is_empty():
+			return settings_action
+	var management_overlay_action := office._management_overlay_primary_action_state()
+	if not management_overlay_action.is_empty():
+		return management_overlay_action
+	var decision_action := office._decision_primary_action_state()
+	if not decision_action.is_empty():
+		return decision_action
+	var flockwatch_action := _flockwatch_context_primary_action_state()
+	if not flockwatch_action.is_empty():
+		return flockwatch_action
+	return {
+		"copy": office._guidance_label.text if office._guidance_label != null else "",
+		"action_id": String(office._guidance_action_id),
+		"actionable": office._guidance_action_id != &"",
+		"semantic_icon": (
+			String(office._guidance_icon.get_meta("semantic_icon", "goal"))
+			if office._guidance_icon != null else
+			"goal"
+		),
+		"icon_visible": (
+			office._guidance_icon.is_visible_in_tree()
+			if office._guidance_icon != null else
+			false
+		),
+		"accessible_text": (
+			String(office._guidance_action_button.get_meta("accessible_text", ""))
+			if office._guidance_action_button != null else
+			""
+		),
+		"activation_behavior": (
+			String(office._guidance_action_button.get_meta("activation_behavior", "none"))
+			if office._guidance_action_button != null else
+			"none"
+		),
+	}

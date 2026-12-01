@@ -15,6 +15,7 @@ run/main_scene="res://features/office/office.tscn"
 run/max_fps=60
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.047, 0.055, 0.071, 1)
+config/icon="res://icon.svg"
 
 [debug]
 
@@ -39,4 +40,5 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=2048
+anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.047, 0.055, 0.071, 1)

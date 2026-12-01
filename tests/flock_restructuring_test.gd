@@ -31,7 +31,6 @@ func _run() -> void:
 	_test_paid_redeployment_effects_and_atomic_rejection(failures)
 	_test_collective_contest_effects(failures)
 	_test_v6_json_round_trip_and_v4_neutral_migration(failures)
-	_test_distinct_campaign_ending_ids(failures)
 	if not failures.is_empty():
 		for failure in failures:
 			push_error("FLOCK_RESTRUCTURING_TEST_FAILED: %s" % failure)

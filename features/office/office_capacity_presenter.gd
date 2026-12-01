@@ -85,7 +85,6 @@ func _apply_office_physical_presentation(capacity: int) -> void:
 		not continuous_grid
 		and office._capacity_marker_context_revealed
 		and capacity < Office.MAXIMUM_OFFICE_CAPACITY
-		and not office._first_clutch_tracking_active()
 	)
 	if office._office_physical_presentation != null:
 		office._office_physical_presentation.visible = true
@@ -337,13 +336,13 @@ func _capacity_marker_should_be_visible(capacity: int, index: int) -> bool:
 		return false
 	if capacity >= Office.MAXIMUM_OFFICE_CAPACITY or index != capacity:
 		return false
-	if office._first_clutch_tracking_active():
+	if office.has_method("_first_clutch_tracking_active") and bool(office.call("_first_clutch_tracking_active")):
 		return false
 	return office._capacity_marker_context_revealed
 
 
 func _set_capacity_marker_context_revealed(revealed: bool) -> void:
-	if revealed and office._first_clutch_tracking_active():
+	if revealed and office.has_method("_first_clutch_tracking_active") and bool(office.call("_first_clutch_tracking_active")):
 		revealed = false
 	if office._capacity_marker_context_revealed == revealed or office._simulation == null:
 		return

@@ -301,11 +301,23 @@ func _run() -> void:
 
 	# Close the full renewable-action loop through the production Office: exact
 	# claim assist -> sound egg -> physical basket callback -> one restored charge.
+	var clock := office.get("_clock") as SimulationClock
+	if clock != null:
+		clock.set_speed(0)
+	simulation.pending_decision.clear()
+	simulation.shift_phase = DepartmentSimulation.ShiftPhase.RUNNING
 	worker_view.stage_at_workstation_for_introduction()
 	simulation.set_worker_at_workstation(0, true)
 	var assisted_worker := simulation.workers[0]
 	if assisted_worker.current_claim == null:
-		simulation.advance_tick()
+		assisted_worker.work_state = ChickenState.WorkState.IDLE
+		assisted_worker.state_ticks_remaining = 0
+		assisted_worker.fatigue = 5.0
+		assisted_worker.stress = 10.0
+		for _pull in 4:
+			if assisted_worker.current_claim != null:
+				break
+			simulation.advance_tick()
 	_check(assisted_worker.current_claim != null, "attention-refund fixture should pull a real claim", failures)
 	if assisted_worker.current_claim != null:
 		assisted_worker.work_state = ChickenState.WorkState.WORKING

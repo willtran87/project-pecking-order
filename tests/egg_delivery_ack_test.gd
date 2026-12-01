@@ -12,16 +12,13 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var simulation := office.get("_simulation") as DepartmentSimulation
-	var campaign_ui := office.get("_campaign_ui") as ProbationCampaignUI
 	var feedback := office.get("_workstation_feedback") as WorkstationFeedback
 	var worker_views := office.get("_worker_views") as Dictionary
 	_check(
-		simulation != null and campaign_ui != null and feedback != null,
+		simulation != null and feedback != null,
 		"delivery acknowledgment fixture should expose production systems",
 		failures,
 	)
-	if campaign_ui != null:
-		campaign_ui.show_title(false)
 	if simulation != null and simulation.shift_phase != DepartmentSimulation.ShiftPhase.RUNNING:
 		_check(simulation.select_directive(&"shell_assurance"), "fixture should enter a running shift", failures)
 	for worker_id in [0, 1]:

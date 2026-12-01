@@ -1,6 +1,11 @@
 class_name OfficeEnvironmentBuilder
 extends RefCounted
 
+const DioramaStageScript := preload("res://features/office/office_diorama_stage.gd")
+const ContactShadowShader := preload("res://assets/shaders/contact_shadow.gdshader")
+static var _desk_contact_shadow_mat: ShaderMaterial
+static var _chair_contact_shadow_mat: ShaderMaterial
+
 ## Constructs the static office shell, rooms, desks and props.
 ## Holds no state of its own: every read and write goes through the owning
 ## Office so behaviour is identical to the original in-class methods.
@@ -14,16 +19,16 @@ func _init(owner_node: Office) -> void:
 func _build_environment() -> void:
 	office._environment = Environment.new()
 	office._environment.background_mode = Environment.BG_COLOR
-	office._environment.background_color = Color("13212b")
+	office._environment.background_color = Color("182228")
 	office._environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	office._environment.ambient_light_color = Color("dce3ea")
-	office._environment.ambient_light_energy = 0.56
+	office._environment.ambient_light_color = Color("e5e2d8")
+	office._environment.ambient_light_energy = 0.58
 	office._environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	office._environment.tonemap_exposure = 1.03
+	office._environment.tonemap_exposure = 1.05
 	office._environment.adjustment_enabled = true
-	office._environment.adjustment_brightness = 1.02
-	office._environment.adjustment_contrast = 1.10
-	office._environment.adjustment_saturation = 1.11
+	office._environment.adjustment_brightness = 1.03
+	office._environment.adjustment_contrast = 1.12
+	office._environment.adjustment_saturation = 1.14
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = office._environment
 	office.add_child(world_environment)
@@ -31,15 +36,15 @@ func _build_environment() -> void:
 	office._office_sun = DirectionalLight3D.new()
 	office._office_sun.name = "OfficeSun"
 	office._office_sun.rotation_degrees = Vector3(-52.0, -34.0, 0.0)
-	office._office_sun.light_color = Color("ffe6be")
-	office._office_sun.light_energy = 1.05
+	office._office_sun.light_color = Color("ffe8be")
+	office._office_sun.light_energy = 1.10
 	office._office_sun.shadow_enabled = true
-	office._office_sun.shadow_opacity = 0.42
+	office._office_sun.shadow_opacity = 0.46
 	office._office_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	office._office_sun.directional_shadow_max_distance = 60.0
 	office._office_sun.directional_shadow_blend_splits = false
-	office._office_sun.shadow_bias = 0.07
-	office._office_sun.shadow_normal_bias = 1.1
+	office._office_sun.shadow_bias = 0.055
+	office._office_sun.shadow_normal_bias = 1.05
 	office.add_child(office._office_sun)
 
 	# Compatibility renderer friendly fake GI: a diffuse-only upward bounce plus
@@ -47,8 +52,8 @@ func _build_environment() -> void:
 	office._bounce_light = DirectionalLight3D.new()
 	office._bounce_light.name = "CarpetBounce"
 	office._bounce_light.rotation = office._office_sun.rotation + Vector3(PI, 0.0, 0.0)
-	office._bounce_light.light_color = Color("e3cfa9")
-	office._bounce_light.light_energy = 0.30
+	office._bounce_light.light_color = Color("ebd3ab")
+	office._bounce_light.light_energy = 0.35
 	office._bounce_light.light_specular = 0.0
 	office._bounce_light.shadow_enabled = false
 	office.add_child(office._bounce_light)
@@ -560,24 +565,27 @@ func _build_office() -> void:
 	var shell := Node3D.new()
 	shell.name = "OfficeShell"
 	office._core_office_presentation.add_child(shell)
-	var carpet := office._add_box(shell, "Carpet", Vector3(Office.OFFICE_WIDTH, 0.18, Office.OFFICE_DEPTH), Vector3(0.0, -0.11, 0.0), Color("3c5563"))
-	carpet.material_override = Office.SurfaceFinish.material(&"tile", Color("455f6d"), 0.32)
+	var carpet := office._add_box(shell, "Carpet", Vector3(Office.OFFICE_WIDTH, 0.18, Office.OFFICE_DEPTH), Vector3(0.0, -0.11, 0.0), Color("4b5e5b"))
+	carpet.material_override = Office.SurfaceFinish.material(&"tile", Color("546964"), 0.32)
 	# A finished architectural cutaway plinth frames the diorama cleanly.
-	office._add_box(shell, "DioramaFoundation", Vector3(Office.OFFICE_WIDTH + 0.26, 0.44, Office.OFFICE_DEPTH + 0.26), Vector3(0.0, -0.40, 0.0), Color("222d34"))
-	office._add_box(shell, "FoundationFrontInlay", Vector3(Office.OFFICE_WIDTH + 0.10, 0.036, 0.032), Vector3(0.0, -0.22, Office.OFFICE_DEPTH * 0.5 + 0.135), Color("c49b52"))
-	office._add_box(shell, "FoundationSideInlay", Vector3(0.032, 0.036, Office.OFFICE_DEPTH + 0.10), Vector3(Office.OFFICE_WIDTH * 0.5 + 0.135, -0.22, 0.0), Color("c49b52"))
-	office._add_box(shell, "BackWall", Vector3(Office.OFFICE_WIDTH, 3.65, 0.2), Vector3(0.0, 1.77, -8.9), Color("d0c9b5"))
-	office._add_box(shell, "LeftWall", Vector3(0.2, 3.65, Office.OFFICE_DEPTH), Vector3(-11.9, 1.77, 0.0), Color("c2bcaa"))
-	office._add_box(shell, "BaseboardBack", Vector3(23.5, 0.15, 0.12), Vector3(0.0, 0.16, -8.76), Color("48545a"))
-	office._add_box(shell, "BaseboardLeft", Vector3(0.12, 0.15, 17.5), Vector3(-11.76, 0.16, 0.0), Color("48545a"))
-	office._add_box(shell, "ExecutiveStrip", Vector3(23.5, 0.09, 0.16), Vector3(0.0, 2.7, -8.74), Color("765540"))
-	var runner := office._add_box(shell, "MainAisleRunner", Vector3(22.6, 0.026, 1.65), Vector3(0.0, 0.005, Office.MAIN_AISLE_Z), Color("516f7c"))
-	runner.material_override = Office.SurfaceFinish.material(&"linen", Color("476573"), 1.0)
+	office._add_box(shell, "DioramaFoundation", Vector3(Office.OFFICE_WIDTH + 0.26, 0.44, Office.OFFICE_DEPTH + 0.26), Vector3(0.0, -0.40, 0.0), Color("33251d"))
+	office._add_box(shell, "FoundationFrontInlay", Vector3(Office.OFFICE_WIDTH + 0.10, 0.036, 0.032), Vector3(0.0, -0.22, Office.OFFICE_DEPTH * 0.5 + 0.135), Color("cfa458"))
+	office._add_box(shell, "FoundationSideInlay", Vector3(0.032, 0.036, Office.OFFICE_DEPTH + 0.10), Vector3(Office.OFFICE_WIDTH * 0.5 + 0.135, -0.22, 0.0), Color("cfa458"))
+	office._add_box(shell, "BackWall", Vector3(Office.OFFICE_WIDTH, 3.65, 0.2), Vector3(0.0, 1.77, -8.9), Color("d7cfba"))
+	office._add_box(shell, "LeftWall", Vector3(0.2, 3.65, Office.OFFICE_DEPTH), Vector3(-11.9, 1.77, 0.0), Color("cac2ae"))
+	office._add_box(shell, "BaseboardBack", Vector3(23.5, 0.15, 0.12), Vector3(0.0, 0.16, -8.76), Color("4a453d"))
+	office._add_box(shell, "BaseboardLeft", Vector3(0.12, 0.15, 17.5), Vector3(-11.76, 0.16, 0.0), Color("4a453d"))
+	office._add_box(shell, "ExecutiveStrip", Vector3(23.5, 0.09, 0.16), Vector3(0.0, 2.7, -8.74), Color("7d5941"))
+	var runner := office._add_box(shell, "MainAisleRunner", Vector3(22.6, 0.026, 1.65), Vector3(0.0, 0.005, Office.MAIN_AISLE_Z), Color("5d706b"))
+	runner.material_override = Office.SurfaceFinish.material(&"linen", Color("576b66"), 1.0)
 	for runner_side in [-1.0, 1.0]:
-		office._add_box(shell, "RunnerBinding", Vector3(22.5, 0.006, 0.035), Vector3(0.0, 0.021, Office.MAIN_AISLE_Z + runner_side * 0.76), Color("b2a379"))
+		office._add_box(shell, "RunnerBinding", Vector3(22.5, 0.006, 0.035), Vector3(0.0, 0.021, Office.MAIN_AISLE_Z + runner_side * 0.76), Color("bfa876"))
 	for lane_x in [-7.95, -1.95, 4.05]:
 		var lane_parent := office._west_perch_04_presentation if is_equal_approx(lane_x, -7.95) else shell
-		office._add_box(lane_parent, "AccessLane", Vector3(1.3, 0.018, 11.2), Vector3(lane_x, 0.008, 0.55), Color("3c5966"))
+		office._add_box(lane_parent, "AccessLane", Vector3(1.3, 0.018, 11.2), Vector3(lane_x, 0.008, 0.55), Color("455855"))
+	var diorama_stage := DioramaStageScript.new()
+	office._core_office_presentation.add_child(diorama_stage)
+	diorama_stage.configure(office)
 
 	var window_batches: Dictionary = {}
 	for window_x in [-9.1, -5.45, -1.8, 1.85, 5.5, 9.15]:
@@ -631,8 +639,9 @@ func _build_office() -> void:
 	office.add_child(desks)
 	var initial_snapshot := office._simulation.snapshot()
 	var initial_capacity := office._office_capacity_from_snapshot(initial_snapshot)
+	var is_continuous := office._simulation != null and office._simulation.continuous_economy_mode
 	for index in Office.MAXIMUM_OFFICE_CAPACITY:
-		var position := office.desk_position(index)
+		var position := Office.desk_position(index, is_continuous)
 		office._desk_positions.append(position)
 		_build_workstation(desks, index, position)
 		_build_capacity_authorization_marker(desks, index, position)
@@ -691,6 +700,7 @@ func _build_office() -> void:
 	office._management_presence = Office.ManagementPresenceScript.new() as ManagementPresence
 	office.add_child(office._management_presence)
 	office._management_presence.bind_worker_views(office._worker_views)
+	office._management_presence.set_desk_positions(office._desk_positions)
 	office._management_presence.review_finished.connect(office._on_farmer_review_finished)
 
 	office._camera_controller = Office.ManagementCameraControllerScript.new() as ManagementCameraController
@@ -1719,6 +1729,40 @@ func _decorate_workstation(workstation: Node3D, index: int) -> void:
 	var rug := office._add_box(workstation, "PerchRug", Vector3(3.42, 0.012, 3.32), Vector3(0.0, 0.018, 0.30), accent.darkened(0.48))
 	rug.material_override = Office.SurfaceFinish.material(&"linen", accent.darkened(0.42), 1.35)
 	rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _desk_contact_shadow_mat == null:
+		_desk_contact_shadow_mat = ShaderMaterial.new()
+		_desk_contact_shadow_mat.shader = ContactShadowShader
+		_desk_contact_shadow_mat.set_shader_parameter("shadow_color", Color(0.04, 0.03, 0.025, 0.42))
+		_desk_contact_shadow_mat.set_shader_parameter("box_roundness", Vector2(0.58, 0.52))
+		_desk_contact_shadow_mat.set_shader_parameter("softness", 0.55)
+		_desk_contact_shadow_mat.render_priority = -3
+	if _chair_contact_shadow_mat == null:
+		_chair_contact_shadow_mat = ShaderMaterial.new()
+		_chair_contact_shadow_mat.shader = ContactShadowShader
+		_chair_contact_shadow_mat.set_shader_parameter("shadow_color", Color(0.04, 0.03, 0.025, 0.36))
+		_chair_contact_shadow_mat.set_shader_parameter("box_roundness", Vector2.ZERO)
+		_chair_contact_shadow_mat.set_shader_parameter("softness", 0.74)
+		_chair_contact_shadow_mat.render_priority = -3
+	var desk_ao := MeshInstance3D.new()
+	desk_ao.name = "DeskContactShadow"
+	var desk_ao_quad := QuadMesh.new()
+	desk_ao_quad.size = Vector2(2.78, 1.56)
+	desk_ao.mesh = desk_ao_quad
+	desk_ao.material_override = _desk_contact_shadow_mat
+	desk_ao.position = Vector3(0.0, 0.031, 0.42)
+	desk_ao.rotation_degrees.x = -90.0
+	desk_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	workstation.add_child(desk_ao)
+	var chair_ao := MeshInstance3D.new()
+	chair_ao.name = "ChairContactShadow"
+	var chair_ao_quad := QuadMesh.new()
+	chair_ao_quad.size = Vector2(1.14, 1.14)
+	chair_ao.mesh = chair_ao_quad
+	chair_ao.material_override = _chair_contact_shadow_mat
+	chair_ao.position = Vector3(0.0, 0.031, Office.CHAIR_OFFSET_Z)
+	chair_ao.rotation_degrees.x = -90.0
+	chair_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	workstation.add_child(chair_ao)
 	for side in [-1.0, 1.0]:
 		var seam := office._add_box(workstation, "RugSeam", Vector3(0.025, 0.006, 3.10), Vector3(side * 1.58, 0.028, 0.30), accent.darkened(0.15))
 		seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1887,9 +1931,6 @@ func _build_staffing_surface(parent: Node = null) -> void:
 	office._staffing_ui.interaction_safety_changed.connect(
 		office._on_interaction_safety_presentation_changed
 	)
-	office._staffing_ui.presentation_context_changed.connect(
-		office._on_campaign_interface_context_changed
-	)
 	host.add_child(office._staffing_ui)
 	if office._flockwatch_navigation != null:
 		office._staffing_ui.apply_snapshot(office._simulation.snapshot())
@@ -1904,10 +1945,6 @@ func _build_settings_surface() -> void:
 	office._settings_ui.preferences_changed.connect(office._on_preferences_changed)
 	office._settings_ui.binding_capture_requested.connect(office._on_binding_capture_requested)
 	office._settings_ui.reset_defaults_requested.connect(office._on_preferences_reset_requested)
-	office._settings_ui.career_backup_export_requested.connect(office._on_career_backup_export_requested)
-	office._settings_ui.career_backup_import_requested.connect(office._on_career_backup_import_requested)
-	office._settings_ui.playtest_receipt_export_requested.connect(office._on_playtest_receipt_export_requested)
-	office._settings_ui.first_clutch_replay_requested.connect(office._on_first_clutch_replay_requested)
 	office._settings_ui.clear_and_restart_requested.connect(func() -> void:
 		var toys := office.find_child("OfficeFloorToys", true, false)
 		if toys != null and toys.has_method("clear_and_restart_coop"):
@@ -2016,208 +2053,6 @@ func _build_explain_strip() -> void:
 		office._explain_chip_labels.append(label)
 
 
-func _build_day_review_panel() -> void:
-	office._day_review_scrim = ColorRect.new()
-	office._day_review_scrim.name = "DayReviewScrim"
-	office._day_review_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	office._day_review_scrim.color = Color(0.025, 0.04, 0.055, 0.78)
-	office._day_review_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	office._day_review_scrim.z_index = 80
-	office._day_review_scrim.visible = false
-	office._ui_root.add_child(office._day_review_scrim)
-
-	office._day_review_panel = PanelContainer.new()
-	office._day_review_panel.name = "DayReviewPanel"
-	office._day_review_panel.set_anchors_preset(Control.PRESET_CENTER)
-	office._day_review_panel.offset_left = -370.0
-	office._day_review_panel.offset_top = -310.0
-	office._day_review_panel.offset_right = 370.0
-	office._day_review_panel.offset_bottom = 310.0
-	office._day_review_panel.add_theme_stylebox_override("panel", office._panel_style(Color("17232d"), 0.985, 14, 2))
-	office._day_review_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	office._day_review_scrim.add_child(office._day_review_panel)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_bottom", 18)
-	office._day_review_panel.add_child(margin)
-	var review_stack := VBoxContainer.new()
-	review_stack.add_theme_constant_override("separation", 9)
-	margin.add_child(review_stack)
-	var review_body_scroll := ScrollContainer.new()
-	review_body_scroll.name = "FarmerReviewBodyScroll"
-	review_body_scroll.custom_minimum_size.y = 80.0
-	review_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	review_body_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	review_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	review_body_scroll.follow_focus = true
-	review_stack.add_child(review_body_scroll)
-	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 9)
-	review_body_scroll.add_child(content)
-	office._review_title = office._make_label("FARMER REVIEW", 26, Color("f4d27b"))
-	office._review_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(office._review_title)
-	var closing_steps := office._make_label(
-		"1  RESULT   >   2  CREDIT   >   3  BUILD",
-		12,
-		Color("d8b667"),
-	)
-	closing_steps.name = "ClosingFileSteps"
-	closing_steps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(closing_steps)
-	content.add_child(HSeparator.new())
-	var glance_grid := GridContainer.new()
-	glance_grid.name = "FarmerReviewGlanceGrid"
-	glance_grid.columns = 4
-	glance_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	glance_grid.add_theme_constant_override("h_separation", 8)
-	content.add_child(glance_grid)
-	office._review_eggs_value = _add_review_stat_tile(
-		glance_grid,
-		"FarmerReviewEggs",
-		"EGGS / TARGET",
-		Color("8fd9b7"),
-	)
-	office._review_net_value = _add_review_stat_tile(
-		glance_grid,
-		"FarmerReviewNet",
-		"NET",
-		Color("f4d27b"),
-	)
-	office._review_fund_value = _add_review_stat_tile(
-		glance_grid,
-		"FarmerReviewFund",
-		"FEED FUND",
-		Color("9fc9d8"),
-	)
-	office._review_next_value = _add_review_stat_tile(
-		glance_grid,
-		"FarmerReviewNext",
-		"NEXT TARGET",
-		Color("c7b5e8"),
-	)
-	office._review_summary = office._make_label("", 14, Color("e7edf0"))
-	office._review_summary.name = "FarmerReviewSummary"
-	office._review_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	office._review_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	office._review_summary.custom_minimum_size.y = 24.0
-	content.add_child(office._review_summary)
-	office._review_details_toggle = Button.new()
-	office._review_details_toggle.name = "FarmerReviewDetailsToggle"
-	office._review_details_toggle.text = "DETAILS"
-	office._review_details_toggle.custom_minimum_size.y = 32.0
-	office._review_details_toggle.pressed.connect(office._on_review_details_toggled)
-	content.add_child(office._review_details_toggle)
-	office._review_details_scroll = ScrollContainer.new()
-	office._review_details_scroll.name = "FarmerReviewAccountingScroll"
-	office._review_details_scroll.custom_minimum_size.y = 184.0
-	office._review_details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	office._review_details_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	office._review_details_scroll.visible = false
-	content.add_child(office._review_details_scroll)
-	office._review_results = office._make_label("", 13, Color("d5dfe2"))
-	office._review_results.name = "FarmerReviewAccountingDetails"
-	office._review_results.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	office._review_results.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	office._review_results.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	office._review_details_scroll.add_child(office._review_results)
-	office._review_story = office._make_label("", 14, Color("b8c6cb"))
-	office._review_story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	office._review_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	office._review_story.custom_minimum_size.y = 30.0
-	office._review_story.max_lines_visible = 2
-	office._review_story.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	content.add_child(office._review_story)
-	var hint := office._make_label("OPTIONAL: STAFF OR BUILD", 12, Color("d5bd78"))
-	office._review_next_hint = hint
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Keep the next required step beside its action, even while results scroll.
-	review_stack.add_child(hint)
-	office._personal_goal_button = Button.new()
-	office._personal_goal_button.name = "AcceptPersonalGoal"
-	office._personal_goal_button.custom_minimum_size.y = 36.0
-	office._personal_goal_button.pressed.connect(office._on_personal_goal_toggled)
-	review_stack.add_child(office._personal_goal_button)
-	var buttons := HFlowContainer.new()
-	buttons.name = "FarmerReviewActions"
-	buttons.alignment = FlowContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 8)
-	review_stack.add_child(buttons)
-	office._review_replay_button = Button.new()
-	office._review_replay_button.name = "ReviewReplayHighlightButton"
-	office._review_replay_button.icon = Office.ManagementUIThemeScript.action_icon(&"review_play")
-	office._review_replay_button.custom_minimum_size = Vector2(44.0, 48.0)
-	office._review_replay_button.tooltip_text = "Replay the shift's strongest physical hen highlight. No state changes."
-	office._review_replay_button.accessibility_name = "Replay shift highlight. No state changes."
-	office._review_replay_button.pressed.connect(office._on_review_replay_highlight_pressed)
-	buttons.add_child(office._review_replay_button)
-	office._review_remix_button = Button.new()
-	office._review_remix_button.name = "ReviewRemixNextButton"
-	office._review_remix_button.text = "OTHER GOAL"
-	office._review_remix_button.icon = Office.ManagementUIThemeScript.action_icon(&"review_remix")
-	office._review_remix_button.custom_minimum_size = Vector2(140.0, 48.0)
-	office._review_remix_button.tooltip_text = "Browse another goal: more eggs, safer shells, or happier hens. Accept separately; browsing changes nothing."
-	office._review_remix_button.accessibility_name = "Browse another next-shift goal. Accept separately; browsing changes nothing."
-	office._review_remix_button.pressed.connect(office._on_review_remix_pressed)
-	buttons.add_child(office._review_remix_button)
-	var requisitions := Button.new()
-	requisitions.name = "ReviewRequisitionsButton"
-	requisitions.text = "STAFF / CASES"
-	requisitions.custom_minimum_size = Vector2(136.0, 48.0)
-	requisitions.tooltip_text = "Review staffing, training, and named-hen workplace cases."
-	requisitions.pressed.connect(office._on_review_requisitions_pressed)
-	buttons.add_child(requisitions)
-	var blueprint := Button.new()
-	blueprint.name = "ReviewCapitalBlueprintButton"
-	blueprint.text = "BUILD"
-	blueprint.custom_minimum_size = Vector2(100.0, 48.0)
-	blueprint.tooltip_text = "Compare every permanent office project on one spatial capital plan."
-	blueprint.pressed.connect(office._on_review_capital_blueprint_pressed)
-	buttons.add_child(blueprint)
-	office._begin_next_shift_button = Button.new()
-	office._begin_next_shift_button.name = "BeginNextShiftButton"
-	office._begin_next_shift_button.text = "CONTINUE  >"
-	office._begin_next_shift_button.theme_type_variation = &"PrimaryButton"
-	office._begin_next_shift_button.custom_minimum_size = Vector2(180.0, 48.0)
-	office._begin_next_shift_button.pressed.connect(office._on_begin_next_shift_pressed)
-	buttons.add_child(office._begin_next_shift_button)
-
-
-func _add_review_stat_tile(
-	parent: GridContainer,
-	node_name: String,
-	caption: String,
-	accent: Color,
-) -> Label:
-	var tile := PanelContainer.new()
-	tile.name = "%sTile" % node_name
-	tile.custom_minimum_size = Vector2(150.0, 78.0)
-	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.add_theme_stylebox_override(
-		"panel",
-		office._panel_style(Color("20313b"), 0.98, 8, 1),
-	)
-	parent.add_child(tile)
-	var stack := VBoxContainer.new()
-	stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	stack.add_theme_constant_override("separation", 1)
-	tile.add_child(stack)
-	var value_label := office._make_label("—", 22, accent)
-	value_label.name = "%sValue" % node_name
-	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(value_label)
-	var caption_label := office._make_label(caption, 11, Color("9fb0b7"))
-	caption_label.name = "%sCaption" % node_name
-	caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(caption_label)
-	return value_label
-
-
 func _build_capital_planning_surfaces() -> void:
 	if office._capital_blueprint_ui != null:
 		return
@@ -2226,10 +2061,6 @@ func _build_capital_planning_surfaces() -> void:
 	office._capital_blueprint_ui.z_index = 120
 	office._capital_blueprint_ui.connect(&"close_requested", office._on_capital_blueprint_close_requested)
 	office._capital_blueprint_ui.connect(&"preview_requested", office._on_capital_blueprint_preview_requested)
-	office._capital_blueprint_ui.connect(
-		&"presentation_context_changed",
-		office._on_campaign_interface_context_changed,
-	)
 	office._capital_blueprint_ui.connect(&"pin_requested", office._on_capital_blueprint_pin_requested)
 	office._capital_blueprint_ui.connect(&"purchase_requested", office._on_capital_blueprint_purchase_requested)
 	office._capital_blueprint_ui.connect(&"campus_expansion_requested", office._on_campus_expansion_requested)
