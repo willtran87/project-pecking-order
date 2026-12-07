@@ -41,6 +41,14 @@ var _confetti_active := false
 var _confetti_elapsed := 0.0
 var _elapsed := 0.0
 var _fever_active := false
+var _spotlight_root: Node3D
+var _spotlight_cone_mat: ShaderMaterial
+var _spotlight_outer_ring: MeshInstance3D
+var _spotlight_inner_ring: MeshInstance3D
+var _spotlight_ring_mat: StandardMaterial3D
+var _basket_shockwave_ring: MeshInstance3D
+var _basket_shockwave_mat: StandardMaterial3D
+var _basket_shockwave_timer := 0.0
 
 
 func _ready() -> void:
@@ -57,6 +65,7 @@ func _ready() -> void:
 	_build_living_backdrop()
 	_build_warm_sisal_runners()
 	_build_boss_stage_props()
+	_build_active_perch_spotlight()
 	_build_confetti_pool()
 
 
@@ -115,6 +124,32 @@ func sync_from_run(run_state: TributeRunState, office: Node, active: bool) -> vo
 					break
 
 
+func set_active_perch_spotlight(world_pos: Vector3, tint: Color, intensity: float = 1.0) -> void:
+	if _spotlight_root == null or not visible:
+		return
+	_spotlight_root.visible = true
+	_spotlight_root.position = Vector3(world_pos.x, 0.0, world_pos.z)
+	if _spotlight_cone_mat != null:
+		_spotlight_cone_mat.set_shader_parameter("beam_color", Color(tint.r, tint.g, tint.b, clampf(0.18 * intensity, 0.08, 0.34)))
+	if _spotlight_ring_mat != null:
+		_spotlight_ring_mat.albedo_color = Color(tint.r, tint.g, tint.b, clampf(0.58 * intensity, 0.25, 0.88))
+		_spotlight_ring_mat.emission = tint.lightened(0.18)
+		_spotlight_ring_mat.emission_energy_multiplier = 1.15 * intensity
+
+
+func clear_active_perch_spotlight() -> void:
+	if _spotlight_root != null:
+		_spotlight_root.visible = false
+
+
+func pulse_basket_shockwave(reduced_motion: bool = false) -> void:
+	if reduced_motion or _basket_shockwave_ring == null or not visible:
+		return
+	_basket_shockwave_timer = 0.65
+	_basket_shockwave_ring.visible = true
+	_basket_shockwave_ring.scale = Vector3.ONE * 0.45
+
+
 func trigger_quota_confetti(reduced_motion: bool = false) -> void:
 	if reduced_motion or not visible:
 		return
@@ -157,6 +192,20 @@ func _process(delta: float) -> void:
 		_trophy_egg.position.y = 1.18 + sin(_elapsed * 2.4) * 0.04
 	if _farmer_rec_dot != null and _farmer_screen_root != null and _farmer_screen_root.visible:
 		_farmer_rec_dot.visible = sin(_elapsed * 5.5) > -0.2
+	if _spotlight_root != null and _spotlight_root.visible:
+		if _spotlight_outer_ring != null:
+			var sp_pulse := 1.0 + sin(_elapsed * 6.5) * 0.055
+			_spotlight_outer_ring.scale = Vector3(sp_pulse, 1.0, sp_pulse)
+		if _spotlight_inner_ring != null:
+			_spotlight_inner_ring.rotation.y = fmod(_spotlight_inner_ring.rotation.y + delta * 1.4, TAU)
+	if _basket_shockwave_timer > 0.0 and _basket_shockwave_ring != null:
+		_basket_shockwave_timer = maxf(0.0, _basket_shockwave_timer - delta)
+		var prog := 1.0 - (_basket_shockwave_timer / 0.65)
+		_basket_shockwave_ring.scale = Vector3.ONE * lerpf(0.45, 2.85, prog)
+		if _basket_shockwave_mat != null:
+			_basket_shockwave_mat.albedo_color.a = (1.0 - prog) * 0.72
+		if _basket_shockwave_timer <= 0.0:
+			_basket_shockwave_ring.visible = false
 	for m_i in _dust_motes.size():
 		var mote := _dust_motes[m_i]
 		if mote != null and is_instance_valid(mote):
@@ -495,6 +544,85 @@ func _build_shredder_prop() -> void:
 		strip.rotation_degrees.z = -12.0 + float(s_i) * 12.0
 
 
+func _build_active_perch_spotlight() -> void:
+	_spotlight_root = Node3D.new()
+	_spotlight_root.name = "ActivePerchTheaterSpotlight"
+	_spotlight_root.visible = false
+	add_child(_spotlight_root)
+
+	_spotlight_cone_mat = ShaderMaterial.new()
+	_spotlight_cone_mat.shader = SunbeamShader
+	_spotlight_cone_mat.set_shader_parameter("beam_color", Color(1.0, 0.88, 0.45, 0.22))
+	_spotlight_cone_mat.set_shader_parameter("vertical_fade", 1.35)
+	_spotlight_cone_mat.set_shader_parameter("edge_softness", 0.72)
+
+	var cone := MeshInstance3D.new()
+	cone.name = "SpotlightCone"
+	cone.mesh = ProceduralPrimitiveCache.cylinder(0.42, 1.15, 2.95, 18)
+	cone.position = Vector3(0.0, 1.48, 0.0)
+	cone.material_override = _spotlight_cone_mat
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spotlight_root.add_child(cone)
+
+	_spotlight_ring_mat = StandardMaterial3D.new()
+	_spotlight_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spotlight_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_spotlight_ring_mat.albedo_color = Color(1.0, 0.86, 0.38, 0.72)
+	_spotlight_ring_mat.emission_enabled = true
+	_spotlight_ring_mat.emission = Color("ffe278")
+	_spotlight_ring_mat.emission_energy_multiplier = 1.35
+	_spotlight_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_spotlight_outer_ring = MeshInstance3D.new()
+	_spotlight_outer_ring.name = "SpotlightOuterHalo"
+	var outer_torus := TorusMesh.new()
+	outer_torus.inner_radius = 1.02
+	outer_torus.outer_radius = 1.14
+	outer_torus.rings = 36
+	outer_torus.ring_segments = 10
+	_spotlight_outer_ring.mesh = outer_torus
+	_spotlight_outer_ring.position = Vector3(0.0, 0.044, 0.0)
+	_spotlight_outer_ring.material_override = _spotlight_ring_mat
+	_spotlight_outer_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spotlight_root.add_child(_spotlight_outer_ring)
+
+	_spotlight_inner_ring = MeshInstance3D.new()
+	_spotlight_inner_ring.name = "SpotlightInnerHalo"
+	var inner_torus := TorusMesh.new()
+	inner_torus.inner_radius = 0.68
+	inner_torus.outer_radius = 0.75
+	inner_torus.rings = 28
+	inner_torus.ring_segments = 8
+	_spotlight_inner_ring.mesh = inner_torus
+	_spotlight_inner_ring.position = Vector3(0.0, 0.048, 0.0)
+	_spotlight_inner_ring.material_override = _spotlight_ring_mat
+	_spotlight_inner_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spotlight_root.add_child(_spotlight_inner_ring)
+
+	_basket_shockwave_mat = StandardMaterial3D.new()
+	_basket_shockwave_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_basket_shockwave_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_basket_shockwave_mat.albedo_color = Color(0.55, 0.98, 0.78, 0.72)
+	_basket_shockwave_mat.emission_enabled = true
+	_basket_shockwave_mat.emission = Color("8ef5c4")
+	_basket_shockwave_mat.emission_energy_multiplier = 1.65
+	_basket_shockwave_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_basket_shockwave_ring = MeshInstance3D.new()
+	_basket_shockwave_ring.name = "BasketQuotaShockwaveRing"
+	var sw_torus := TorusMesh.new()
+	sw_torus.inner_radius = 0.88
+	sw_torus.outer_radius = 1.08
+	sw_torus.rings = 36
+	sw_torus.ring_segments = 10
+	_basket_shockwave_ring.mesh = sw_torus
+	_basket_shockwave_ring.position = Vector3(BASKET_WORLD.x, 0.12, BASKET_WORLD.z)
+	_basket_shockwave_ring.material_override = _basket_shockwave_mat
+	_basket_shockwave_ring.visible = false
+	_basket_shockwave_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_basket_shockwave_ring)
+
+
 func _sync_desk_plaques(run_state: TributeRunState, office: Node) -> void:
 	if office == null or office.get("_simulation") == null:
 		return
@@ -504,22 +632,26 @@ func _sync_desk_plaques(run_state: TributeRunState, office: Node) -> void:
 		if not _desk_plaques.has(d_i):
 			var holder := Node3D.new()
 			holder.name = "DeskBrassPlaque_%d" % d_i
-			holder.position = d_pos + Vector3(0.0, 0.56, 0.74)
+			holder.position = d_pos + Vector3(0.24, 0.42, 0.76)
+			holder.rotation_degrees = Vector3(-28.0, 26.0, 0.0)
 			add_child(holder)
-			var backing := _box(holder, "Backing", Vector3(1.24, 0.26, 0.05), Vector3.ZERO, _mat(Color("c99e4c"), 0.35, 0.58))
+			var b_mat := _mat(Color("c99e4c"), 0.32, 0.55)
+			var backing := _box(holder, "Backing", Vector3(1.88, 0.36, 0.05), Vector3.ZERO, b_mat)
 			var lbl := Label3D.new()
-			lbl.position = Vector3(0.0, 0.0, 0.032)
-			lbl.pixel_size = 0.0046
-			lbl.font_size = 26
-			lbl.outline_size = 7
-			lbl.modulate = Color("fff6dc")
-			lbl.outline_modulate = Color("1b1610")
+			lbl.position = Vector3(0.0, 0.0, 0.034)
+			lbl.pixel_size = 0.0038
+			lbl.font_size = 36
+			lbl.outline_size = 11
+			lbl.modulate = Color("fff8e2")
+			lbl.outline_modulate = Color("14100b")
 			backing.add_child(lbl)
-			_desk_plaques[d_i] = {"holder": holder, "lbl": lbl}
+			_desk_plaques[d_i] = {"holder": holder, "lbl": lbl, "mat": b_mat}
 		var entry: Dictionary = _desk_plaques[d_i] as Dictionary
 		var h_node := entry["holder"] as Node3D
-		h_node.position = d_pos + Vector3(0.0, 0.56, 0.74)
+		h_node.position = d_pos + Vector3(0.24, 0.42, 0.76)
+		h_node.rotation_degrees = Vector3(-28.0, 26.0, 0.0)
 		var l_node := entry["lbl"] as Label3D
+		var b_mat_ref := entry.get("mat") as StandardMaterial3D
 		var occupant: ChickenState = null
 		for w_val in sim.workers:
 			var cand := w_val as ChickenState
@@ -530,13 +662,25 @@ func _sync_desk_plaques(run_state: TributeRunState, office: Node) -> void:
 			h_node.visible = false
 		else:
 			h_node.visible = true
-			var base_chips := 25 + run_state.relic_stacks(&"rubber_stamp_turbo") * 18 + run_state.kintsugi_perm_pts
-			if occupant.id == 1:
-				base_chips += 12
-			var mult_tag := "×2.0" if occupant.id == run_state.pinned_rooster_worker_id else ""
-			if run_state.espresso_charged_workers.has(occupant.id):
-				mult_tag += " 2×EGG"
-			l_node.text = "#%d %s · +%d%s" % [d_i + 1, occupant.display_name.to_upper(), base_chips, (" " + mult_tag) if not mult_tag.is_empty() else ""]
+			var arch: Dictionary = Defs.HEN_ARCHETYPES.get(occupant.id, {}) as Dictionary
+			var suit_lbl := String(arch.get("suit_label", "AMBER"))
+			var suit_col := Color(String(arch.get("color", "f0a824")))
+			if b_mat_ref != null:
+				b_mat_ref.albedo_color = suit_col.darkened(0.32)
+			var pips := TributeRunState.stress_pips_for_value(occupant.stress)
+			var pip_str := "○○○"
+			var txt_col := Color("fff8e6")
+			if pips == 1:
+				pip_str = "●○○"
+				txt_col = Color("ffe699")
+			elif pips == 2:
+				pip_str = "●●○"
+				txt_col = Color("ffba66")
+			elif pips >= 3:
+				pip_str = "●●●!"
+				txt_col = Color("ff7575")
+			l_node.modulate = txt_col
+			l_node.text = "%s · %s [%s]" % [suit_lbl, occupant.display_name.to_upper(), pip_str]
 
 
 func _mat(col: Color, rough: float = 0.75, metal: float = 0.0) -> StandardMaterial3D:

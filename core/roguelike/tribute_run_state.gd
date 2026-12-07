@@ -281,28 +281,112 @@ func fox_hits_required() -> int:
 	return 1 if relic_stacks(&"bouncer_goose_whistle") > 0 else 3
 
 
+static func stress_pips_for_value(stress_val: float) -> int:
+	if stress_val >= 82.0:
+		return 3
+	if stress_val >= 55.0:
+		return 2
+	if stress_val >= 28.0:
+		return 1
+	return 0
+
+
+static func suit_for_worker_id(worker_id: int) -> StringName:
+	var arch: Dictionary = Defs.HEN_ARCHETYPES.get(worker_id, {}) as Dictionary
+	return StringName(arch.get("suit", &"gold_yolk"))
+
+
 func crack_risk_for_worker(worker: ChickenState) -> float:
 	if worker == null or worker.id == 5:
-		# Beatrice (id 5 — Stress Thriller) never cracks from stress!
+		# Beatrice (id 5 — Red Daredevil) never cracks from stress!
 		return 0.0
-	var risk := 0.0
-	if worker.stress > 60.0:
-		risk = clampf((worker.stress - 60.0) * 0.015, 0.0, 0.65)
+	var pips := stress_pips_for_value(worker.stress)
+	if pips < 3:
+		return 0.0
+	var risk := 0.55
 	if active_boss_id() in [&"farmers_harvest", &"overtime_audit"]:
-		risk = clampf(risk + 0.12, 0.0, 0.72)
+		risk = 0.72
 	return risk
 
 
 func pin_rooster_to_worker(worker_id: int) -> Dictionary:
 	if pinned_rooster_worker_id == worker_id:
 		pinned_rooster_worker_id = -1
-		last_combo_headline = "ROOSTER SENT TO BULLPEN · Click any Hen to pin him for ×2.0 Egg Pts!"
+		last_combo_headline = "BOSS STEPPED BACK · Click any Chicken on the floor to boost her ×2.0!"
 	else:
 		pinned_rooster_worker_id = worker_id
-		last_combo_headline = "ROOSTER WATCHING HEN #%d (×2.0 Egg Pts, +Stress) · Ready to Ring Bell!" % (worker_id + 1)
+		last_combo_headline = "BOSS SUPERVISING #%d (×2.0 Score, +1 Stress Pip) · Play a Hand!" % (worker_id + 1)
 	return {
 		"accepted": true,
 		"pinned_worker_id": pinned_rooster_worker_id,
+	}
+
+
+func estimate_selected_hand_score(sim: Object) -> Dictionary:
+	var ev := evaluate_selected_hand()
+	var played: Array = ev.get("cards", []) as Array
+	if played.is_empty() or sim == null:
+		return {
+			"est_pts": 0,
+			"hand_title": "PICK 1–5 CARDS",
+			"hand_id": &"single_filing",
+			"chips": 0,
+			"mult": shift_mult,
+			"matched_by_worker": {},
+			"est_by_worker": {},
+		}
+	var hand_id := StringName(ev.get("hand_id", &"single_filing"))
+	var hand_mult := shift_mult + float(ev.get("mult_add", 0.0))
+	if active_boss_id() in [&"rooster_micro_blitz", &"overtime_audit"] and (played.size() < 2 or hand_id == &"single_filing"):
+		hand_mult = maxf(0.5, hand_mult * 0.5)
+	var ordered: Array[ChickenState] = []
+	for w_val in sim.workers:
+		var w := w_val as ChickenState
+		if w != null and w.employed:
+			ordered.append(w)
+	ordered.sort_custom(func(a: ChickenState, b: ChickenState) -> bool: return a.desk_index < b.desk_index)
+
+	var matched_by_worker: Dictionary = {}
+	var est_by_worker: Dictionary = {}
+	var total_est := 0
+	var per_hen_hand_chips := roundi(float(int(ev.get("chips", 10))) / float(maxi(1, ordered.size())))
+	var r_mult := 2.0 + float(relic_stacks(&"rooster_megaphone")) * 0.60
+	for w in ordered:
+		var w_suit := suit_for_worker_id(w.id)
+		var m_count := 0
+		var m_chips := 0
+		var c_mult := 1.0
+		for pc_v in played:
+			var pc := pc_v as Dictionary
+			var cs := StringName(pc.get("suit", &""))
+			var enh := StringName(pc.get("enhancement", &""))
+			if cs == w_suit or enh == &"wild":
+				m_count += 1
+				m_chips += 25 + int(pc.get("chips", 12))
+				if w_suit == &"vip_appeal" or enh == &"wild":
+					c_mult *= 1.25
+			if enh == &"glass":
+				c_mult *= 1.35
+		matched_by_worker[w.id] = m_count
+		var base_c := 24 + (shift_number - 1) * 6 + kintsugi_perm_pts + per_hen_hand_chips + m_chips
+		base_c += relic_stacks(&"rubber_stamp_turbo") * 18
+		var w_mult := hand_mult * c_mult
+		if w.id == pinned_rooster_worker_id:
+			w_mult *= r_mult
+		if w.id == 5:
+			w_mult *= (1.0 + clampf(w.stress / 42.0, 0.0, 2.0))
+		var launches := 1 + (1 if espresso_charged_workers.has(w.id) else 0)
+		var w_est := maxi(10, roundi(float(base_c) * w_mult)) * launches
+		est_by_worker[w.id] = w_est
+		total_est += w_est
+	return {
+		"est_pts": total_est,
+		"hand_title": String(ev.get("title", "HIGH CARD")),
+		"hand_id": hand_id,
+		"chips": int(ev.get("chips", 10)),
+		"mult": hand_mult,
+		"matched_by_worker": matched_by_worker,
+		"est_by_worker": est_by_worker,
 	}
 
 
@@ -363,38 +447,40 @@ func ring_work_bell(sim: Object, fox_was_lurking: bool = false) -> Dictionary:
 	shift_mult = bell_mult_pool
 	var low_cash_at_start := int(sim.revenue_cents) <= 800
 
-	# Pre-apply Suit -> 3D Hen board synergies for every played card!
-	var vip_splash_by_worker: Dictionary = {}
-	if not ordered_workers.is_empty():
-		for pc_i in played_cards.size():
-			var w := ordered_workers[pc_i % ordered_workers.size()]
-			var ac: Dictionary = played_cards[pc_i] as Dictionary
-			var c_suit := StringName(ac.get("suit", &""))
-			var is_wild := StringName(ac.get("enhancement", &"")) == &"wild"
-			var adj := adjacent_desks_for_run(w.desk_index)
-			if c_suit == &"coop_union" or is_wild:
-				w.stress = maxf(0.0, w.stress - (12.0 if is_wild else 16.0))
-				for nb in ordered_workers:
-					if nb.id != w.id and nb.desk_index in adj:
-						nb.stress = maxf(0.0, nb.stress - 14.0)
-			if c_suit == &"fox_hazard" and not is_wild:
-				w.stress = clampf(w.stress + 18.0, 0.0, 98.0)
-			if c_suit == &"vip_appeal" or is_wild:
-				for nb in ordered_workers:
-					if nb.id != w.id and nb.desk_index in adj:
-						vip_splash_by_worker[nb.id] = int(vip_splash_by_worker.get(nb.id, 0)) + 18
-			if StringName(worker_traits.get(w.id, &"")) == &"stress_vampire":
-				for nb in ordered_workers:
-					if nb.id != w.id and nb.desk_index in adj and nb.stress >= 8.0:
-						nb.stress = maxf(0.0, nb.stress - 14.0)
-						shift_mult += 0.25
+	# Pre-apply Suit Effects across the Coop (Green heals -1 Stress Pip; Red adds +35 Pts / +Stress; Purple buffs Mult)!
+	var green_played := 0
+	var red_played := 0
+	var shattered_uids: Array[int] = []
+	var fox_debuffed_boss := active_boss_id() in [&"fox_subpoena", &"overtime_audit"]
+	for ac_v in played_cards:
+		var ac := ac_v as Dictionary
+		var c_suit := StringName(ac.get("suit", &""))
+		var c_enh := StringName(ac.get("enhancement", &""))
+		var is_wild := c_enh == &"wild"
+		if c_suit == &"coop_union" or is_wild:
+			green_played += 1
+		if c_suit == &"fox_hazard" and not is_wild:
+			red_played += 1
+		if StringName(ac.get("seal", &"")) == &"gold_wax" and sim != null:
+			sim.revenue_cents += 300
+		if c_enh == &"lucky" and sim != null and card_rng.randf() < 0.18:
+			sim.revenue_cents += 800
+		if c_enh == &"glass" and card_rng.randf() < 0.25:
+			var c_uid := int(ac.get("uid", -1))
+			if c_uid >= 0 and c_uid not in shattered_uids:
+				shattered_uids.append(c_uid)
+				_destroy_card_uid_from_deck(c_uid)
+
+	if green_played > 0:
+		for w in ordered_workers:
+			w.stress = maxf(0.0, w.stress - 30.0 * float(green_played))
 
 	var dot := _find_employed_worker(sim, 3)
 	var calm_union_triggered := false
-	if dot != null and _all_employed_hens_calm(sim, 65.0):
+	if dot != null and _all_employed_hens_calm(sim, 82.0):
 		shift_mult += 0.35
 		calm_union_triggered = true
-	if selected_deck_id == &"union_solidarity" and _all_employed_hens_calm(sim, 45.0):
+	if selected_deck_id == &"union_solidarity" and _all_employed_hens_calm(sim, 55.0):
 		shift_mult += 0.40
 		calm_union_triggered = true
 
@@ -402,83 +488,96 @@ func ring_work_bell(sim: Object, fox_was_lurking: bool = false) -> Dictionary:
 	var agnes_active := _find_employed_worker(sim, 4) != null
 	var bell_chips_acc := hand_chips
 	var golden_or_porcelain_this_bell := 0
-	var per_card_hand_chips := roundi(float(int(hand_eval.get("base_hand_chips", 8))) / float(maxi(1, played_cards.size())))
-	var visited_worker_ids: Dictionary = {}
-	var shattered_uids: Array[int] = []
+	var per_hen_hand_chips := roundi(float(hand_chips) / float(maxi(1, ordered_workers.size())))
 
-	if not ordered_workers.is_empty():
-		for pc_i in played_cards.size():
-			var w := ordered_workers[pc_i % ordered_workers.size()]
-			var assigned_card: Dictionary = played_cards[pc_i] as Dictionary
-			var first_visit := not visited_worker_ids.has(w.id)
-			visited_worker_ids[w.id] = true
-			var card_seal := StringName(assigned_card.get("seal", &""))
-			var card_enh := StringName(assigned_card.get("enhancement", &""))
-			var egg_launches := 1
-			if first_visit and espresso_charged_workers.has(w.id):
+	# Every Employed Chicken activates Left-to-Right as a Living Suit Joker!
+	for w in ordered_workers:
+		var w_suit := suit_for_worker_id(w.id)
+		var adj := adjacent_desks_for_run(w.desk_index)
+		if StringName(worker_traits.get(w.id, &"")) == &"stress_vampire":
+			for nb in ordered_workers:
+				if nb.id != w.id and nb.desk_index in adj and nb.stress >= 10.0:
+					nb.stress = maxf(0.0, nb.stress - 20.0)
+					shift_mult += 0.25
+
+		# Gather all played cards matching this Chicken's Department Suit!
+		var matched_cards: Array[Dictionary] = []
+		var suit_bonus_chips := 0
+		var has_encore_seal := false
+		var primary_card: Dictionary = played_cards[0] as Dictionary if not played_cards.is_empty() else {}
+		for pc_v in played_cards:
+			var pc := pc_v as Dictionary
+			var cs := StringName(pc.get("suit", &""))
+			var ce := StringName(pc.get("enhancement", &""))
+			if cs == w_suit or ce == &"wild":
+				matched_cards.append(pc)
+				primary_card = pc
+				var deb := (cs == &"fox_hazard" and ce != &"wild") and fox_debuffed_boss
+				if not deb:
+					suit_bonus_chips += (32 if w_suit == &"fox_hazard" else 25)
+					if w_suit == &"gold_yolk" and sim != null:
+						sim.revenue_cents += 100
+					if w_suit == &"vip_appeal":
+						shift_mult += 0.20
+				if StringName(pc.get("seal", &"")) == &"red_encore":
+					has_encore_seal = true
+
+		var egg_launches := 1
+		if espresso_charged_workers.has(w.id):
+			egg_launches += 1
+		elif w.id == 1 and pip_coffee_triggered_this_bell:
+			egg_launches += 1
+		if has_encore_seal:
+			egg_launches += 1
+		if w.id == pinned_rooster_worker_id and relic_stacks(&"encore_red_wax") > 0:
+			egg_launches += 1
+			if &"encore_red_wax" not in recent_triggered_relics:
+				recent_triggered_relics.append(&"encore_red_wax")
+
+		var twin_stacks := relic_stacks(&"double_yolk_incubator")
+		for _s in twin_stacks:
+			if rng.randf() < 0.40:
 				egg_launches += 1
-			elif first_visit and w.id == 1 and pip_coffee_triggered_this_bell:
-				egg_launches += 1
-			if card_seal == &"red_encore":
-				egg_launches += 1
-			if first_visit and w.id == pinned_rooster_worker_id and relic_stacks(&"encore_red_wax") > 0:
-				egg_launches += 1
-				if &"encore_red_wax" not in recent_triggered_relics:
-					recent_triggered_relics.append(&"encore_red_wax")
+				if &"double_yolk_incubator" not in recent_triggered_relics:
+					recent_triggered_relics.append(&"double_yolk_incubator")
 
-			var twin_stacks := relic_stacks(&"double_yolk_incubator")
-			for _s in twin_stacks:
-				if rng.randf() < 0.40:
-					egg_launches += 1
-					if &"double_yolk_incubator" not in recent_triggered_relics:
-						recent_triggered_relics.append(&"double_yolk_incubator")
+		for launch_idx in egg_launches:
+			var step := _score_single_egg_for_bell(
+				sim,
+				w,
+				ordered_workers,
+				int(gossip_bonus_by_worker.get(w.id, 0)) + per_hen_hand_chips + suit_bonus_chips,
+				henrietta_active,
+				agnes_active,
+				launch_idx > 0,
+				primary_card if not matched_cards.is_empty() else {},
+				hand_id,
+			)
+			if not matched_cards.is_empty() and launch_idx == 0:
+				step["suit_matched"] = matched_cards.size()
+				step["popup"] = "★ %s ×%d!  %s" % [
+					String((Defs.HEN_ARCHETYPES.get(w.id, {}) as Dictionary).get("suit_label", "MATCH")),
+					matched_cards.size(),
+					String(step.get("popup", "")),
+				]
+			bell_total_pts += int(step.get("pts", 0))
+			bell_chips_acc += int(step.get("base_pts", 0))
+			if StringName(step.get("quality", &"")) == &"golden" or StringName(step.get("egg_variant", &"")) == &"porcelain":
+				golden_or_porcelain_this_bell += 1
+			steps.append(step)
 
-			for launch_idx in egg_launches:
-				var step := _score_single_egg_for_bell(
-					sim,
-					w,
-					ordered_workers,
-					int(gossip_bonus_by_worker.get(w.id, 0)) + per_card_hand_chips + int(vip_splash_by_worker.get(w.id, 0)),
-					henrietta_active,
-					agnes_active,
-					launch_idx > 0,
-					assigned_card,
-					hand_id,
-				)
-				bell_total_pts += int(step.get("pts", 0))
-				bell_chips_acc += int(step.get("base_pts", 0))
-				if StringName(step.get("quality", &"")) == &"golden" or StringName(step.get("egg_variant", &"")) == &"porcelain":
-					golden_or_porcelain_this_bell += 1
-				steps.append(step)
-
-			if card_enh == &"glass" and card_rng.randf() < 0.25:
-				var c_uid := int(assigned_card.get("uid", -1))
-				if c_uid >= 0 and c_uid not in shattered_uids:
-					shattered_uids.append(c_uid)
-					_destroy_card_uid_from_deck(c_uid)
-					if not steps.is_empty():
-						steps[steps.size() - 1]["shattered_card"] = true
-						steps[steps.size() - 1]["popup"] = String(steps[steps.size() - 1].get("popup", "")) + " · SHATTERED!"
-
-			var stress_add := 10.0
-			if w.id == pinned_rooster_worker_id:
-				stress_add = 28.0 if active_boss_id() in [&"rooster_micro_blitz", &"overtime_audit"] else 22.0
-			if selected_deck_id == &"chaos_kitchen":
-				stress_add *= 1.40
-			w.stress = clampf(w.stress + stress_add, 0.0, 96.0)
-			w.eggs_laid += egg_launches
-			sim.eggs_today += egg_launches
-			sim.eggs_total += egg_launches
-
-		for w in ordered_workers:
-			if not visited_worker_ids.has(w.id) and espresso_charged_workers.has(w.id):
-				var c_step := _score_single_egg_for_bell(
-					sim, w, ordered_workers, int(gossip_bonus_by_worker.get(w.id, 0)),
-					henrietta_active, agnes_active, true, {}, hand_id,
-				)
-				bell_total_pts += int(c_step.get("pts", 0))
-				bell_chips_acc += int(c_step.get("base_pts", 0))
-				steps.append(c_step)
+		# Clean 3-Pip Stress Progression: Boss adds +1 Pip (+30.0); Red cards add +1 Pip to Red/unshielded hens!
+		var stress_add := 4.0
+		if w.id == pinned_rooster_worker_id:
+			stress_add = 34.0 if active_boss_id() in [&"rooster_micro_blitz", &"overtime_audit"] else 30.0
+		elif red_played > 0 and w_suit == &"fox_hazard":
+			stress_add = 26.0 * float(red_played)
+		if selected_deck_id == &"chaos_kitchen":
+			stress_add *= 1.35
+		w.stress = clampf(w.stress + stress_add, 0.0, 96.0)
+		w.eggs_laid += egg_launches
+		sim.eggs_today += egg_launches
+		sim.eggs_total += egg_launches
 
 	var ramped_delta := maxf(0.0, shift_mult - bell_mult_pool)
 	shift_mult = saved_shift_mult + ramped_delta
@@ -1531,33 +1630,19 @@ func _all_employed_hens_calm(sim: Object, max_stress: float) -> bool:
 func _init_starter_claim_deck() -> void:
 	claim_deck.clear()
 	selected_card_uids.clear()
-	# Proper 36-card Claim Deck: Ranks 1..9 across all 4 Department Suits!
+	# Clean, readable 36-card Poker Deck: Ranks 1..9 across all 4 Suits (Amber, Red, Green, Purple)!
+	# Foil Seals, Glass, Wilds, and Clips are earned via Shop Packs & Memos as your run grows!
 	for suit_idx in Defs.CLAIM_SUIT_ORDER.size():
 		var suit_id := Defs.CLAIM_SUIT_ORDER[suit_idx]
 		for rk in range(1, 10):
-			var seal: StringName = &""
-			var in_tray: StringName = &""
-			var enhancement: StringName = &""
-			if suit_idx == 0 and rk == 9:
-				seal = &"gold_wax"
-			elif suit_idx == 3 and rk == 8:
-				seal = &"polychrome"
-			elif suit_idx == 1 and rk == 7:
-				enhancement = &"glass"
-			elif suit_idx == 2 and rk == 6:
-				enhancement = &"wild"
-			elif rk == 4 and suit_idx in [1, 2]:
-				in_tray = &"steel_clip"
-			elif rk == 2 and suit_idx in [0, 3]:
-				in_tray = &"bond_coupon"
 			claim_deck.append({
 				"uid": next_card_uid,
 				"suit": suit_id,
 				"rank": rk,
-				"chips": rk * 4 + 4,
-				"seal": seal,
-				"in_tray": in_tray,
-				"enhancement": enhancement,
+				"chips": rk * 4 + 6,
+				"seal": &"",
+				"in_tray": &"",
+				"enhancement": &"",
 				"selected": false,
 			})
 			next_card_uid += 1

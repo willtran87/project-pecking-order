@@ -74,6 +74,7 @@ const CAMERA_MODE_NAMES := {
 var current_focus_label: String = ""
 var cancel_intercept: Callable
 var click_zoom_enabled: bool = true
+var diorama_locked: bool = false
 
 var _camera: Camera3D
 var _worker_views: Dictionary[int, ChickenView] = {}
@@ -188,12 +189,46 @@ func configure(
 ## Rect2 uses world X/Z coordinates. The calculation projects every ground and
 ## roof corner onto the camera's stable screen plane, so east/north parcels can
 ## enlarge and recenter the view without changing the authored isometric angle.
+func set_diorama_lock(locked: bool, target_point: Vector3 = Vector3(-1.35, 0.74, -0.22), locked_size: float = 14.2) -> void:
+	diorama_locked = locked
+	if not locked:
+		return
+	_clear_navigation_inputs()
+	_overview_target = target_point
+	_overview_position = target_point + _camera_offset
+	_overview_size = locked_size
+	_desired_size = locked_size
+	_current_effective_size = locked_size
+	_static_focus_point = target_point
+	_free_overview_target = target_point
+	_manual_view_offset = Vector3.ZERO
+	_safe_viewport_insets = Vector4.ZERO
+	_current_safe_frame_world_offset = Vector3.ZERO
+	_mode = CameraMode.HOME
+	_has_focus = false
+	_transition_seconds_remaining = 0.0
+	if _camera != null and is_instance_valid(_camera):
+		var inst_offset := (
+			_stable_camera_basis.z * ((_current_effective_size * 0.5) / maxf(tan(deg_to_rad(_telephoto_fov * 0.5)), 0.05))
+			if _telephoto_perspective else
+			_camera_offset
+		)
+		var t := _camera.global_transform
+		t.origin = target_point + inst_offset
+		t.basis = _stable_camera_basis
+		_camera.global_transform = t
+		if not _telephoto_perspective:
+			_camera.size = locked_size
+
+
 func set_overview_bounds(
 		world_xz_bounds: Rect2,
 		maximum_height: float = 3.6,
 		margin_ratio: float = 1.12,
 		minimum_overview_size: float = -1.0
 ) -> void:
+	if diorama_locked:
+		return
 	if _camera == null or not is_instance_valid(_camera):
 		return
 	if world_xz_bounds.size.x <= 0.0 or world_xz_bounds.size.y <= 0.0:
@@ -704,6 +739,15 @@ func _pan_to_include_world_point(world_point: Vector3) -> void:
 
 ## Focuses a worker by simulation ID. Unknown or freed workers are ignored.
 func focus_worker(id: int) -> void:
+	if diorama_locked:
+		var w_locked := _get_valid_worker(id)
+		if w_locked != null:
+			_focused_worker_id = id
+			current_focus_label = String(w_locked.name).trim_prefix("Chicken_").replace("_", " ")
+			if _selection_ring != null:
+				_selection_ring.visible = true
+			focus_changed.emit(current_focus_label, id)
+		return
 	var worker := _get_valid_worker(id)
 	if worker == null:
 		return
@@ -752,6 +796,8 @@ func focus_point(
 	duration: float = 0.0,
 	requested_size: float = -1.0
 ) -> void:
+	if diorama_locked:
+		return
 	clear_context_hover()
 	_focus_generation += 1
 	_mode = CameraMode.LANDMARK_FOCUS
@@ -877,6 +923,8 @@ func set_safe_viewport_insets(
 		top: float,
 		bottom: float
 ) -> void:
+	if diorama_locked:
+		return
 	_safe_viewport_insets = Vector4(
 		maxf(left, 0.0),
 		maxf(right, 0.0),
@@ -970,6 +1018,8 @@ func show_event_focus(
 	hold_seconds: float = 1.35,
 	override_existing_focus: bool = false
 ) -> void:
+	if diorama_locked:
+		return
 	# Motion-off preserves the exact receipt, text, sound, and world change while
 	# preventing passive presentations from taking the player's camera.
 	if _camera_motion_level == &"off":
@@ -1122,7 +1172,7 @@ func _zoom_limits_for_mode() -> Vector2:
 
 
 func _zoom_at_screen(size_multiplier: float, screen_position: Vector2) -> void:
-	if size_multiplier <= 0.0 or not is_finite(size_multiplier):
+	if diorama_locked or size_multiplier <= 0.0 or not is_finite(size_multiplier):
 		return
 	size_multiplier = pow(size_multiplier, _input_sensitivity_multiplier)
 	if _mode == CameraMode.EVENT_FOCUS:
@@ -1148,7 +1198,7 @@ func _zoom_at_screen(size_multiplier: float, screen_position: Vector2) -> void:
 
 
 func _pan_by_screen_delta(screen_delta: Vector2) -> void:
-	if screen_delta.is_zero_approx():
+	if diorama_locked or screen_delta.is_zero_approx():
 		return
 	screen_delta *= _input_sensitivity_multiplier
 	_enter_free_overview_from_current_view()

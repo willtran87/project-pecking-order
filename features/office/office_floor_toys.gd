@@ -440,10 +440,10 @@ func _sync_pinned_rooster_from_run() -> void:
 		return
 	var run := FloorToyActionsScript.tribute_run_state(office._simulation)
 	if run == null:
+		office._management_presence.set_tribute_boss_supervision(false)
 		if _rooster_spotlight_ring != null:
 			_rooster_spotlight_ring.visible = false
 		return
-	office._management_presence.set_hold_pinned_hover(true)
 	var desk_idx := -1
 	if run.pinned_rooster_worker_id >= 0:
 		for w_val in office._simulation.workers:
@@ -451,11 +451,13 @@ func _sync_pinned_rooster_from_run() -> void:
 			if w != null and w.id == run.pinned_rooster_worker_id and w.employed:
 				desk_idx = w.desk_index
 				break
-	office._management_presence.set_pinned_micromanage_desk(desk_idx, desk_idx >= 0)
+	var r_mult := 2.0 + float(run.relic_stacks(&"rooster_megaphone")) * 0.60
+	var d_world: Vector3 = office.desk_world_position(desk_idx) if desk_idx >= 0 else Vector3.ZERO
+	office._management_presence.set_tribute_boss_supervision(_continuous_active, d_world, "BOSS ×%.1f" % r_mult)
 	if _rooster_spotlight_ring != null:
 		_rooster_spotlight_ring.visible = _continuous_active and desk_idx >= 0
 		if desk_idx >= 0:
-			_rooster_spotlight_ring.position = office.desk_world_position(desk_idx) + Vector3(0.0, 0.045, 0.35)
+			_rooster_spotlight_ring.position = d_world + Vector3(0.0, 0.045, 0.35)
 
 
 func boot_continuous_economy(show_main_menu: bool = false) -> void:
@@ -723,18 +725,12 @@ func _on_tribute_ring_bell() -> void:
 		live_chips += step_base
 		var popup_txt: String = String(step.get("popup", ""))
 		var view := office._worker_views.get(wid) as ChickenView
+		var desk_world: Vector3 = office.desk_world_position(d_idx)
 		var start_pos: Vector3 = (
 			view.home_world_position() + Vector3(0.45, 1.15, -0.20)
 			if view != null and is_instance_valid(view) else
-			office.desk_world_position(d_idx) + Vector3(0.45, 1.15, -0.20)
+			desk_world + Vector3(0.45, 1.15, -0.20)
 		)
-		if office._camera_controller != null and not reduced_motion:
-			office._camera_controller.focus_point(
-				start_pos.lerp(EGG_BASKET_WORLD, 0.28),
-				"Bell Cascade",
-				0.20,
-				13.6,
-			)
 		if _tribute_hud != null:
 			_tribute_hud.set_live_tumblers(
 				live_chips,
@@ -770,7 +766,10 @@ func _on_tribute_ring_bell() -> void:
 					)
 				)
 			)
+			if _stage_props != null:
+				_stage_props.set_active_perch_spotlight(desk_world, pop_col, 1.35)
 			var esc_scale := 1.0 + minf(0.30, float(cascade_idx) * 0.05)
+			_tribute_hud.pulse_active_cascade_card(cascade_idx, cam, desk_world, pop_col, reduced_motion)
 			_tribute_hud.spawn_world_combo_popup(
 				cam,
 				start_pos + Vector3(-0.35, 0.72, 0.0),
@@ -815,9 +814,8 @@ func _on_tribute_ring_bell() -> void:
 			return
 
 	if bool(bell_res.get("quota_just_crossed", false)):
-		if office._camera_controller != null and not reduced_motion:
-			office._camera_controller.focus_point(EGG_BASKET_WORLD + Vector3(-1.8, 0.0, 1.2), "Quota Smashed", 0.22, 13.8)
 		if _stage_props != null:
+			_stage_props.pulse_basket_shockwave(reduced_motion)
 			_stage_props.trigger_quota_confetti(reduced_motion)
 		if _tribute_hud != null:
 			_tribute_hud.play_stamp("QUOTA SMASHED!", Color("7ef2b3"), 0.21, reduced_motion)
@@ -827,7 +825,8 @@ func _on_tribute_ring_bell() -> void:
 	await get_tree().create_timer(0.20).timeout
 	if my_gen != _bell_generation or not is_inside_tree() or not _continuous_active:
 		return
-	_frame_tribute_toybox_camera(0.35)
+	if _stage_props != null:
+		_stage_props.clear_active_perch_spotlight()
 
 	_resolving_bell_sequence = false
 	var run_after := FloorToyActionsScript.tribute_run_state(office._simulation)
@@ -1047,20 +1046,15 @@ func _on_tribute_use_memo(slot_index: int) -> void:
 	_refresh_tribute_ui()
 
 
-func _frame_tribute_toybox_camera(duration: float = 0.25) -> void:
+func _frame_tribute_toybox_camera(_duration: float = 0.25) -> void:
 	if is_inside_tree() and get_viewport() != null:
 		get_viewport().msaa_3d = Viewport.MSAA_4X
 	if office == null or office._camera_controller == null:
 		return
 	if office._camera_controller.has_method("set_telephoto_perspective"):
 		office._camera_controller.call("set_telephoto_perspective", true, 22.5)
-	# Frame closer (size 14.0) on the plump 1.44x open-desk Specialist Hens over deep emerald baize!
-	office._camera_controller.focus_point(
-		Vector3(-1.45, 0.76, -0.25),
-		"Coop Toybox",
-		duration,
-		14.0,
-	)
+	if office._camera_controller.has_method("set_diorama_lock"):
+		office._camera_controller.call("set_diorama_lock", true, Vector3(-1.35, 0.74, -0.22), 14.2)
 
 
 func _on_tribute_toggle_card(card_index: int) -> void:
@@ -1208,13 +1202,23 @@ func _on_tribute_skip_pack() -> void:
 
 
 func _on_tribute_hover_card_changed(card_index: int) -> void:
-	if _resolving_bell_sequence or office == null or office._simulation == null or card_index < 0:
+	if _tribute_hud != null:
+		_tribute_hud.set_hovered_card_index(card_index)
+	if _resolving_bell_sequence or office == null or office._simulation == null:
 		return
 	var run := FloorToyActionsScript.tribute_run_state(office._simulation)
+	if _tribute_hud != null and run != null and is_inside_tree() and get_viewport() != null:
+		_tribute_hud.sync_world_card_tethers(get_viewport().get_camera_3d(), office, run, office._simulation)
+	if card_index < 0:
+		if _stage_props != null:
+			_stage_props.clear_active_perch_spotlight()
+		return
 	if run == null or card_index >= run.current_hand.size():
 		return
 	var c: Dictionary = run.current_hand[card_index] as Dictionary
-	var suit_id := StringName(c.get("suit", &""))
+	var suit_id := StringName(c.get("suit", &"gold_yolk"))
+	var s_def: Dictionary = TributeRunDefsScript.CLAIM_SUITS.get(suit_id, TributeRunDefsScript.CLAIM_SUITS[&"gold_yolk"]) as Dictionary
+	var s_col := Color(String(s_def.get("card_accent", "f0a824")))
 	var ordered: Array[ChickenState] = []
 	for w_val in office._simulation.workers:
 		var w := w_val as ChickenState
@@ -1225,6 +1229,8 @@ func _on_tribute_hover_card_changed(card_index: int) -> void:
 		return
 	var slot := run.selected_card_uids.size() if not bool(c.get("selected", false)) else maxi(0, run.selected_card_uids.find(int(c.get("uid", -1))))
 	var target_w := ordered[slot % ordered.size()]
+	if _stage_props != null:
+		_stage_props.set_active_perch_spotlight(office.desk_world_position(target_w.desk_index), s_col, 0.72)
 	var vw := office._worker_views.get(target_w.id) as ChickenView
 	if vw != null and is_instance_valid(vw) and not bool(office._prefers_reduced_motion()):
 		if suit_id == &"fox_hazard":
@@ -1553,9 +1559,9 @@ func _sync_uniform_plot_zones() -> void:
 			continue
 		for rug_part_name in ["PerchRug", "RugSeam", "RugFrontSeam", "RugWovenInlay"]:
 			for rug_node in ws.find_children(rug_part_name, "GeometryInstance3D", true, false):
-				(rug_node as Node3D).visible = true
+				(rug_node as Node3D).visible = not _continuous_active
 		# Un-hide the 3D Chickens! Hide camera-blocking cubicle partition backs & lower monitors into sleek ledgers!
-		for wall_part_name in ["CubicleBack", "CubicleWing_L", "CubicleWing_R", "PanelTopTrim"]:
+		for wall_part_name in ["CubicleBack", "CubicleWing_L", "CubicleWing_R", "PanelTopTrim", "WorkProgressRail"]:
 			for part_node in ws.find_children(wall_part_name, "Node3D", true, false):
 				(part_node as Node3D).visible = not _continuous_active
 		for mon_node in ws.find_children("Monitor*", "Node3D", true, false):
@@ -1637,9 +1643,9 @@ func _sync_top_hub_button() -> void:
 	if _top_menu_button != null:
 		_top_menu_button.visible = _continuous_active
 	if _top_rate_panel != null:
-		_top_rate_panel.visible = _continuous_active
+		_top_rate_panel.visible = _continuous_active and (_tribute_hud == null or not _tribute_hud.visible)
 	if _tribute_hud != null and _tribute_hud.visible:
-		_top_hub_button.text = "HIDE DOCK  [V]" if _tribute_hud.is_dock_open() else "SYNERGY DOCK  [V]"
+		_top_hub_button.text = "HIDE ROSTER  [V]" if _tribute_hud.is_dock_open() else "ROSTER  [V]"
 		return
 	if _hub_open:
 		_top_hub_button.text = "COOP HUB  [V]"
@@ -1667,6 +1673,8 @@ func _snap_employed_hens_to_desks() -> void:
 				view.scale = Vector3.ONE * 1.46
 				view.rotation_degrees.y = 20.0
 				view.global_position = view.home_world_position() + Vector3(0.0, 0.18, 0.0)
+				if view._hen_intent_marker != null:
+					view._hen_intent_marker.visible = false
 		office._simulation.set_worker_at_workstation(w.id, true)
 
 
@@ -1952,8 +1960,6 @@ func _on_buy_incremental_pressed(upgrade_id: StringName) -> void:
 	_snap_employed_hens_to_desks()
 	var hired_id := int(receipt.get("hired_worker_id", -1))
 	if hired_id >= 0:
-		if office._camera_controller != null:
-			office._camera_controller.show_overview()
 		var hired_view := office._worker_views.get(hired_id) as ChickenView
 		if hired_view != null and is_instance_valid(hired_view):
 			hired_view.play_emotion(&"promotion")
@@ -2802,7 +2808,7 @@ func _update_specialty_desk_colors_and_inboxes(snapshot: Dictionary) -> void:
 			trim.material_override = office._material(Color("7a5b3e").lerp(lane_col, 0.25), 0.52)
 		for rug_part_name in ["PerchRug", "RugSeam", "RugFrontSeam", "RugWovenInlay"]:
 			for rug_node in workstation.find_children(rug_part_name, "GeometryInstance3D", true, false):
-				(rug_node as Node3D).visible = true
+				(rug_node as Node3D).visible = not _continuous_active
 
 
 func _update_hen_plot_squares(snapshot: Dictionary) -> void:
@@ -2844,11 +2850,11 @@ func _update_hen_plot_squares(snapshot: Dictionary) -> void:
 				if run != null and not arch.is_empty() else
 				Palette.lane_color(spec, color_mode)
 			)
-			pad_mat.albedo_color = Color("193b34").lerp(lane_col.darkened(0.42), 0.28)
-			var frame_col := Color("d6b265").lerp(lane_col.lightened(0.18), 0.55)
+			pad_mat.albedo_color = lane_col.darkened(0.32)
+			var frame_col := lane_col.lightened(0.24)
 			border_mat.albedo_color = frame_col
 			border_mat.emission = frame_col
-			border_mat.emission_energy_multiplier = 0.34
+			border_mat.emission_energy_multiplier = 0.52
 			lbl.visible = false
 		elif slot_idx == cap:
 			pad_mat.albedo_color = Color("1c423a") if can_afford_next else Color("15332d")
@@ -2911,6 +2917,8 @@ func _update_worker_mood_tells(snapshot: Dictionary) -> void:
 		var view := office._worker_views.get(wid) as ChickenView
 		if view == null or not is_instance_valid(view):
 			continue
+		if _continuous_active and view._hen_intent_marker != null:
+			view._hen_intent_marker.visible = false
 		var lbl := _worker_tell_labels.get(wid) as Label3D
 		if lbl == null or not is_instance_valid(lbl):
 			lbl = Label3D.new()
@@ -2942,19 +2950,11 @@ func _update_worker_mood_tells(snapshot: Dictionary) -> void:
 			var crack_pct := roundi(run.crack_risk_for_worker(w_state) * 100.0) if w_state != null else 0
 			if crack_pct > 0:
 				lbl.visible = true
-				lbl.text = "!! CRACK %d%%" % crack_pct + (" · ×2.0" if is_pinned else "")
-				lbl.modulate = Color("ff8878")
-			elif is_pinned and is_cof:
-				lbl.visible = true
-				lbl.text = "[×2.0] + [2× COFFEE]"
-				lbl.modulate = Color("ffe070")
-			elif is_pinned:
-				lbl.visible = true
-				lbl.text = "[×2.0 ROOSTER]"
-				lbl.modulate = Color("ffbe66")
+				lbl.text = "BURNOUT! CRACK RISK!"
+				lbl.modulate = Color("ff6b6b")
 			elif is_cof:
 				lbl.visible = true
-				lbl.text = "[2× COFFEE]"
+				lbl.text = "2× COFFEE EGGS!"
 				lbl.modulate = Color("7ce8f5")
 			else:
 				lbl.visible = false

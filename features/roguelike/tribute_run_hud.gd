@@ -58,6 +58,7 @@ static var _display_font: FontVariation
 var _left_board: PanelContainer
 var _shift_badge_label: Label
 var _boss_strip_label: Label
+var _quota_ghost_bar: ProgressBar
 var _quota_bar: ProgressBar
 var _quota_bar_fill: StyleBoxFlat
 var _quota_value_label: Label
@@ -105,6 +106,8 @@ var _hand_card_widgets: Array[Dictionary] = []
 var _tether_layer: Control
 var _desk_tether_pills: Array[PanelContainer] = []
 var _desk_tether_labels: Array[Label] = []
+var _tether_arcs: Array[Dictionary] = []
+var _hovered_card_index: int = -1
 
 var _right_controls_root: Control
 var _deck_count_pill: PanelContainer
@@ -217,17 +220,18 @@ func _ready() -> void:
 	_tether_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_tether_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tether_layer.z_index = 18
+	_tether_layer.draw.connect(_draw_tether_layer)
 	add_child(_tether_layer)
 	for d_i in 6:
 		var t_pill := PanelContainer.new()
 		t_pill.visible = false
 		t_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t_pill.add_theme_stylebox_override("panel", _make_box(Color("fcf4e1"), Color("d98c14"), 0.96, 7.0, 3.0, 2, 6, 4))
+		t_pill.add_theme_stylebox_override("panel", _make_box(Color("1c1610"), Color("e8b64c"), 0.96, 8.0, 3.0, 2, 7, 4))
 		var t_lbl := Label.new()
 		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t_lbl.add_theme_font_override("font", display_font())
-		t_lbl.add_theme_font_size_override("font_size", 11)
-		t_lbl.add_theme_color_override("font_color", Color("1f1812"))
+		t_lbl.add_theme_font_size_override("font_size", 10)
+		t_lbl.add_theme_color_override("font_color", Color("fff7e0"))
 		t_pill.add_child(t_lbl)
 		_tether_layer.add_child(t_pill)
 		_desk_tether_pills.append(t_pill)
@@ -359,70 +363,138 @@ func play_stamp(stamp_text: String, ink_color: Color = Color("ffd86b"), y_ratio:
 	StampFx.play_stamp_slam(_floating_layer, stamp_text, ink_color, Vector2(vp.x * x_ratio, vp.y * y_ratio), reduced_motion)
 
 
+func set_hovered_card_index(idx: int) -> void:
+	if _hovered_card_index == idx:
+		return
+	_hovered_card_index = idx
+	if _tether_layer != null:
+		_tether_layer.queue_redraw()
+
+
+func pulse_active_cascade_card(
+	cascade_idx: int,
+	camera: Camera3D,
+	desk_world: Vector3,
+	accent_color: Color,
+	reduced_motion: bool = false,
+) -> void:
+	if reduced_motion or camera == null or not is_instance_valid(camera) or _floating_layer == null:
+		return
+	if camera.is_position_behind(desk_world):
+		return
+	var dst_pt := camera.unproject_position(desk_world + Vector3(0.0, 0.85, 0.0))
+	var ring := PanelContainer.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.custom_minimum_size = Vector2(68.0, 68.0)
+	ring.size = Vector2(68.0, 68.0)
+	ring.pivot_offset = Vector2(34.0, 34.0)
+	var ring_style := StyleBoxFlat.new()
+	ring_style.bg_color = Color(accent_color.r, accent_color.g, accent_color.b, 0.16)
+	ring_style.border_color = accent_color.lightened(0.22)
+	ring_style.set_border_width_all(3)
+	ring_style.set_corner_radius_all(34)
+	ring.add_theme_stylebox_override("panel", ring_style)
+	_floating_layer.add_child(ring)
+	ring.position = dst_pt - Vector2(34.0, 34.0)
+	ring.scale = Vector2.ONE * 0.45
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "scale", Vector2.ONE * 1.65, 0.34)
+	tw.parallel().tween_property(ring, "modulate:a", 0.0, 0.34)
+	tw.tween_callback(ring.queue_free)
+	if cascade_idx >= 0 and cascade_idx < _desk_tether_pills.size():
+		var t_pill := _desk_tether_pills[cascade_idx]
+		if t_pill != null and t_pill.visible:
+			t_pill.pivot_offset = t_pill.size * 0.5
+			t_pill.scale = Vector2.ONE * 1.22
+			var p_tw := create_tween()
+			p_tw.tween_property(t_pill, "scale", Vector2.ONE, 0.22)
+
+
 func animate_played_cards_to_desks(camera: Camera3D, desk_world_positions: Array[Vector3], reduced_motion: bool = false) -> void:
 	if reduced_motion or camera == null or not is_instance_valid(camera) or _floating_layer == null:
 		return
 	var selected_btns: Array[Control] = []
-	var selected_cols: Array[Color] = []
-	var selected_txts: Array[String] = []
+	var selected_texs: Array[Texture2D] = []
 	for cw in _hand_card_widgets:
 		var btn := cw["btn"] as Button
 		if btn.visible and bool(cw.get("is_selected", false)):
 			selected_btns.append(btn)
-			selected_cols.append(cw.get("accent_col", Color("d98c14")) as Color)
-			selected_txts.append(String((cw["rank_lbl"] as Label).text))
-	if selected_btns.is_empty() and not _hand_card_widgets.is_empty():
-		var first_btn := _hand_card_widgets[0]["btn"] as Button
-		if first_btn.visible:
-			selected_btns.append(first_btn)
-			selected_cols.append(Color("d98c14"))
-			selected_txts.append("CLAIM")
+			selected_texs.append((cw["face_tex"] as TextureRect).texture)
 	for idx in mini(selected_btns.size(), desk_world_positions.size()):
-		var src_pos := selected_btns[idx].global_position + Vector2(18.0, 8.0)
+		var src_pos := selected_btns[idx].global_position + Vector2(12.0, 6.0)
 		var dst_world := desk_world_positions[idx]
 		if camera.is_position_behind(dst_world):
 			continue
-		var dst_pos := camera.unproject_position(dst_world) - Vector2(26.0, 18.0)
-		var flyer := PanelContainer.new()
+		var dst_pos := camera.unproject_position(dst_world) - Vector2(32.0, 44.0)
+		var flyer := TextureRect.new()
 		flyer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		flyer.custom_minimum_size = Vector2(54.0, 68.0)
-		flyer.add_theme_stylebox_override("panel", _make_box(Color("fbf3df"), selected_cols[idx], 0.98, 5.0, 4.0, 3, 7, 5))
-		var f_lbl := Label.new()
-		f_lbl.text = selected_txts[idx]
-		f_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		f_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		f_lbl.add_theme_font_override("font", display_font())
-		f_lbl.add_theme_font_size_override("font_size", 16)
-		f_lbl.add_theme_color_override("font_color", selected_cols[idx].darkened(0.25))
-		flyer.add_child(f_lbl)
+		flyer.texture = selected_texs[idx]
+		flyer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		flyer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		flyer.custom_minimum_size = Vector2(64.0, 90.0)
+		flyer.size = Vector2(64.0, 90.0)
+		flyer.pivot_offset = Vector2(32.0, 45.0)
 		_floating_layer.add_child(flyer)
 		flyer.position = src_pos
 		flyer.rotation_degrees = -8.0 + float(idx) * 5.0
 		var tw := create_tween()
 		tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(flyer, "position", dst_pos, 0.22).set_delay(float(idx) * 0.04)
-		tw.parallel().tween_property(flyer, "scale", Vector2(0.75, 0.75), 0.22).set_delay(float(idx) * 0.04)
-		tw.tween_property(flyer, "scale", Vector2(1.12, 0.85), 0.07)
+		tw.tween_property(flyer, "position", dst_pos, 0.24).set_delay(float(idx) * 0.04)
+		tw.parallel().tween_property(flyer, "scale", Vector2(0.72, 0.72), 0.24).set_delay(float(idx) * 0.04)
+		tw.tween_property(flyer, "scale", Vector2(1.08, 0.86), 0.07)
 		tw.tween_property(flyer, "modulate:a", 0.0, 0.14)
 		tw.tween_callback(flyer.queue_free)
+
+
+func _draw_tether_layer() -> void:
+	if _tether_layer == null or _tether_arcs.is_empty():
+		return
+	for arc_val in _tether_arcs:
+		var arc: Dictionary = arc_val as Dictionary
+		var p0 := arc.get("p0", Vector2.ZERO) as Vector2
+		var p2 := arc.get("p2", Vector2.ZERO) as Vector2
+		var col := arc.get("col", Color("ffd86b")) as Color
+		var is_ghost := bool(arc.get("ghost", false))
+		var mid := (p0 + p2) * 0.5
+		var lift := clampf(p0.distance_to(p2) * 0.22, 32.0, 88.0)
+		var p1 := mid + Vector2(0.0, -lift)
+		var pts := PackedVector2Array()
+		var segs := 18
+		for s in (segs + 1):
+			var t := float(s) / float(segs)
+			var omt := 1.0 - t
+			pts.append(omt * omt * p0 + 2.0 * omt * t * p1 + t * t * p2)
+		if is_ghost:
+			for s in range(0, segs, 2):
+				_tether_layer.draw_line(pts[s], pts[s + 1], Color(col.r, col.g, col.b, 0.55), 2.4, true)
+			_tether_layer.draw_circle(p2, 5.5, Color(col.r, col.g, col.b, 0.65))
+		else:
+			_tether_layer.draw_polyline(pts, Color(col.r, col.g, col.b, 0.24), 7.5, true)
+			_tether_layer.draw_polyline(pts, Color(col.r, col.g, col.b, 0.92), 2.8, true)
+			_tether_layer.draw_polyline(pts, Color(1.0, 0.98, 0.90, 0.55), 1.1, true)
+			_tether_layer.draw_circle(p0, 4.5, col.lightened(0.25))
+			_tether_layer.draw_circle(p2, 6.0, Color(0.10, 0.08, 0.06, 0.88))
+			_tether_layer.draw_arc(p2, 6.5, 0.0, TAU, 20, col.lightened(0.22), 2.2, true)
 
 
 func sync_world_card_tethers(camera: Camera3D, office: Node, run_state: TributeRunState, sim: Object) -> void:
 	if _tether_layer == null:
 		return
-	var show_any := (
+	_tether_arcs.clear()
+	var can_plan := (
 		(not _main_menu_open)
 		and run_state != null
 		and sim != null
 		and run_state.phase == RunState.Phase.PLANNING
-		and not run_state.selected_card_uids.is_empty()
 		and camera != null
 		and is_instance_valid(camera)
 		and office != null
 	)
-	if not show_any:
+	if not can_plan:
 		for p in _desk_tether_pills:
 			p.visible = false
+		_tether_layer.queue_redraw()
 		return
 	var ordered: Array[ChickenState] = []
 	for w_val in sim.workers:
@@ -430,29 +502,97 @@ func sync_world_card_tethers(camera: Camera3D, office: Node, run_state: TributeR
 		if w != null and w.employed:
 			ordered.append(w)
 	ordered.sort_custom(func(a: ChickenState, b: ChickenState) -> bool: return a.desk_index < b.desk_index)
-	var ev := run_state.evaluate_selected_hand()
-	var cards: Array = ev.get("cards", []) as Array
+	if ordered.is_empty():
+		for p in _desk_tether_pills:
+			p.visible = false
+		_tether_layer.queue_redraw()
+		return
+
+	var has_selected := not run_state.selected_card_uids.is_empty()
+	var est := run_state.estimate_selected_hand_score(sim) if has_selected else {}
+	var matched_map: Dictionary = est.get("matched_by_worker", {}) as Dictionary
+	var est_map: Dictionary = est.get("est_by_worker", {}) as Dictionary
+
+	# Position front-apron Suit & Projected Score badges cleanly below each Chicken!
+	var worker_pill_centers: Dictionary = {}
 	for i in _desk_tether_pills.size():
 		var pill := _desk_tether_pills[i]
-		if i >= ordered.size() or i >= cards.size():
+		if not has_selected or i >= ordered.size():
 			pill.visible = false
 			continue
 		var w := ordered[i]
-		var c: Dictionary = cards[i] as Dictionary
-		var w_pos: Vector3 = (office.call("desk_world_position", w.desk_index) as Vector3) + Vector3(0.0, 1.88, 0.0)
+		var w_pos: Vector3 = (office.call("desk_world_position", w.desk_index) as Vector3) + Vector3(0.18, 0.34, 0.72)
 		if camera.is_position_behind(w_pos):
 			pill.visible = false
 			continue
-		var suit_id := StringName(c.get("suit", &"gold_yolk"))
-		var s_def: Dictionary = Defs.CLAIM_SUITS.get(suit_id, Defs.CLAIM_SUITS[&"gold_yolk"]) as Dictionary
-		var s_col := Color(String(s_def.get("card_accent", "f0a824")))
+		var arch: Dictionary = Defs.HEN_ARCHETYPES.get(w.id, {}) as Dictionary
+		var w_col := Color(String(arch.get("color", "f0a824")))
+		var m_cnt := int(matched_map.get(w.id, 0))
+		var w_pts := int(est_map.get(w.id, 25))
+		var suit_lbl := String(arch.get("suit_label", "SUIT"))
 		pill.visible = true
-		pill.add_theme_stylebox_override("panel", _make_box(Color("fcf4e2"), s_col, 0.97, 7.0, 2.0, 2, 6, 4))
-		var lbl := _desk_tether_labels[i]
-		lbl.text = "#%d %s -> %s" % [i + 1, String(s_def.get("short", "CLAIM")), String(s_def.get("perk", "+CHIPS"))]
-		lbl.add_theme_color_override("font_color", Color("201812"))
+		if m_cnt > 0:
+			pill.add_theme_stylebox_override("panel", _make_box(Color("1c1610"), w_col.lightened(0.15), 0.98, 8.0, 3.0, 2, 7, 4))
+			_desk_tether_labels[i].text = "★ %s ×%d!  ~+%d PTS" % [suit_lbl, m_cnt, w_pts]
+			_desk_tether_labels[i].add_theme_color_override("font_color", w_col.lightened(0.35))
+		else:
+			pill.add_theme_stylebox_override("panel", _make_box(Color("18201d"), Color("5a7a6e"), 0.92, 7.0, 2.0, 1, 6, 2))
+			_desk_tether_labels[i].text = "%s · ~+%d PTS" % [w.display_name.to_upper(), w_pts]
+			_desk_tether_labels[i].add_theme_color_override("font_color", Color("cfe6dc"))
 		var sp := camera.unproject_position(w_pos)
-		pill.position = Vector2(clampf(sp.x - 75.0, 262.0, 1080.0), clampf(sp.y - 18.0, 56.0, 515.0))
+		var pill_pos := Vector2(clampf(sp.x - 74.0, 264.0, 1060.0), clampf(sp.y + 20.0, 96.0, 518.0))
+		pill.position = pill_pos
+		worker_pill_centers[w.id] = pill_pos + Vector2(74.0, 10.0)
+
+	# Draw automatic Color-Matched Bezier Tethers from each selected card to matching Suit Chickens!
+	if has_selected:
+		for h_i in mini(run_state.current_hand.size(), _hand_card_widgets.size()):
+			var hc: Dictionary = run_state.current_hand[h_i] as Dictionary
+			if not bool(hc.get("selected", false)):
+				continue
+			var cw: Dictionary = _hand_card_widgets[h_i] as Dictionary
+			var btn := cw["btn"] as Button
+			if not btn.visible:
+				continue
+			var c_suit := StringName(hc.get("suit", &"gold_yolk"))
+			var is_wild := StringName(hc.get("enhancement", &"")) == &"wild"
+			var s_def: Dictionary = Defs.CLAIM_SUITS.get(c_suit, Defs.CLAIM_SUITS[&"gold_yolk"]) as Dictionary
+			var s_col := Color("c57aff") if is_wild else Color(String(s_def.get("card_accent", "f0a824")))
+			var p0 := btn.global_position + Vector2(btn.size.x * 0.5, 8.0)
+			for w in ordered:
+				if (is_wild or TributeRunState.suit_for_worker_id(w.id) == c_suit) and worker_pill_centers.has(w.id):
+					_tether_arcs.append({
+						"p0": p0,
+						"p2": worker_pill_centers[w.id],
+						"col": s_col,
+						"ghost": false,
+					})
+
+	# Hovering ANY unselected card previews dotted Suit-Match arcs to Chickens of that Suit!
+	if (
+		_hovered_card_index >= 0
+		and _hovered_card_index < run_state.current_hand.size()
+		and _hovered_card_index < _hand_card_widgets.size()
+	):
+		var h_card: Dictionary = run_state.current_hand[_hovered_card_index] as Dictionary
+		if not bool(h_card.get("selected", false)):
+			var hs_id := StringName(h_card.get("suit", &"gold_yolk"))
+			var h_wild := StringName(h_card.get("enhancement", &"")) == &"wild"
+			var hs_def: Dictionary = Defs.CLAIM_SUITS.get(hs_id, Defs.CLAIM_SUITS[&"gold_yolk"]) as Dictionary
+			var hs_col := Color("c57aff") if h_wild else Color(String(hs_def.get("card_accent", "f0a824")))
+			var h_btn := _hand_card_widgets[_hovered_card_index]["btn"] as Button
+			var hp0 := h_btn.global_position + Vector2(h_btn.size.x * 0.5, 8.0)
+			for hw in ordered:
+				if h_wild or TributeRunState.suit_for_worker_id(hw.id) == hs_id:
+					var hw_pos: Vector3 = (office.call("desk_world_position", hw.desk_index) as Vector3) + Vector3(0.18, 0.34, 0.72)
+					if not camera.is_position_behind(hw_pos):
+						_tether_arcs.append({
+							"p0": hp0,
+							"p2": camera.unproject_position(hw_pos),
+							"col": hs_col,
+							"ghost": true,
+						})
+	_tether_layer.queue_redraw()
 
 
 func pulse_relic_card(relic_id: StringName, popup_tag: String = "", reduced_motion: bool = false) -> void:
@@ -705,15 +845,25 @@ func refresh(run_state: TributeRunState, sim: Object, resolving_bell: bool, fox_
 	var tgt := maxi(10, run_state.quota_target_pts)
 	var cur := run_state.quota_pts
 	var met := cur >= tgt
-	_quota_bar.max_value = float(tgt)
-	_quota_bar.value = float(mini(cur, tgt))
-	_quota_bar_fill.bg_color = Color("3ac486") if met else Color("e0962b")
-	_quota_value_label.text = "%d / %d PTS%s" % [cur, tgt, " ★" if met else ""]
-	_quota_value_label.add_theme_color_override("font_color", Color("eafff2") if met else Color("fff8e6"))
-
 	var hand_eval := run_state.evaluate_selected_hand()
 	var none_sel := bool(hand_eval.get("none_selected", true))
 	var h_lvl := int(hand_eval.get("level", 1))
+	var score_est := run_state.estimate_selected_hand_score(sim) if not none_sel else {}
+	var proj_pts := int(score_est.get("est_pts", 0))
+
+	if _quota_ghost_bar != null:
+		_quota_ghost_bar.max_value = float(tgt)
+		_quota_ghost_bar.value = float(mini(tgt, cur + proj_pts)) if (not none_sel and not resolving_bell) else float(mini(cur, tgt))
+	_quota_bar.max_value = float(tgt)
+	_quota_bar.value = float(mini(cur, tgt))
+	_quota_bar_fill.bg_color = Color("3ac486") if met else Color("e0962b")
+	if not none_sel and not resolving_bell and proj_pts > 0 and not met:
+		_quota_value_label.text = "%d (+~%d) / %d PTS" % [cur, proj_pts, tgt]
+		_quota_value_label.add_theme_color_override("font_color", Color("9ef7c6") if (cur + proj_pts >= tgt) else Color("fff2b8"))
+	else:
+		_quota_value_label.text = "%d / %d PTS%s" % [cur, tgt, " ★" if met else ""]
+		_quota_value_label.add_theme_color_override("font_color", Color("eafff2") if met else Color("fff8e6"))
+
 	var est_chips := (0 if none_sel else int(hand_eval.get("chips", 0))) + 25 * maxi(1, _count_employed(sim))
 	var est_mult := run_state.shift_mult + (0.0 if none_sel else float(hand_eval.get("mult_add", 0.0)))
 	for hc in run_state.current_hand:
@@ -730,30 +880,41 @@ func refresh(run_state: TributeRunState, sim: Object, resolving_bell: bool, fox_
 			_make_box(Color("781c52") if run_state.fever_active else Color("8c241e"), Color("ff80df") if run_state.fever_active else Color("ff8870"), 0.98, 6.0, 4.0, 2, 8),
 		)
 		if _score_fire_mat != null:
-			var fire_lvl := 1.05 if run_state.fever_active else (0.78 if (met or (not none_sel and float(est_chips) * est_mult >= float(maxi(1, tgt - cur)))) else 0.0)
+			var fire_lvl := 1.05 if run_state.fever_active else (0.78 if (met or (not none_sel and cur + proj_pts >= tgt)) else 0.0)
 			_score_fire_mat.set_shader_parameter("intensity", fire_lvl)
 
 	if none_sel:
-		_hand_combo_label.text = "PICK 1–4 CLAIMS BELOW"
+		_hand_combo_label.text = "PICK 1–5 CARDS BELOW"
 		_hand_combo_label.add_theme_color_override("font_color", Color("e6cfa3"))
 	else:
 		var h_col := Color(String(hand_eval.get("color", "9ec4d1")))
-		_hand_combo_label.text = "%s  Lv.%d" % [String(hand_eval.get("title", "FILING")), h_lvl]
+		_hand_combo_label.text = "%s  Lv.%d" % [String(hand_eval.get("title", "HIGH CARD")), h_lvl]
 		_hand_combo_label.add_theme_color_override("font_color", h_col)
 
-	_bells_label.text = "BELLS\n%d / %d" % [run_state.bells_left, run_state.bells_max]
-	_shreds_label.text = "SHREDS\n%d / %d" % [run_state.shreds_left, run_state.shreds_max]
+	_bells_label.text = "HANDS\n%d / %d" % [run_state.bells_left, run_state.bells_max]
+	_shreds_label.text = "DISCARDS\n%d / %d" % [run_state.shreds_left, run_state.shreds_max]
 
 	if fox_lurking:
-		_combo_ticker_label.text = "! FOX LURKING! Click Fox BEFORE Bell (+PTS) or lose 20%!"
+		_combo_ticker_label.text = "! FOX LURKING! Click Fox BEFORE Playing (+PTS) or lose 20%!"
 		_combo_ticker_label.add_theme_color_override("font_color", Color("ffad66"))
+	elif none_sel:
+		_combo_ticker_label.text = "Match Card Colors to your Chickens' Rugs! Click a Chicken to send Boss (×2.0)!"
+		_combo_ticker_label.add_theme_color_override("font_color", Color("dfd3be"))
 	else:
-		_combo_ticker_label.text = run_state.last_combo_headline
-		_combo_ticker_label.add_theme_color_override("font_color", Color("a8f0c2") if met else Color("d8ccb8"))
+		_combo_ticker_label.text = "%s · Est. ~+%d PTS across %d Chicken%s!" % [
+			String(hand_eval.get("title", "HIGH CARD")),
+			proj_pts,
+			_count_employed(sim),
+			"" if _count_employed(sim) == 1 else "s",
+		]
+		_combo_ticker_label.add_theme_color_override("font_color", Color("a8f0c2") if (met or cur + proj_pts >= tgt) else Color("ffe8a6"))
 
 	var in_turn := run_state.phase in [RunState.Phase.PLANNING, RunState.Phase.RESOLVING_BELL]
+	# Progressive Onboarding: hide Skip Tag & Starter Memos on Shift 1 (standard deck) so Turn 1 stays crystal clear!
+	var advanced_shift := run_state.shift_number >= 2 or run_state.selected_deck_id != &"standard_coop"
 	var show_skip := (
-		run_state.phase == RunState.Phase.PLANNING
+		advanced_shift
+		and run_state.phase == RunState.Phase.PLANNING
 		and (not resolving_bell)
 		and run_state.bells_left == run_state.bells_max
 		and (not run_state.skip_shift_tag.is_empty())
@@ -769,7 +930,7 @@ func refresh(run_state: TributeRunState, sim: Object, resolving_bell: bool, fox_
 	_whiteout_armed_pill.visible = in_turn and run_state.whiteout_armed_this_bell
 	for m_idx in _memo_btns.size():
 		var mb := _memo_btns[m_idx]
-		if not in_turn or m_idx >= run_state.pocket_memos.size():
+		if not in_turn or not advanced_shift or m_idx >= run_state.pocket_memos.size():
 			mb.visible = false
 			continue
 		var m_id := run_state.pocket_memos[m_idx]
@@ -782,7 +943,7 @@ func refresh(run_state: TributeRunState, sim: Object, resolving_bell: bool, fox_
 		mb.tooltip_text = "%s — %s" % [String(m_def.get("title", "")), String(m_def.get("description", ""))]
 		_apply_button_colors(mb, Color("292118"), m_col, Color("fff8eb"))
 
-	# 2. Frameless Fanned 8-Card Ivory Hand & Tactile Right Controls
+	# 2. Clean Balatro Bottom-Right Controls: ONLY [PLAY HAND] & [DISCARD] + Deck Count!
 	var ready_to_claim := met and (not resolving_bell) and run_state.phase == RunState.Phase.PLANNING
 	_right_controls_root.visible = in_turn
 	if in_turn:
@@ -791,39 +952,23 @@ func refresh(run_state: TributeRunState, sim: Object, resolving_bell: bool, fox_
 		_shoo_fox_btn.text = "SHOO FOX!"
 		_apply_button_colors(_shoo_fox_btn, Color("5c2b14"), Color("ffab5e"), Color("fff2e0"))
 
-		var c_cost := run_state.coffee_cost_cents()
-		var can_coffee := (not resolving_bell) and bank_cents >= c_cost
-		var tut_cof := _tutorial_step == 2 and can_coffee
-		_coffee_quick_btn.visible = not ready_to_claim
-		_coffee_quick_btn.disabled = not can_coffee
-		var base_cof_txt := "COFFEE (FREE)" if c_cost == 0 else ("COFFEE ($%d)" % (c_cost / 100))
-		_coffee_quick_btn.text = (">> %s <<" % base_cof_txt) if tut_cof else base_cof_txt
-		_apply_button_colors(
-			_coffee_quick_btn,
-			Color("1f4552") if (tut_cof or can_coffee) else Color("211d1a"),
-			Color("ffe066") if tut_cof else (Color("6dd5ed") if can_coffee else Color("4a423a")),
-			Color("fff9d6") if tut_cof else (Color("e6fbff") if can_coffee else Color("8c8278")),
-		)
-
-		var rests := run_state.free_couch_rests_left
-		var can_rest := (not resolving_bell) and rests > 0
-		_rest_quick_btn.visible = (not ready_to_claim) and (not fox_lurking)
-		_rest_quick_btn.disabled = not can_rest
-		_rest_quick_btn.text = "REST %d" % rests
-		_apply_button_colors(
-			_rest_quick_btn,
-			Color("24402b") if can_rest else Color("211d1a"),
-			Color("8ed698") if can_rest else Color("4a423a"),
-			Color("ebffed") if can_rest else Color("8c8278"),
-		)
+		# Eliminate duplicate Coffee & Rest buttons from Bottom-Right (kept cleanly on Selected Chicken card / 3D props!)
+		_coffee_quick_btn.visible = (_tutorial_step == 2)
+		if _coffee_quick_btn.visible:
+			var c_cost := run_state.coffee_cost_cents()
+			var can_coffee := (not resolving_bell) and bank_cents >= c_cost
+			_coffee_quick_btn.disabled = not can_coffee
+			_coffee_quick_btn.text = ">> COFFEE ($%d) <<" % (c_cost / 100)
+			_apply_button_colors(_coffee_quick_btn, Color("1f4552"), Color("ffe066"), Color("fff9d6"))
+		_rest_quick_btn.visible = false
 
 		var can_shred := (not resolving_bell) and (not ready_to_claim) and run_state.shreds_left > 0 and not none_sel
 		_shred_btn.visible = not ready_to_claim
 		_shred_btn.disabled = not can_shred
-		_shred_btn.text = "SHRED (%d)" % run_state.shreds_left
+		_shred_btn.text = "DISCARD (%d)" % run_state.shreds_left
 		_apply_button_colors(
 			_shred_btn,
-			Color("54261c") if can_shred else Color("241d19"),
+			Color("5c221c") if can_shred else Color("241d19"),
 			Color("ff8d70") if can_shred else Color("4d423b"),
 			Color("fff0eb") if can_shred else Color("8f837a"),
 		)
@@ -834,7 +979,7 @@ func refresh(run_state: TributeRunState, sim: Object, resolving_bell: bool, fox_
 		_claim_reward_btn.text = (
 			"CASH OUT & SHOP (+$%d) [SPACE]" % bonus_dollars
 			if bonus_dollars > 0 else
-			"OPEN DRAFT SHOP [SPACE]"
+			"OPEN SHOP [SPACE]"
 		)
 		_apply_button_colors(_claim_reward_btn, Color("574114"), Color("ffd866"), Color("fff9e0"))
 
@@ -850,21 +995,18 @@ func refresh(run_state: TributeRunState, sim: Object, resolving_bell: bool, fox_
 			_ring_bell_btn.text = "SCORING..."
 			_apply_button_colors(_ring_bell_btn, Color("2e3c28"), Color("a8d878"), Color("eefce0"))
 		elif none_sel:
-			_ring_bell_btn.text = "SELECT 1–5 CARDS!"
+			_ring_bell_btn.text = "PICK 1–5 CARDS TO PLAY"
 			_apply_button_colors(_ring_bell_btn, Color("2b231b"), Color("b8924f"), Color("ffe8ba"))
 		elif ready_to_claim:
-			_ring_bell_btn.text = "EXTRA BELL (%d)" % run_state.bells_left
+			_ring_bell_btn.text = "PLAY EXTRA HAND (%d)" % run_state.bells_left
 			_apply_button_colors(_ring_bell_btn, Color("1f3c36"), Color("63c7b2"), Color("dffaf2"))
 		else:
-			var b_txt := "PLAY %d CARD%s! (%d) [SPACE]" % [
-				run_state.selected_card_uids.size(),
-				"" if run_state.selected_card_uids.size() == 1 else "S",
-				run_state.bells_left,
-			]
+			var h_name := String(hand_eval.get("title", "HAND"))
+			var b_txt := "PLAY %s · ~%d PTS" % [h_name, proj_pts]
 			_ring_bell_btn.text = (">> %s <<" % b_txt) if tut_bell else b_txt
 			_apply_button_colors(
 				_ring_bell_btn,
-				Color("246342") if not fox_lurking else Color("542d18"),
+				Color("1f6944") if not fox_lurking else Color("542d18"),
 				Color("ffe066") if tut_bell else (Color("7ef2b3") if not fox_lurking else Color("ff9f59")),
 				Color("f4fff8"),
 			)
@@ -920,18 +1062,28 @@ func _build_left_scoreboard() -> void:
 	_boss_strip_label.add_theme_color_override("font_color", Color("ffbe73"))
 	hdr_v.add_child(_boss_strip_label)
 
-	# 2. Shift Quota Target & Progress
+	# 2. Shift Quota Target & Ghost Preview Progress Bar
 	var q_holder := Control.new()
 	q_holder.custom_minimum_size = Vector2(0.0, 32.0)
 	vb.add_child(q_holder)
+
+	_quota_ghost_bar = ProgressBar.new()
+	_quota_ghost_bar.name = "QuotaGhostPreviewBar"
+	_quota_ghost_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_quota_ghost_bar.show_percentage = false
+	var bar_bg := _make_box(Color("120e0b"), Color("6e5530"), 0.98, 0.0, 0.0, 2, 8)
+	var ghost_fill := _make_box(Color("ffe27a"), Color("fff7cf"), 0.44, 0.0, 0.0, 0, 7)
+	_quota_ghost_bar.add_theme_stylebox_override("background", bar_bg)
+	_quota_ghost_bar.add_theme_stylebox_override("fill", ghost_fill)
+	q_holder.add_child(_quota_ghost_bar)
 
 	_quota_bar = ProgressBar.new()
 	_quota_bar.name = "QuotaProgressBar"
 	_quota_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_quota_bar.show_percentage = false
-	var bar_bg := _make_box(Color("120e0b"), Color("6e5530"), 0.98, 0.0, 0.0, 2, 8)
+	var empty_bar_bg := StyleBoxEmpty.new()
 	_quota_bar_fill = _make_box(Color("e0962b"), Color("ffe596"), 1.0, 0.0, 0.0, 0, 7)
-	_quota_bar.add_theme_stylebox_override("background", bar_bg)
+	_quota_bar.add_theme_stylebox_override("background", empty_bar_bg)
 	_quota_bar.add_theme_stylebox_override("fill", _quota_bar_fill)
 	q_holder.add_child(_quota_bar)
 
@@ -1243,13 +1395,13 @@ func _build_relic_shelf() -> void:
 		var card := PanelContainer.new()
 		card.name = "RelicShelfSlot_%d" % slot_idx
 		card.visible = false
-		card.custom_minimum_size = Vector2(82.0, 60.0)
+		card.custom_minimum_size = Vector2(102.0, 68.0)
 		row.add_child(card)
 		var vb := VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 1)
+		vb.add_theme_constant_override("separation", 2)
 		card.add_child(vb)
 		var art := TextureRect.new()
-		art.custom_minimum_size = Vector2(68.0, 28.0)
+		art.custom_minimum_size = Vector2(88.0, 34.0)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1257,7 +1409,8 @@ func _build_relic_shelf() -> void:
 		var b_lbl := Label.new()
 		b_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b_lbl.clip_text = true
-		b_lbl.add_theme_font_size_override("font_size", 8)
+		b_lbl.add_theme_font_override("font", display_font())
+		b_lbl.add_theme_font_size_override("font_size", 9)
 		vb.add_child(b_lbl)
 		var arrows := HBoxContainer.new()
 		arrows.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1376,21 +1529,94 @@ func _build_fanned_ivory_hand_and_controls() -> void:
 	for c_i in (Defs.CLAIM_HAND_SIZE + 2):
 		var card_btn := Button.new()
 		card_btn.name = "ClaimCardBtn_%d" % c_i
-		card_btn.size = Vector2(92.0, 128.0)
-		card_btn.pivot_offset = Vector2(46.0, 114.0)
-		card_btn.clip_contents = true
+		card_btn.size = Vector2(98.0, 138.0)
+		card_btn.pivot_offset = Vector2(49.0, 122.0)
+		card_btn.flat = true
 		card_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var empty_sb := StyleBoxEmpty.new()
+		card_btn.add_theme_stylebox_override("normal", empty_sb)
+		card_btn.add_theme_stylebox_override("hover", empty_sb)
+		card_btn.add_theme_stylebox_override("pressed", empty_sb)
+		card_btn.add_theme_stylebox_override("disabled", empty_sb)
+		card_btn.add_theme_stylebox_override("focus", empty_sb)
 		card_btn.pressed.connect(func() -> void: toggle_card_requested.emit(c_i))
 		_hand_fan_root.add_child(card_btn)
 
-		var tab_stripe := ColorRect.new()
-		tab_stripe.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		tab_stripe.offset_bottom = 18.0
-		tab_stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_btn.add_child(tab_stripe)
+		# Soft tactile poker-card drop shadow behind the SVG face
+		var shadow_panel := Panel.new()
+		shadow_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shadow_panel.offset_left = 3.0
+		shadow_panel.offset_right = 3.0
+		shadow_panel.offset_top = 5.0
+		shadow_panel.offset_bottom = 6.0
+		shadow_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sh_sb := StyleBoxFlat.new()
+		sh_sb.bg_color = Color(0.03, 0.04, 0.04, 0.46)
+		sh_sb.set_corner_radius_all(9)
+		shadow_panel.add_theme_stylebox_override("panel", sh_sb)
+		card_btn.add_child(shadow_panel)
+
+		# Full-bleed supersampled Art-Deco Playing Card SVG Face!
+		var face_tex := TextureRect.new()
+		face_tex.name = "CardIllustratedFace"
+		face_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		face_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		face_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_btn.add_child(face_tex)
+
+		# Crisp Native Playing-Card Corner Indices, Wax Seal Emblem, & Bottom Ribbon Typography!
+		var rank_tl := Label.new()
+		rank_tl.position = Vector2(5.0, 5.0)
+		rank_tl.size = Vector2(24.0, 22.0)
+		rank_tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rank_tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		rank_tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rank_tl.add_theme_font_override("font", display_font())
+		rank_tl.add_theme_font_size_override("font_size", 15)
+		card_btn.add_child(rank_tl)
+
+		var rank_br := Label.new()
+		rank_br.position = Vector2(69.0, 111.0)
+		rank_br.size = Vector2(24.0, 22.0)
+		rank_br.pivot_offset = Vector2(12.0, 11.0)
+		rank_br.rotation_degrees = 180.0
+		rank_br.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rank_br.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		rank_br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rank_br.add_theme_font_override("font", display_font())
+		rank_br.add_theme_font_size_override("font_size", 15)
+		card_btn.add_child(rank_br)
+
+		var seal_lbl := Label.new()
+		seal_lbl.position = Vector2(65.0, 16.0)
+		seal_lbl.size = Vector2(23.0, 18.0)
+		seal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		seal_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		seal_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seal_lbl.add_theme_font_override("font", display_font())
+		seal_lbl.add_theme_font_size_override("font_size", 8)
+		seal_lbl.add_theme_color_override("font_color", Color("ffffff"))
+		seal_lbl.visible = false
+		card_btn.add_child(seal_lbl)
+
+		var badge_lbl := Label.new()
+		badge_lbl.position = Vector2(12.0, 109.0)
+		badge_lbl.size = Vector2(74.0, 15.0)
+		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge_lbl.clip_text = true
+		badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge_lbl.add_theme_font_override("font", display_font())
+		badge_lbl.add_theme_font_size_override("font_size", 8)
+		card_btn.add_child(badge_lbl)
 
 		var foil := ColorRect.new()
 		foil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		foil.offset_left = 2.0
+		foil.offset_right = -2.0
+		foil.offset_top = 2.0
+		foil.offset_bottom = -2.0
 		foil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		foil.visible = false
 		var f_mat := ShaderMaterial.new()
@@ -1406,76 +1632,38 @@ func _build_fanned_ivory_hand_and_controls() -> void:
 		tilt_glint.material = t_mat
 		card_btn.add_child(tilt_glint)
 
-		var vb := VBoxContainer.new()
-		vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		vb.offset_left = 5.0
-		vb.offset_right = -5.0
-		vb.offset_top = 1.0
-		vb.offset_bottom = -4.0
-		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vb.add_theme_constant_override("separation", 1)
-		card_btn.add_child(vb)
-
-		# Top strip: Perch # badge when armed, or Suit short tag!
-		var suit_hdr := Label.new()
-		suit_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		suit_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		suit_hdr.add_theme_font_override("font", display_font())
-		suit_hdr.add_theme_font_size_override("font_size", 9)
-		suit_hdr.add_theme_color_override("font_color", Color("ffffff"))
-		vb.add_child(suit_hdr)
-
-		# Playing-card top-left Corner Index (Bold Rank + crisp Suit Pip)!
-		var corner_row := HBoxContainer.new()
-		corner_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		corner_row.add_theme_constant_override("separation", 3)
-		vb.add_child(corner_row)
-
-		var rank_lbl := Label.new()
-		rank_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rank_lbl.add_theme_font_override("font", display_font())
-		rank_lbl.add_theme_font_size_override("font_size", 18)
-		corner_row.add_child(rank_lbl)
-
-		var s_ico := TextureRect.new()
-		s_ico.custom_minimum_size = Vector2(18.0, 18.0)
-		s_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		s_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		s_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		corner_row.add_child(s_ico)
-
-		# Large Illustrated Center Medallion (52x52 vector crest — zero text soup!)
-		var med_tex := TextureRect.new()
-		med_tex.custom_minimum_size = Vector2(0.0, 52.0)
-		med_tex.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		med_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		med_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		med_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vb.add_child(med_tex)
-
-		# Single Crisp Bottom Stamp Pill (Seal / Glass / Wild / Tray / +Chips)!
-		var badge_pill := PanelContainer.new()
-		badge_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vb.add_child(badge_pill)
-		var badge_lbl := Label.new()
-		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge_lbl.clip_text = true
-		badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge_lbl.add_theme_font_override("font", display_font())
-		badge_lbl.add_theme_font_size_override("font_size", 9)
-		badge_pill.add_child(badge_lbl)
+		# Floating Emerald & Brass Perch Target Medallion perched cleanly above armed cards!
+		var perch_pill := PanelContainer.new()
+		perch_pill.visible = false
+		perch_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		perch_pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		perch_pill.offset_left = -36.0
+		perch_pill.offset_right = 36.0
+		perch_pill.offset_top = -12.0
+		perch_pill.offset_bottom = 9.0
+		perch_pill.add_theme_stylebox_override("panel", _make_box(Color("115c3d"), Color("82f7be"), 0.98, 5.0, 1.0, 2, 7, 3))
+		card_btn.add_child(perch_pill)
+		var perch_lbl := Label.new()
+		perch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		perch_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		perch_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		perch_lbl.add_theme_font_override("font", display_font())
+		perch_lbl.add_theme_font_size_override("font_size", 9)
+		perch_lbl.add_theme_color_override("font_color", Color("f2fff8"))
+		perch_pill.add_child(perch_lbl)
 
 		var cw_dict: Dictionary = {
 			"btn": card_btn,
-			"tab": tab_stripe,
-			"foil": foil,
-			"tilt_mat": t_mat,
-			"suit_hdr": suit_hdr,
-			"ico": s_ico,
-			"med_tex": med_tex,
-			"rank_lbl": rank_lbl,
-			"badge_pill": badge_pill,
+			"face_tex": face_tex,
+			"rank_tl": rank_tl,
+			"rank_br": rank_br,
+			"seal_lbl": seal_lbl,
 			"badge_lbl": badge_lbl,
+			"foil": foil,
+			"foil_mat": f_mat,
+			"tilt_mat": t_mat,
+			"perch_pill": perch_pill,
+			"perch_lbl": perch_lbl,
 			"rest_rot": 0.0,
 			"is_selected": false,
 			"accent_col": Color("d98c14"),
@@ -1619,8 +1807,8 @@ func _sync_claim_hand(run_state: TributeRunState, resolving_bell: bool, show_han
 			_hover_card_preview.visible = false
 		return
 	var fox_debuffed := run_state.active_boss_id() in [&"fox_subpoena", &"overtime_audit"]
-	var spacing := clampf(638.0 / float(maxi(1, n_cards)), 72.0, 90.0)
-	var start_x := (724.0 - spacing * float(n_cards - 1) - 92.0) * 0.5
+	var spacing := clampf(636.0 / float(maxi(1, n_cards)), 72.0, 92.0)
+	var start_x := (724.0 - spacing * float(n_cards - 1) - 98.0) * 0.5
 	var center_i := float(n_cards - 1) * 0.5
 
 	for i in _hand_card_widgets.size():
@@ -1647,8 +1835,8 @@ func _sync_claim_hand(run_state: TributeRunState, resolving_bell: bool, show_han
 		var in_tray := StringName(c.get("in_tray", &""))
 
 		var norm := (float(i) - center_i) / maxf(1.0, center_i)
-		var arc_rot := 0.0 if sel else (norm * 6.0)
-		var arc_y := 30.0 + pow(absf(norm), 1.65) * 13.0 - (24.0 if sel else 0.0)
+		var arc_rot := 0.0 if sel else (norm * 5.8)
+		var arc_y := 24.0 + pow(absf(norm), 1.65) * 13.0 - (24.0 if sel else 0.0)
 		btn.position = Vector2(start_x + float(i) * spacing, arc_y)
 		btn.rotation_degrees = arc_rot
 		btn.z_index = (10 + i) if sel else (1 + i)
@@ -1657,88 +1845,88 @@ func _sync_claim_hand(run_state: TributeRunState, resolving_bell: bool, show_han
 		cw["is_selected"] = sel
 		cw["accent_col"] = accent_col
 
-		# Distinct Physical Card-Stock Material Palette (Ivory / Glass / Wild / Steel / Bullion)!
-		var stock_bg := Color("fcf6e8")
-		if is_debuffed:
-			stock_bg = Color("ddd4ca")
-		elif enh == &"glass":
-			stock_bg = Color("dcf8ff")
-		elif enh == &"wild":
-			stock_bg = Color("f7ebff")
-		elif in_tray == &"steel_clip":
-			stock_bg = Color("e4eef6")
-		elif in_tray == &"bond_coupon":
-			stock_bg = Color("fff5d1")
-		elif sel:
-			stock_bg = Color("fffef9")
-		var rim_col := Color("16c982") if sel else (Color("42c8f5") if enh == &"glass" else accent_col)
-		_apply_ivory_card_style(btn, stock_bg, rim_col, 3 if sel else 2)
-
-		(cw["tab"] as ColorRect).color = rim_col
-		(cw["suit_hdr"] as Label).text = (
-			("#%d PERCH" % (order_pos + 1)) if (sel and order_pos >= 0) else
-			("OMNI-WILD" if enh == &"wild" else String(s_def.get("short", "CLAIM")))
+		# Render full-bleed collector Playing Card SVG face (symmetric indices, court crowns, wax seals, paperclips)!
+		(cw["face_tex"] as TextureRect).texture = CardArt.claim_card_face_texture(
+			suit_id, rk, chips, enh, seal, in_tray, sel, is_debuffed
 		)
-		(cw["ico"] as TextureRect).texture = CardArt.claim_suit_texture(suit_id)
-		(cw["med_tex"] as TextureRect).texture = CardArt.claim_medallion_texture(suit_id, enh)
 
-		var rank_lbl := cw["rank_lbl"] as Label
-		rank_lbl.text = "%d" % rk
-		rank_lbl.add_theme_color_override("font_color", Color("8a7c70") if is_debuffed else accent_col.darkened(0.28))
+		var rk_col := Color("6e655c") if is_debuffed else accent_col.darkened(0.32)
+		var rank_tl := cw["rank_tl"] as Label
+		var rank_br := cw["rank_br"] as Label
+		rank_tl.text = "%d" % rk
+		rank_br.text = "%d" % rk
+		rank_tl.add_theme_color_override("font_color", rk_col)
+		rank_br.add_theme_color_override("font_color", rk_col)
 
-		var badge_pill := cw["badge_pill"] as PanelContainer
+		var seal_lbl := cw["seal_lbl"] as Label
+		if seal == &"red_encore":
+			seal_lbl.visible = true
+			seal_lbl.text = "2×"
+		elif seal == &"polychrome":
+			seal_lbl.visible = true
+			seal_lbl.text = "×1.5"
+		elif seal == &"gold_wax":
+			seal_lbl.visible = true
+			seal_lbl.text = "+$3"
+		else:
+			seal_lbl.visible = false
+
 		var badge_lbl := cw["badge_lbl"] as Label
-		var foil := cw["foil"] as ColorRect
-		var pill_bg := Color("f0e5ce")
-		var pill_fg := Color("3b2e20")
-		foil.visible = false
+		var b_fg := Color("2e2216")
 		if is_debuffed:
 			badge_lbl.text = "DEBUFFED"
-			pill_bg = Color("4a2020")
-			pill_fg = Color("ffd0d0")
+			b_fg = Color("ffd9d9")
 		elif enh == &"glass":
 			badge_lbl.text = "GLASS ×2.0"
-			pill_bg = Color("165c78")
-			pill_fg = Color("e8fbff")
-			foil.visible = true
+			b_fg = Color("effcff")
 		elif enh == &"wild":
 			badge_lbl.text = "WILD 4-SUIT"
-			pill_bg = Color("4f2478")
-			pill_fg = Color("f8ebff")
-			foil.visible = true
+			b_fg = Color("faf0ff")
 		elif seal == &"red_encore":
-			badge_lbl.text = "2× ENCORE"
-			pill_bg = Color("7a1d28")
-			pill_fg = Color("ffecef")
-			foil.visible = true
+			badge_lbl.text = "ENCORE 2×"
+			b_fg = Color("fff0f2")
 		elif seal == &"polychrome":
-			badge_lbl.text = "×1.5 POLY"
-			pill_bg = Color("6b1f82")
-			pill_fg = Color("fdecff")
-			foil.visible = true
+			badge_lbl.text = "POLY ×1.5"
+			b_fg = Color("fdf0ff")
 		elif seal == &"gold_wax":
-			badge_lbl.text = "+$3 WAX"
-			pill_bg = Color("754e08")
-			pill_fg = Color("fff5cc")
-			foil.visible = true
+			badge_lbl.text = "WAX +$3"
+			b_fg = Color("fff8db")
 		elif enh == &"lucky":
 			badge_lbl.text = "★ LUCKY"
-			pill_bg = Color("24633c")
-			pill_fg = Color("eafff0")
+			b_fg = Color("ebfff2")
 		elif in_tray == &"steel_clip":
 			badge_lbl.text = "TRAY ×1.30"
-			pill_bg = Color("224b6e")
-			pill_fg = Color("eaf6ff")
+			b_fg = Color("edf7ff")
 		elif in_tray == &"bond_coupon":
 			badge_lbl.text = "TRAY +$2"
-			pill_bg = Color("235e3e")
-			pill_fg = Color("ebfff2")
+			b_fg = Color("ecfff3")
 		else:
 			badge_lbl.text = "+%d CHIPS" % chips
-			pill_bg = Color("196e4b") if sel else Color("ebe0c7")
-			pill_fg = Color("f2fff8") if sel else Color("33261a")
-		badge_pill.add_theme_stylebox_override("panel", _make_box(pill_bg, pill_bg.lightened(0.18), 0.98, 4.0, 1.0, 1, 5))
-		badge_lbl.add_theme_color_override("font_color", pill_fg)
+			b_fg = Color("f2fff8") if sel else Color("2e2216")
+		badge_lbl.add_theme_color_override("font_color", b_fg)
+
+		var perch_pill := cw["perch_pill"] as PanelContainer
+		var perch_lbl := cw["perch_lbl"] as Label
+		if sel:
+			perch_pill.visible = true
+			perch_lbl.text = "★ PLAY"
+		else:
+			perch_pill.visible = false
+
+		var foil := cw["foil"] as ColorRect
+		var foil_mat := cw["foil_mat"] as ShaderMaterial
+		var show_foil := (not is_debuffed) and (enh in [&"glass", &"wild", &"lucky"] or seal != &"" or rk >= 9)
+		foil.visible = show_foil
+		if show_foil and foil_mat != null:
+			if enh == &"glass":
+				foil_mat.set_shader_parameter("foil_tint", Color(0.55, 0.92, 1.0, 0.22))
+				foil_mat.set_shader_parameter("prism_mix", 0.35)
+			elif enh == &"wild" or seal == &"polychrome":
+				foil_mat.set_shader_parameter("foil_tint", Color(0.95, 0.55, 1.0, 0.24))
+				foil_mat.set_shader_parameter("prism_mix", 0.72)
+			else:
+				foil_mat.set_shader_parameter("foil_tint", Color(1.0, 0.86, 0.42, 0.20))
+				foil_mat.set_shader_parameter("prism_mix", 0.28)
 
 		var extra_lines: Array[String] = ["• Base Score: +%d Chips" % chips, "• Hen Synergy: %s" % String(s_def.get("perk", ""))]
 		if enh == &"glass":
@@ -1788,20 +1976,23 @@ func _sync_perch_inspector(run_state: TributeRunState, sim: Object, bank_cents: 
 	var tr_id := StringName(run_state.worker_traits.get(w.id, &""))
 	var tr_badge := String((Defs.SPECIALIST_TRAITS.get(tr_id, {}) as Dictionary).get("badge", ""))
 	var r_mult := 2.0 + float(run_state.relic_stacks(&"rooster_megaphone")) * 0.60
+	var suit_lbl := String(arch.get("suit_label", "SUIT"))
+	var pips := TributeRunState.stress_pips_for_value(w.stress)
+	var pip_txt: String = ["○○○ CALM", "●○○ WARM", "●●○ SWEAT", "●●● BURNOUT!"][clampi(pips, 0, 3)]
 	_perch_portrait_tex.texture = StampFx.portrait_for_worker(w.id)
 	if _perch_portrait_box != null:
 		_perch_portrait_box.border_color = Color("6ff2ff") if is_charged else (Color("ffa35c") if is_pinned else arch_col)
-	_perch_title_lbl.text = "#%d %s%s" % [w.desk_index + 1, w.display_name.to_upper(), (" · " + tr_badge) if not tr_badge.is_empty() else ""]
+	_perch_title_lbl.text = "%s · %s%s" % [suit_lbl, w.display_name.to_upper(), (" · " + tr_badge) if not tr_badge.is_empty() else ""]
 	_perch_title_lbl.add_theme_color_override("font_color", arch_col)
-	_perch_sub_lbl.text = "%s · Stress %d%%%s" % [
+	_perch_sub_lbl.text = "%s · [%s]%s" % [
 		String(arch.get("tag", "")),
-		roundi(w.stress),
+		pip_txt,
 		" · 2×COF" if is_charged else "",
 	]
-	_perch_sub_lbl.add_theme_color_override("font_color", Color("dfd2bf"))
+	_perch_sub_lbl.add_theme_color_override("font_color", Color("ff8888") if pips >= 3 else Color("dfd2bf"))
 
 	_perch_aim_btn.disabled = resolving_bell
-	_perch_aim_btn.text = ("PIN ×%.1f" % r_mult) if not is_pinned else ("ON ×%.1f" % r_mult)
+	_perch_aim_btn.text = ("BOSS ×%.1f" % r_mult) if not is_pinned else ("★ BOSS ON")
 	_apply_button_colors(_perch_aim_btn, Color("4a2d18") if is_pinned else Color("2e241b"), Color("ffa366") if is_pinned else Color("7a6348"), Color("fff0e0"))
 
 	var c_cost := run_state.coffee_cost_cents()
@@ -2140,7 +2331,7 @@ func _build_main_menu_layer() -> void:
 		portrait_ribbon.add_child(p_badge["frame"] as Control)
 
 	var sub := Label.new()
-	sub.text = "File 8-card Claim Hands onto 3D Specialist Hens, hold Steel Clips in your tray, chain Blueprint Relics, and buy out the Coop across 9 Shifts!"
+	sub.text = "Play 1–5 card Poker Hands, match Card Colors to your 3D Suit Chickens, and move the Boss Rooster (×2.0 Score, +1 Stress Pip) across 9 Shifts!"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 13)
@@ -2249,28 +2440,28 @@ func _sync_tutorial_coach(run_state: TributeRunState) -> void:
 		_tutorial_portrait_tex.texture = StampFx.portrait_for_worker(1 if _tutorial_step in [1, 2] else 0)
 	match _tutorial_step:
 		1:
-			_tutorial_step_badge.text = "COOP GUIDE  ·  STEP 1 OF 4"
-			_tutorial_title_lbl.text = "1. AIM THE EXECUTIVE ROOSTER (×2.0)"
-			_tutorial_body_lbl.text = "Wherever the Rooster stands, that Hen scores ×2.0 Egg Points! Click PIP on the 3D floor (Desk #2) to pin him!"
+			_tutorial_step_badge.text = "HOW TO PLAY  ·  STEP 1 OF 4"
+			_tutorial_title_lbl.text = "1. SEND THE BOSS ROOSTER (×2.0 SCORE)"
+			_tutorial_body_lbl.text = "Every Chicken lays 1 Egg per Hand! Wherever the Boss Rooster stands, that Chicken scores ×2.0 Points (+1 Stress Pip). Click PIP (Green Rug, Desk #2)!"
 			_tutorial_prompt_lbl.text = "TRY IT: Click PIP on the 3D floor!"
 			_tutorial_next_btn.text = "NEXT »"
 		2:
-			_tutorial_step_badge.text = "COOP GUIDE  ·  STEP 2 OF 4"
-			_tutorial_title_lbl.text = "2. BREW 2× ESPRESSO EGGS ($3)"
-			_tutorial_body_lbl.text = "Serving Coffee ($3) drops -25% Stress AND arms a Hen to lay DOUBLE EGGS on the next Bell!"
-			_tutorial_prompt_lbl.text = "TRY IT: Click [COFFEE ($3)] on the bottom-right!"
+			_tutorial_step_badge.text = "HOW TO PLAY  ·  STEP 2 OF 4"
+			_tutorial_title_lbl.text = "2. POUR COFFEE ($3) FOR 2× EGGS"
+			_tutorial_body_lbl.text = "Coffee ($3) clears Stress Pips AND charges that Chicken to lay DOUBLE EGGS on your next Hand!"
+			_tutorial_prompt_lbl.text = "TRY IT: Click [>> COFFEE ($3) <<]!"
 			_tutorial_next_btn.text = "NEXT »"
 		3:
-			_tutorial_step_badge.text = "COOP GUIDE  ·  STEP 3 OF 4"
-			_tutorial_title_lbl.text = "3. PICK 1–4 CLAIM CARDS & RING BELL!"
-			_tutorial_body_lbl.text = "Click 1–4 ivory Claim Cards in your hand to form Pairs, Straights, or Flushes (leave TRAY: ×1.30 cards unplayed!), then click [RING BELL!]!"
-			_tutorial_prompt_lbl.text = "TRY IT: Select Claim Cards & click [RING BELL!]!"
+			_tutorial_step_badge.text = "HOW TO PLAY  ·  STEP 3 OF 4"
+			_tutorial_title_lbl.text = "3. MATCH CARD COLORS & PLAY A HAND!"
+			_tutorial_body_lbl.text = "Pick 1–5 Cards (Pairs, Straights, Flushes)! AMBER cards boost Mabel; GREEN cards boost Pip & heal Stress. Watch the gold preview bar, then click [PLAY]!"
+			_tutorial_prompt_lbl.text = "TRY IT: Pick 1–5 Cards & click [PLAY]!"
 			_tutorial_next_btn.text = "NEXT »"
 		_:
-			_tutorial_step_badge.text = "COOP GUIDE  ·  STEP 4 OF 4"
-			_tutorial_title_lbl.text = "4. SUIT SYNERGIES & RELIC ORDER!"
-			_tutorial_body_lbl.text = "• FOX cards add +18% Stress, COOP heals -16% Stress, YOLK boosts Gold Eggs, VIP splashes Neighbors!\n• Reorder Relics top-right (+Pts left of ×Mult) and draft 1-of-3 Specialist Hens!"
-			_tutorial_prompt_lbl.text = "Beat 500 PTS & cash out to visit the Draft Shop!"
+			_tutorial_step_badge.text = "HOW TO PLAY  ·  STEP 4 OF 4"
+			_tutorial_title_lbl.text = "4. WATCH 3-PIP STRESS & GROW YOUR FLOCK!"
+			_tutorial_body_lbl.text = "• At 3 Stress Pips [●●●!], a Chicken hits Burnout (Crack Risk)—move the Boss Rooster or pour Coffee!\n• Beat 500 PTS in 5 Hands to hire new Suit Chickens & Relics in the Shop!"
+			_tutorial_prompt_lbl.text = "Beat 500 PTS to open the Draft Shop!"
 			_tutorial_next_btn.text = "LET'S PLAY! »"
 	_apply_button_colors(_tutorial_next_btn, Color("23573d"), Color("228a58"), Color("f0fff6"))
 
@@ -2809,7 +3000,7 @@ func _create_persistent_shop_card(index: int) -> Dictionary:
 
 	var art_tex := TextureRect.new()
 	art_tex.name = "RelicCardArt"
-	art_tex.custom_minimum_size = Vector2(0.0, 74.0)
+	art_tex.custom_minimum_size = Vector2(0.0, 106.0)
 	art_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2903,9 +3094,9 @@ func _sync_dock_pages(run_state: TributeRunState, sim: Object, bank_cents: int, 
 				break
 	var r_mult := 2.0 + float(run_state.relic_stacks(&"rooster_megaphone")) * 0.60
 	_rooster_status_lbl.text = (
-		"ROOSTER WATCHING: Desk #%d (×%.1f Egg Pts, +Stress)." % [pinned_desk + 1, r_mult]
+		"BOSS SUPERVISING: Desk #%d (×%.1f Score, +1 Stress Pip)." % [pinned_desk + 1, r_mult]
 		if pinned >= 0 else
-		"ROOSTER IN BULLPEN: Click any Hen for ×%.1f Egg Pts!" % r_mult
+		"BOSS IDLE: Click any Chicken for ×%.1f Score!" % r_mult
 	)
 	var c_cost := run_state.coffee_cost_cents()
 	var employed_count := 0
@@ -2926,19 +3117,20 @@ func _sync_dock_pages(run_state: TributeRunState, sim: Object, bank_cents: int, 
 		var arch: Dictionary = Defs.HEN_ARCHETYPES.get(w.id, {}) as Dictionary
 		var is_pinned := w.id == pinned
 		var is_charged := run_state.espresso_charged_workers.has(w.id)
-		var crack_pct := roundi(run_state.crack_risk_for_worker(w) * 100.0)
+		var pips := TributeRunState.stress_pips_for_value(w.stress)
+		var pip_txt: String = ["○○○", "●○○", "●●○", "●●● BURNOUT!"][clampi(pips, 0, 3)]
 		card.add_theme_stylebox_override(
 			"panel",
 			_make_box(Color("2e2318") if is_pinned else Color("241c15"), Color("ffa35c") if is_pinned else Color("66533e"), 0.96, 8.0, 5.0, 2 if is_pinned else 1, 6),
 		)
 		var top_lbl := row_ui["top_lbl"] as Label
-		top_lbl.text = "#%d %s · %s" % [w.desk_index + 1, w.display_name.to_upper(), String(arch.get("role", "HEN"))]
+		top_lbl.text = "#%d %s · %s" % [w.desk_index + 1, String(arch.get("suit_label", "SUIT")), w.display_name.to_upper()]
 		var sub_lbl := row_ui["sub_lbl"] as Label
-		sub_lbl.text = "%s · Stress %d%%%s" % [String(arch.get("tag", "")), roundi(w.stress), (" · Crack %d%%" % crack_pct) if crack_pct > 0 else ""]
+		sub_lbl.text = "%s · Stress [%s]" % [String(arch.get("tag", "")), pip_txt]
 
 		var aim_btn := row_ui["aim_btn"] as Button
 		aim_btn.disabled = resolving_bell
-		aim_btn.text = "PINNED ×%.1f" % r_mult if is_pinned else "ROOSTER ×%.1f" % r_mult
+		aim_btn.text = "★ BOSS ON" if is_pinned else "BOSS ×%.1f" % r_mult
 		_apply_button_colors(aim_btn, Color("42291d") if is_pinned else Color("2e251d"), Color("ffa366") if is_pinned else Color("6e5a44"), Color("ffe6d1"))
 
 		var cof_btn := row_ui["cof_btn"] as Button
@@ -3085,7 +3277,7 @@ func _sync_modals(run_state: TributeRunState, sim: Object, bank_cents: int) -> v
 			int(st.get("unused_bells", 0)),
 		)
 		_shop_settlement_label.text = (
-			"Scored %d / %d PTS   ·   Shift Pay +$%d   ·   %d Unused Bell%s +$%d   ·   Overkill +$%d   ·   Interest +$%d   =   +$%d CASH!" % [
+			"Scored %d / %d PTS   ·   Shift Pay +$%d   ·   %d Unused Hand%s +$%d   ·   Overkill +$%d   ·   Interest +$%d   =   +$%d CASH!" % [
 				int(st.get("quota_pts", 0)),
 				int(st.get("target_pts", 0)),
 				int(st.get("base_pay_cents", 0)) / 100,
@@ -3108,7 +3300,7 @@ func _sync_modals(run_state: TributeRunState, sim: Object, bank_cents: int) -> v
 				String(nxt_boss.get("subtitle", "")),
 			]
 		else:
-			_shop_next_warning_label.text = "UP NEXT — SHIFT %d QUOTA: %d PTS IN %d BELLS" % [nxt_shift, nxt_target, run_state.bells_max]
+			_shop_next_warning_label.text = "UP NEXT — SHIFT %d QUOTA: %d PTS IN %d HANDS" % [nxt_shift, nxt_target, run_state.bells_max]
 
 		for idx in _shop_card_widgets.size():
 			var cw: Dictionary = _shop_card_widgets[idx] as Dictionary

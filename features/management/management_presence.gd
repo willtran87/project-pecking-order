@@ -124,6 +124,9 @@ var _auto_inspection_timer := 4.0
 var _auto_inspection_slot := 0
 var _pinned_micromanage_desk := -1
 var _hold_pinned_hover := false
+var _tribute_boss_mode := false
+var _tribute_boss_target_pos := Vector3.ZERO
+var _tribute_boss_badge: Label3D
 var _inspection_interval_scale := 1.0
 var _worker_views: Dictionary = {}
 var _micromanage_visit_active := false
@@ -227,6 +230,39 @@ func set_pinned_micromanage_desk(desk_index: int, trigger_immediately: bool = tr
 		dispatch_micromanage_round(desk_index)
 	elif desk_index < 0 and _hold_pinned_hover and _visit_active and not _visit_returning:
 		_begin_return_through_gate()
+
+
+func set_tribute_boss_supervision(active: bool, desk_world: Vector3 = Vector3.ZERO, mult_text: String = "BOSS ×2.0") -> void:
+	_tribute_boss_mode = active
+	if not active or _manager_root == null:
+		if _tribute_boss_badge != null:
+			_tribute_boss_badge.visible = false
+		if _manager_root != null:
+			_manager_root.scale = Vector3.ONE
+		return
+	_visit_active = false
+	_visit_waypoints.clear()
+	_manager_root.scale = Vector3.ONE * 1.38
+	if _tribute_boss_badge == null:
+		_tribute_boss_badge = Label3D.new()
+		_tribute_boss_badge.name = "BossRoosterMultiplierBadge"
+		_tribute_boss_badge.position = Vector3(0.0, 1.92, 0.0)
+		_tribute_boss_badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_tribute_boss_badge.no_depth_test = true
+		_tribute_boss_badge.font_size = 34
+		_tribute_boss_badge.pixel_size = 0.0042
+		_tribute_boss_badge.outline_size = 11
+		_tribute_boss_badge.modulate = Color("ffe066")
+		_tribute_boss_badge.outline_modulate = Color("1f140a")
+		_manager_root.add_child(_tribute_boss_badge)
+	_tribute_boss_badge.position = Vector3(0.0, 1.92, 0.0)
+	_tribute_boss_badge.visible = true
+	_tribute_boss_badge.text = "★ %s" % mult_text
+	var target := (desk_world + Vector3(1.58, 0.0, -1.08)) if desk_world != Vector3.ZERO else Vector3(2.8, 0.0, -5.8)
+	if _tribute_boss_target_pos == Vector3.ZERO or _manager_root.position.distance_to(target) > 9.5:
+		_manager_root.position = target
+	_tribute_boss_target_pos = target
+	_manager_root.rotation_degrees.y = -48.0
 
 
 func set_hold_pinned_hover(hold: bool) -> void:
@@ -1277,6 +1313,19 @@ func _apply_manager_gait(delta: float, speed_ratio: float, rallying: bool, micro
 
 func _update_manager_patrol(delta: float) -> void:
 	if _manager_root == null:
+		return
+	if _tribute_boss_mode:
+		var diff := _tribute_boss_target_pos - _manager_root.position
+		diff.y = 0.0
+		var dist := diff.length()
+		if dist > 0.04:
+			var step_len := minf(dist, maxf(11.5, dist * 9.0) * delta)
+			_manager_root.position += diff.normalized() * step_len
+			_apply_manager_gait(delta, 0.85, false, true)
+		else:
+			_manager_root.position = _tribute_boss_target_pos
+			_manager_root.rotation_degrees.y = -48.0
+			_apply_manager_gait(delta, 0.0, false, true)
 		return
 	_update_gate_swing(delta)
 	if _visit_active:
