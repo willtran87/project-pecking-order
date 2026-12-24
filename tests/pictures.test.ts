@@ -7,7 +7,7 @@ import { ASSETS, RANKS } from "../src/sim/balance.ts";
 const at = (path: string) => new URL(`../${path}`, import.meta.url);
 
 test("everything in the shop has its picture", () => {
-  const names = [...RANKS.map((_, r) => `rank-${r}`), ...ASSETS.map((a) => a.id), "rooster", "lease", "farmer", "golden"];
+  const names = [...RANKS.map((_, r) => `rank-${r}`), ...ASSETS.map((a) => a.id), "rooster", "lease", "farmer", "golden", "pass", "manager", "move", "truck"];
   for (const name of names) assert.ok(existsSync(at(`src/ui/pictures/${name}.webp`)), `no picture of ${name}. Run: npm run pictures`);
 });
 

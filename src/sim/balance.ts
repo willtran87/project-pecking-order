@@ -5,6 +5,8 @@
 export const DAY_SECONDS = 120;
 export const DAY_OPENS_AT = 9;
 export const DAY_CLOSES_AT = 17;
+/** Seconds still to go at noon. */
+export const NOON = (DAY_SECONDS * (DAY_CLOSES_AT - 12)) / (DAY_CLOSES_AT - DAY_OPENS_AT);
 
 export const START_HENS = 3;
 export const START_EGGS = 20;
@@ -19,7 +21,10 @@ export interface RankDef {
   price: number;
 }
 
-/** Bottom of the pecking order first. */
+/**
+ * Bottom of the pecking order first. The first six are Downtown's, and each move
+ * adds one more. Those cost 7.2 times the last and lay 3.6 times as much.
+ */
 export const RANKS: readonly RankDef[] = [
   { name: "Intern", plural: "Interns", rate: 0.4, price: 0 },
   { name: "Clerk", plural: "Clerks", rate: 1.6, price: 70 },
@@ -27,12 +32,20 @@ export const RANKS: readonly RankDef[] = [
   { name: "Actuary", plural: "Actuaries", rate: 22, price: 3_400 },
   { name: "Director", plural: "Directors", rate: 80, price: 25_000 },
   { name: "Vice president", plural: "Vice presidents", rate: 290, price: 180_000 },
+  { name: "Senior vice president", plural: "Senior vice presidents", rate: 1_040, price: 1_300_000 },
+  { name: "Executive vice president", plural: "Executive vice presidents", rate: 3_750, price: 9_300_000 },
+  { name: "President", plural: "Presidents", rate: 13_500, price: 67_000_000 },
+  { name: "Chair", plural: "Chairs", rate: 48_600, price: 480_000_000 },
+  { name: "Owner", plural: "Owners", rate: 175_000, price: 3_500_000_000 },
 ];
-export const TOP_RANK = RANKS.length - 1;
+/** How many of them there are Downtown. */
+export const OFFICE_RANKS = 6;
 
 export const HIRE_PRICE = 12;
 export const HIRE_GROWTH = 1.17;
 export const PROMOTE_GROWTH = 1.11;
+/** For the ranks that come with later offices. Slower, or the last few desks take longer than all the rest. */
+export const PROMOTE_GROWTH_ABOVE = 1.09;
 
 /** Seconds between eggs for one hen. Her egg is worth rate x this. */
 export const LAY_SECONDS = 3;
@@ -41,6 +54,8 @@ export const DESKS_PER_POD = 8;
 /** Price of each department. The first one comes with the lease. */
 export const POD_PRICES: readonly number[] = [0, 320, 3_200, 26_000, 190_000, 1_300_000];
 export const MAX_PODS = POD_PRICES.length;
+/** What the departments are called, in the order they open. */
+export const DEPARTMENTS = ["Claims", "Accounts", "Payroll", "Sales", "Filing", "Legal"] as const;
 export const ROOSTER_PRICES: readonly number[] = [600, 4_500, 32_000, 220_000, 1_400_000, 8_000_000];
 export const ROOSTER_BONUS = 0.15;
 
@@ -70,6 +85,9 @@ export const QUOTA_CEILING = 1.15;
 /** With nothing left to buy the office cannot grow, so the target must not outgrow it. */
 export const QUOTA_CEILING_COMPLETE = 0.95;
 
+/** What he asks for on a day the manager runs. Any more and she is short within weeks, however hard she saves. */
+export const QUOTA_CEILING_MANAGED = 0.95;
+
 /** A hen handed to the farmer covers this many seconds of her own output. */
 export const HEN_COVERS_SECONDS = 60;
 
@@ -77,6 +95,8 @@ export const HEN_COVERS_SECONDS = 60;
 export const DAYS_KEPT = 14;
 
 export const VISIT = {
+  /** He was already in his chair when you came back. */
+  wait: 4,
   arrive: 2.6,
   count: 2.4,
   /** He picks for you if you take longer than this. */
@@ -85,12 +105,23 @@ export const VISIT = {
   loadPerHen: 0.45,
   loadMax: 10,
   leave: 3.4,
+  /** 5:00, after the truck is yours. */
+  nobody: 5,
+  /** Moving day: a bigger truck, and nearly everybody on it. */
+  move: 15,
 } as const;
 
 /** Away from the game: half pay, capped, and released after his next visit. */
 export const AWAY_RATE = 0.5;
 export const AWAY_CAP_SECONDS = 2 * 60 * 60;
 export const AWAY_MIN_SECONDS = 5;
+/** Past the overtime, a manager works real days for you, up to this long. */
+export const MANAGER_CAP_SECONDS = 8 * 60 * 60;
+/** Departments open before you can have one. */
+export const MANAGER_PODS = 4;
+/** She looks at the books this often, and keeps back what is due times this. */
+export const MANAGER_LOOKS_EVERY = 30;
+export const MANAGER_MARGIN = 1.2;
 
 export const GOLDEN_EVERY = 45;
 export const GOLDEN_LASTS = 12;
@@ -98,6 +129,20 @@ export const GOLDEN_SECONDS = 15;
 
 export const PHONE_RINGS_FOR = 12;
 export const PHONE_STALLS_FOR = 15;
+
+/** Desk phones, where the office has them: how often one rings in each department,
+ *  for how long, what answering is worth, and what it costs to leave it. */
+export const CALL_EVERY = 60;
+export const CALL_RINGS_FOR = 10;
+export const CALL_SECONDS = 8;
+export const CALL_SLOWS_FOR = 15;
+export const CALL_SLOWS_TO = 0.5;
+
+/** His truck, for sale at head office. The last thing you buy. */
+export const TRUCK_PRICE = 7_000_000_000_000;
+
+/** Asking for somebody else costs this much of hiring her. */
+export const PASS_FACTOR = 0.25;
 
 export type AssetId =
   | "coffee"

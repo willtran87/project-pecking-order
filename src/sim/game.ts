@@ -3,7 +3,11 @@
 
 import * as B from "./balance.ts";
 import type { AssetId } from "./balance.ts";
-import { nameFor } from "./names.ts";
+import * as C from "./company.ts";
+import type { PolicyId } from "./company.ts";
+import { doTheBooks } from "./manager.ts";
+import { nextName } from "./names.ts";
+import { COMPANY_BONUS, LOUD_NAPS, TRAITS, TRAIT_SHARE, traitOf, type TraitId } from "./traits.ts";
 
 export interface Hen {
   id: number;
@@ -11,7 +15,7 @@ export interface Hen {
   rank: number;
   /** Rank at the start of today. The farmer gives no credit for same-day changes; -1 = hired today. */
   dawnRank: number;
-  /** Desk index. Desk / DESKS_PER_POD is her department. */
+  /** Desk index. Desk / DESKS_PER_POD is her department. The manager is at MANAGER_DESK. */
   desk: number;
   /** Progress towards her next egg, 0..1. */
   lay: number;
@@ -20,11 +24,24 @@ export interface Hen {
   pokeWait: number;
   laid: number;
   days: number;
+  /** What there is about her, if anything. */
+  trait: TraitId | null;
+  /** Whose things she has on her desk besides her own: a hen who sat beside her and went. */
+  keeps: string | null;
+  /** The office she was hired in. */
+  from: number;
 }
+
+/** By the door, in no department. */
+export const MANAGER_DESK = -1;
 
 export type PayStyle = "juniors" | "seniors";
 
-export type VisitStage = "arrive" | "count" | "choose" | "load" | "leave";
+/**
+ * "wait": he was in his chair when you came back. "gone": everyone who is leaving
+ * has left, and the new office can open. "nobody": 5:00, once the truck is yours.
+ */
+export type VisitStage = "wait" | "arrive" | "count" | "choose" | "load" | "leave" | "gone" | "nobody";
 
 export interface Visit {
   stage: VisitStage;
@@ -48,6 +65,19 @@ export interface DayRecord {
   held: number;
   /** Hens he left with. */
   taken: number;
+}
+
+/** What goes with you from one office to the next. */
+export interface Company {
+  /** Which office this is. 0 is Downtown. */
+  office: number;
+  /** Every share you have left an office with. */
+  shares: number;
+  policies: PolicyId[];
+  /** Where the company started, so that the same one is always offered the same policies. */
+  origin: number;
+  /** The offices before this one, oldest first. */
+  past: { office: number; days: number; laid: number; lost: number; shares: number; brought: string[] }[];
 }
 
 export interface GameState {
@@ -75,33 +105,87 @@ export interface GameState {
   /** The last DAYS_KEPT days, oldest first. */
   days: DayRecord[];
   seed: number;
+  company: Company;
+  /** She has no desk on the floor, lays nothing, and the farmer cannot take her. */
+  manager: Hen | null;
+  /** The manager runs today, and she runs tomorrow. The second is up to the player. */
+  managed: boolean;
+  handed: boolean;
+  /** Who comes through the door next. */
+  next: { name: string; trait: TraitId | null } | null;
+  /** Where to look for the name after that. */
+  names: number;
+  /** Departments that lay nothing until noon, because somebody well liked went. */
+  quiet: number[];
+  /** How noon went, where he comes twice. Null until it has been. */
+  noon: { held: number; taken: number; met: boolean } | null;
+  /** Desk phones ringing now, by hen, and the seconds each department still works slowly. */
+  calls: { hen: number; left: number }[];
+  slow: number[];
+  /** The day's first promotion has been had at half price. */
+  trained: boolean;
+  /** He has let a shortfall go in this office. */
+  letGo: boolean;
+  /** It is moving day: who comes, and what was agreed. */
+  moving: { keep: number[]; policy: PolicyId } | null;
+  /** You own the truck. */
+  truck: boolean;
+}
+
+/** What the manager has to say when you come back. */
+export interface Report {
+  days: number;
+  hired: string[];
+  promoted: { name: string; rank: number }[];
+  /** She was short, so the farmer is waiting for you. */
+  waiting: boolean;
 }
 
 export type GameEvent =
   | { type: "lay"; hen: number; amount: number; poked: boolean }
   | { type: "hire" | "promote" | "nap" | "wake"; hen: number }
+  | { type: "call" | "callTaken" | "callMissed"; hen: number }
+  | { type: "seat"; hens: number[] }
+  | { type: "manager"; hen: number; before: number | null }
+  | { type: "truck" }
   | { type: "lease"; pod: number }
   | { type: "rooster"; pod: number }
   | { type: "asset"; id: AssetId }
   | { type: "golden" | "goldenGone" | "phone" | "phoneGone" | "phoneAnswered" }
   | { type: "goldenCaught"; amount: number }
   | { type: "visit"; stage: VisitStage }
+  | { type: "afternoon" }
   | { type: "newDay"; overtime: number };
 
 /** Raising this needs a step in saved.ts, or older offices will not open. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+
+/** What reaches a hen from the ones around her. */
+interface Floor {
+  hens: Hen[];
+  count: number;
+  /** By department: how much good company there is, and whether anybody is loud. */
+  company: number[];
+  loud: boolean[];
+  /** By desk: somebody near her wakes her. */
+  woken: boolean[];
+}
 
 export class Game {
   state: GameState;
   events: GameEvent[] = [];
+  private floor: Floor | null = null;
+  /** The player is not here, so nobody may be taken. */
+  private alone = false;
 
   constructor(state?: GameState, seed = 1) {
     this.state = state ?? Game.fresh(seed);
+    this.state.next ??= this.whoIsNext();
     // Offices saved before the target had a ceiling can owe several days' work.
-    if (state) this.state.quota = Math.min(this.state.quota, this.mostHeAsks);
+    if (state) this.state.quota = Math.min(this.state.quota, this.mostHeAsks(false));
   }
 
-  static fresh(seed: number): GameState {
+  static fresh(seed: number, company?: Company): GameState {
     const state: GameState = {
       version: SAVE_VERSION,
       day: 1,
@@ -123,10 +207,28 @@ export class Game {
       departed: [],
       days: [],
       seed: seed >>> 0 || 1,
+      company: company ?? { office: 0, shares: 0, policies: [], origin: seed >>> 0 || 1, past: [] },
+      manager: null,
+      managed: false,
+      handed: false,
+      next: null,
+      names: 0,
+      quiet: [],
+      noon: null,
+      calls: [],
+      slow: Array.from({ length: B.MAX_PODS }, () => 0),
+      trained: false,
+      letGo: false,
+      moving: null,
+      truck: false,
     };
-    for (let i = 0; i < B.START_HENS; i++) {
+    // Everyone who starts with you is ordinary. What there is to learn walks in later.
+    while (!company && state.hens.length < B.START_HENS) {
+      const { name, next } = nextName(state.names, new Set());
+      const i = state.nextHen++;
+      state.names = next;
       // The starters already count as staff, so day one is survivable.
-      state.hens.push({ ...newHen(state.nextHen++, i), dawnRank: 0, lay: i / B.START_HENS });
+      state.hens.push({ ...newHen(i, name, null, i, 0), dawnRank: 0, lay: i / B.START_HENS });
     }
     return state;
   }
@@ -142,7 +244,22 @@ export class Game {
   }
 
   hen(id: number): Hen | undefined {
-    return this.state.hens.find((h) => h.id === id);
+    const { hens, manager } = this.state;
+    return manager?.id === id ? manager : hens.find((h) => h.id === id);
+  }
+
+  /** The office you are in, and what is different about it. */
+  get place(): C.OfficeDef {
+    return C.OFFICES[this.state.company.office]!;
+  }
+
+  /** The highest rank there is here. */
+  get topRank(): number {
+    return C.topRankIn(this.state.company.office);
+  }
+
+  agreed(policy: PolicyId): boolean {
+    return this.state.company.policies.includes(policy);
   }
 
   /** Every desk filled, everyone at the top, and nothing left in the shop. */
@@ -150,7 +267,7 @@ export class Game {
     const { pods, hens, roosters } = this.state;
     return pods === B.MAX_PODS
       && hens.length === this.desks
-      && hens.every((h) => h.rank === B.RANKS.length - 1)
+      && hens.every((h) => h.rank === this.topRank)
       && roosters.every(Boolean)
       && B.ASSETS.every((a) => this.has(a.id));
   }
@@ -161,42 +278,109 @@ export class Game {
   }
 
   get multiplier(): number {
-    let m = 1 + this.streakBonus;
+    let m = (1 + this.streakBonus) * (1 + C.SHARE_BONUS * this.state.company.shares);
     if (this.has("coffee")) m *= B.COFFEE_BONUS;
     if (this.has("mainframe")) m *= B.MAINFRAME_BONUS;
     return m;
   }
 
-  /** Eggs per second for one hen while she is awake. */
-  henRate(hen: Hen, rank = hen.rank): number {
-    const boss = this.state.roosters[podOf(hen)] ? 1 + B.ROOSTER_BONUS : 1;
-    return B.RANKS[rank]!.rate * boss * this.multiplier;
+  /** Who is near whom. Worked out again only when somebody has come, gone or moved. */
+  private get around(): Floor {
+    const { hens } = this.state;
+    if (this.floor?.hens === hens && this.floor.count === hens.length) return this.floor;
+    const company = Array.from({ length: B.MAX_PODS }, () => 0);
+    const loud = company.map(() => false);
+    const woken: boolean[] = [];
+    const all = this.place.open === true;
+    const pods = [...company.keys()];
+    for (const hen of hens) {
+      const reach = all ? pods : [podOf(hen)];
+      if (hen.trait === "company") for (const pod of reach) company[pod]!++;
+      if (hen.trait === "loud") for (const pod of reach) loud[pod] = true;
+      if (hen.trait === "light") for (const desk of all ? hens.map((h) => h.desk) : beside(hen.desk)) woken[desk] = true;
+    }
+    return (this.floor = { hens, count: hens.length, company, loud, woken });
   }
 
-  /** Share of the day a hen at this desk is expected to be awake. */
-  uptime(pod: number): number {
-    const awake = B.NAP_EVERY * (this.has("cooler") ? B.COOLER_NAP_FACTOR : 1);
-    const asleep = this.state.roosters[pod] ? B.ROOSTER_WAKES_AFTER : B.NAP_LASTS;
-    return awake / (awake + asleep);
+  /** Eggs per second for one hen while she is awake. */
+  henRate(hen: Hen, rank = hen.rank): number {
+    const pod = podOf(hen);
+    const boss = this.state.roosters[pod] ? 1 + B.ROOSTER_BONUS : 1;
+    // Nobody is good company for herself.
+    const company = this.around.company[pod]! - (hen.trait === "company" ? 1 : 0);
+    const near = 1 + COMPANY_BONUS * Math.max(0, company);
+    return B.RANKS[rank]!.rate * boss * near * (traitOf(hen)?.lays ?? 1) * this.multiplier;
+  }
+
+  /** Average seconds before she dozes off, and seconds until something wakes her. */
+  naps(hen: Hen): { every: number; lasts: number } {
+    if (hen.trait === "light") return { every: Infinity, lasts: 0 };
+    const pod = podOf(hen);
+    const often = (this.place.drowsy ?? 1) * (this.around.loud[pod] ? LOUD_NAPS : 1);
+    return {
+      every: (B.NAP_EVERY * (this.has("cooler") ? B.COOLER_NAP_FACTOR : 1)) / often,
+      lasts: this.state.roosters[pod] || this.around.woken[hen.desk] ? B.ROOSTER_WAKES_AFTER : B.NAP_LASTS,
+    };
+  }
+
+  /** Share of the day she is expected to be awake. */
+  uptime(hen: Hen): number {
+    const { every, lasts } = this.naps(hen);
+    return every === Infinity ? 1 : every / (every + lasts);
   }
 
   /** Expected eggs per second across the flock, naps included. */
   get rate(): number {
     let sum = 0;
-    for (const h of this.state.hens) sum += this.henRate(h) * this.uptime(podOf(h));
+    for (const h of this.state.hens) sum += this.henRate(h) * this.uptime(h);
     return sum;
   }
 
-  /** Eggs we expect to be holding at 5:00 if nothing more is bought. */
+  /** Of the next `seconds`, how many this department will put in. */
+  working(pod: number, seconds: number): number {
+    const { clock, quiet, slow } = this.state;
+    const still = quiet.includes(pod) ? Math.min(seconds, Math.max(0, clock - B.NOON)) : 0;
+    return Math.max(0, seconds - still - Math.min(seconds, slow[pod]!) * (1 - B.CALL_SLOWS_TO));
+  }
+
+  /** Eggs the flock should lay in the next `seconds` of today. */
+  expected(seconds: number): number {
+    let sum = 0;
+    for (const h of this.state.hens) sum += this.henRate(h) * this.uptime(h) * this.working(podOf(h), seconds);
+    return sum;
+  }
+
+  /** What one more hen would add to that, counting what she does to the ones around her. */
+  adds(hen: Hen, seconds: number): number {
+    const { hens } = this.state;
+    const without = this.expected(seconds);
+    this.state.hens = [...hens, hen];
+    const more = this.expected(seconds) - without;
+    this.state.hens = hens;
+    return more;
+  }
+
+  /** What he comes for next, and in how many seconds. */
+  get due(): { amount: number; left: number; noon: boolean } {
+    const { quota, clock, noon, visit, truck } = this.state;
+    if (visit) return { amount: visit.quota, left: 0, noon: clock > 0 };
+    if (!this.place.twice || truck) return { amount: quota, left: clock, noon: false };
+    const half = Math.ceil(quota / 2);
+    if (noon) return { amount: quota - half, left: clock, noon: false };
+    return { amount: half, left: Math.max(0, clock - B.NOON), noon: true };
+  }
+
+  /** Eggs we expect to be holding when he comes, if nothing more is bought. */
   get projected(): number {
-    return this.state.eggs + this.rate * this.state.clock;
+    return this.state.eggs + this.expected(this.due.left);
   }
 
   /** What the farmer lets one hen stand in for, in eggs. */
   covers(hen: Hen): number {
     if (hen.dawnRank < 0) return 0;
     const table = this.has("table") ? B.TABLE_FACTOR : 1;
-    return Math.ceil(this.henRate(hen, hen.dawnRank) * B.HEN_COVERS_SECONDS * table);
+    const his = traitOf(hen)?.covers ?? 1;
+    return Math.ceil(this.henRate(hen, hen.dawnRank) * B.HEN_COVERS_SECONDS * table * his);
   }
 
   // ---- Prices -------------------------------------------------------------
@@ -206,9 +390,22 @@ export class Game {
     return Math.round(B.HIRE_PRICE * B.HIRE_GROWTH ** extra);
   }
 
-  promotePrice(toRank: number): number {
+  promotePrice(toRank: number, hen = this.candidate(toRank)): number {
     const above = this.state.hens.filter((h) => h.rank >= toRank).length;
-    return Math.round(B.RANKS[toRank]!.price * B.PROMOTE_GROWTH ** above);
+    const hers = (hen && traitOf(hen)?.promotes) ?? 1;
+    const training = this.agreed("training") && !this.state.trained ? C.TRAINING_FACTOR : 1;
+    return Math.round(B.RANKS[toRank]!.price * (toRank < B.OFFICE_RANKS ? B.PROMOTE_GROWTH : B.PROMOTE_GROWTH_ABOVE) ** above * hers * training);
+  }
+
+  assetPrice(id: AssetId): number {
+    const { price } = B.ASSETS.find((a) => a.id === id)!;
+    return Math.round(price * (this.agreed("bulk") ? C.BULK_FACTOR : 1));
+  }
+
+  /** What it costs to ask for somebody else, or null where you do not get to. */
+  get passPrice(): number | null {
+    if (!this.agreed("interviews") || this.state.hens.length >= this.desks) return null;
+    return Math.max(1, Math.round(this.hirePrice * B.PASS_FACTOR));
   }
 
   get podPrice(): number | null {
@@ -239,24 +436,54 @@ export class Game {
   }
 
   hire(): boolean {
-    if (this.state.hens.length >= this.desks || !this.spend(this.hirePrice)) return false;
-    const taken = new Set(this.state.hens.map((h) => h.desk));
-    let desk = 0;
-    while (taken.has(desk)) desk++;
-    const hen = newHen(this.state.nextHen++, desk);
-    this.state.hens.push(hen);
+    const s = this.state;
+    if (s.hens.length >= this.desks || !this.spend(this.hirePrice)) return false;
+    const { name, trait } = s.next!;
+    const hen = newHen(s.nextHen++, name, trait, this.freeDesk, s.company.office);
+    s.hens.push(hen);
+    s.next = this.whoIsNext();
     this.events.push({ type: "hire", hen: hen.id });
     return true;
   }
 
-  /** Who goes up next: the longest-serving hen one rank below. */
-  candidate(toRank: number): Hen | undefined {
-    return this.state.hens.find((h) => h.rank === toRank - 1);
+  /** The first desk with nobody at it. */
+  get freeDesk(): number {
+    const taken = new Set(this.state.hens.map((h) => h.desk));
+    let desk = 0;
+    while (taken.has(desk)) desk++;
+    return desk;
   }
 
-  promote(toRank: number): boolean {
-    const hen = this.candidate(toRank);
-    if (!hen || !this.spend(this.promotePrice(toRank))) return false;
+  private whoIsNext(): NonNullable<GameState["next"]> {
+    const s = this.state;
+    const known = [...s.hens, ...s.departed, ...(s.manager ? [s.manager] : []), ...(s.next ? [s.next] : [])];
+    const { name, next } = nextName(s.names, new Set(known.map((h) => h.name)));
+    s.names = next;
+    const roll = this.random() / TRAIT_SHARE;
+    return { name, trait: roll < 1 ? TRAITS[Math.floor(roll * TRAITS.length)]!.id : null };
+  }
+
+  /** Send the next one away, where the company interviews. */
+  passOver(): boolean {
+    if (!this.spend(this.passPrice)) return false;
+    this.state.next = this.whoIsNext();
+    return true;
+  }
+
+  /** Who goes up next unless you say otherwise: whoever costs least, then whoever has been here longest. */
+  candidate(toRank: number): Hen | undefined {
+    let best: Hen | undefined;
+    for (const h of this.state.hens) {
+      if (h.rank !== toRank - 1) continue;
+      if (!best || (traitOf(h)?.promotes ?? 1) < (traitOf(best)?.promotes ?? 1)) best = h;
+    }
+    return best;
+  }
+
+  promote(toRank: number, id = this.candidate(toRank)?.id): boolean {
+    const hen = this.state.hens.find((h) => h.id === id);
+    if (!hen || hen.rank !== toRank - 1 || toRank > this.topRank || !this.spend(this.promotePrice(toRank, hen))) return false;
+    this.state.trained = true;
     hen.rank = toRank;
     hen.nap = 0;
     this.events.push({ type: "promote", hen: hen.id });
@@ -278,18 +505,81 @@ export class Game {
   }
 
   buy(id: AssetId): boolean {
-    const def = B.ASSETS.find((a) => a.id === id)!;
-    if (this.has(id) || !this.spend(def.price)) return false;
+    if (this.has(id) || !this.spend(this.assetPrice(id))) return false;
     this.state.assets[id] = true;
     this.events.push({ type: "asset", id });
     return true;
+  }
+
+  /** The last thing there is to buy. After this nobody comes at 5:00. */
+  buyTruck(): boolean {
+    const s = this.state;
+    if (s.truck || s.company.office !== C.LAST_OFFICE || !this.spend(B.TRUCK_PRICE)) return false;
+    s.truck = true;
+    s.quota = 0;
+    // He has no reason to ring any more.
+    s.phone = 0;
+    s.phoneDue = -1;
+    this.events.push({ type: "truck" });
+    return true;
+  }
+
+  // ---- Who sits where -----------------------------------------------------
+
+  /** Desks change hands in the morning, unless the company has an open door. */
+  get canReseat(): boolean {
+    return this.open && (this.state.clock > B.NOON || this.agreed("door"));
+  }
+
+  /** Move a hen to another desk. Anyone already there takes hers. */
+  reseat(id: number, desk: number): boolean {
+    const { hens } = this.state;
+    const hen = hens.find((h) => h.id === id);
+    if (!hen || !this.canReseat || hen.desk === desk || desk < 0 || desk >= this.desks) return false;
+    const other = hens.find((h) => h.desk === desk);
+    if (other) other.desk = hen.desk;
+    hen.desk = desk;
+    this.floor = null;
+    this.events.push({ type: "seat", hens: other ? [hen.id, other.id] : [hen.id] });
+    return true;
+  }
+
+  /** The office is big enough to need a manager, or it was agreed. */
+  get canHaveManager(): boolean {
+    return this.state.pods >= B.MANAGER_PODS || this.agreed("standing");
+  }
+
+  /** The first one any time. After that they change over like everybody else, before noon. */
+  get canAppoint(): boolean {
+    const s = this.state;
+    return this.open && this.canHaveManager && s.hens.length > 1 && (s.manager === null || this.canReseat);
+  }
+
+  /** She gets the desk by the door. If somebody had it, that hen takes hers. */
+  appoint(id: number): boolean {
+    const s = this.state;
+    const hen = s.hens.find((h) => h.id === id);
+    if (!hen || !this.canAppoint) return false;
+    const last = s.manager;
+    s.hens = s.hens.filter((h) => h !== hen);
+    if (last) s.hens.push(Object.assign(last, { desk: hen.desk, dawnRank: last.rank }));
+    s.manager = Object.assign(hen, { desk: MANAGER_DESK, nap: 0, lay: 0 });
+    s.calls = s.calls.filter((c) => c.hen !== id);
+    this.events.push({ type: "manager", hen: id, before: last?.id ?? null });
+    return true;
+  }
+
+  /** Whether she runs the days from tomorrow. It is settled in the morning, not at 4:59. */
+  handOverDays(toHer: boolean): void {
+    this.state.handed = toHer && this.state.manager !== null;
   }
 
   // ---- Hands-on work ------------------------------------------------------
 
   /** Tap a hen: wakes her if asleep, and startles an egg out of her. */
   poke(id: number): boolean {
-    const hen = this.hen(id);
+    const hen = this.state.hens.find((h) => h.id === id);
+    if (hen && this.takeCall(id)) return true;
     if (!hen || !this.open || hen.pokeWait > 0) return false;
     let seconds = B.POKE_SECONDS;
     if (hen.nap > 0) {
@@ -315,8 +605,23 @@ export class Game {
   answerPhone(): boolean {
     if (this.state.phone <= 0 || !this.open) return false;
     this.state.phone = 0;
-    this.state.clock = Math.min(B.DAY_SECONDS, this.state.clock + B.PHONE_STALLS_FOR);
+    // Once he has been at noon, it does not get to be morning again.
+    const latest = this.state.noon ? B.NOON : B.DAY_SECONDS;
+    this.state.clock = Math.min(latest, this.state.clock + B.PHONE_STALLS_FOR);
     this.events.push({ type: "phoneAnswered" });
+    return true;
+  }
+
+  /** The phone on a hen's own desk. */
+  takeCall(id: number): boolean {
+    const s = this.state;
+    const hen = s.hens.find((h) => h.id === id);
+    if (!hen || !this.open || !s.calls.some((c) => c.hen === id)) return false;
+    s.calls = s.calls.filter((c) => c.hen !== id);
+    this.events.push({ type: "callTaken", hen: id });
+    let amount = 0;
+    for (const h of s.hens) if (podOf(h) === podOf(hen)) amount += this.henRate(h) * B.CALL_SECONDS;
+    this.layEggs(hen, Math.max(1, amount), true);
     return true;
   }
 
@@ -342,9 +647,11 @@ export class Game {
   // ---- Time ---------------------------------------------------------------
 
   step(dt: number): void {
-    // Small slices keep egg timing right at high test speeds.
+    // Small slices keep egg timing right at high test speeds. With nobody watching,
+    // four times as big is close enough, and a night is over in a blink.
+    const most = this.alone ? 1 : 0.25;
     while (dt > 0) {
-      const slice = Math.min(dt, 0.25);
+      const slice = Math.min(dt, most);
       dt -= slice;
       if (this.state.visit) this.stepVisit(this.state.visit, slice);
       else this.stepWork(slice);
@@ -353,7 +660,7 @@ export class Game {
 
   private stepWork(dt: number): void {
     const s = this.state;
-    const napChance = dt / (B.NAP_EVERY * (this.has("cooler") ? B.COOLER_NAP_FACTOR : 1));
+    const still = s.clock > B.NOON ? s.quiet : [];
     for (const hen of s.hens) {
       if (hen.pokeWait > 0) hen.pokeWait = Math.max(0, hen.pokeWait - dt);
       if (hen.nap > 0) {
@@ -361,12 +668,15 @@ export class Game {
         if (hen.nap === 0) this.events.push({ type: "wake", hen: hen.id });
         continue;
       }
-      if (this.random() < napChance) {
-        hen.nap = s.roosters[podOf(hen)] ? B.ROOSTER_WAKES_AFTER : B.NAP_LASTS;
+      const pod = podOf(hen);
+      if (still.length && still.includes(pod)) continue;
+      const { every, lasts } = this.naps(hen);
+      if (this.random() < dt / every) {
+        hen.nap = lasts;
         this.events.push({ type: "nap", hen: hen.id });
         continue;
       }
-      hen.lay += dt / B.LAY_SECONDS;
+      hen.lay += (dt / B.LAY_SECONDS) * (s.slow[pod]! > 0 ? B.CALL_SLOWS_TO : 1);
       if (hen.lay >= 1) {
         hen.lay -= 1;
         this.layEggs(hen, this.henRate(hen) * B.LAY_SECONDS, false);
@@ -381,8 +691,18 @@ export class Game {
       this.events.push({ type: "golden" });
     }
 
+    this.stepCalls(dt);
+
     const before = s.clock;
     s.clock -= dt;
+    if (s.managed && Math.floor(before / B.MANAGER_LOOKS_EVERY) !== Math.floor(s.clock / B.MANAGER_LOOKS_EVERY)) doTheBooks(this);
+    if (before > B.NOON && s.clock <= B.NOON) {
+      s.quiet = [];
+      if (this.place.twice && !s.noon && !s.truck) {
+        s.clock = B.NOON;
+        return this.startVisit();
+      }
+    }
     if (s.phone > 0) {
       s.phone = Math.max(0, s.phone - dt);
       if (s.phone === 0) this.events.push({ type: "phoneGone" });
@@ -395,26 +715,59 @@ export class Game {
     if (s.clock <= 0) this.startVisit();
   }
 
+  /** On the manager's days they go through to her, and she deals with them. */
+  private stepCalls(dt: number): void {
+    const s = this.state;
+    if (!this.place.calls) return;
+    for (const [pod, left] of s.slow.entries()) if (left > 0) s.slow[pod] = Math.max(0, left - dt);
+    if (s.managed) return;
+    for (const call of s.calls) {
+      call.left -= dt;
+      const hen = call.left <= 0 && s.hens.find((h) => h.id === call.hen);
+      if (!hen) continue;
+      s.slow[podOf(hen)] = B.CALL_SLOWS_FOR;
+      this.events.push({ type: "callMissed", hen: hen.id });
+    }
+    s.calls = s.calls.filter((c) => c.left > 0);
+    if (this.random() >= (dt * s.pods) / B.CALL_EVERY) return;
+    const free = s.hens.filter((h) => h.nap <= 0 && !s.calls.some((c) => c.hen === h.id));
+    const hen = free[Math.floor(this.random() * free.length)];
+    if (!hen) return;
+    s.calls.push({ hen: hen.id, left: B.CALL_RINGS_FOR });
+    this.events.push({ type: "call", hen: hen.id });
+  }
+
   // ---- The farmer ---------------------------------------------------------
 
   private startVisit(): void {
     const s = this.state;
-    s.clock = 0;
-    s.golden = 0;
-    s.phone = 0;
-    for (const hen of s.hens) hen.nap = 0;
+    const { amount, noon } = this.due;
+    if (!noon) s.clock = 0;
+    this.quieten();
     const eggs = Math.floor(s.eggs);
+    const shortfall = Math.max(0, amount - eggs);
+    // Hens only ever leave in front of the player.
+    const stage = s.truck ? "nobody" : shortfall > 0 && this.alone ? "wait" : "arrive";
     s.visit = {
-      stage: "arrive",
-      left: B.VISIT.arrive,
-      quota: s.quota,
-      paid: Math.min(eggs, s.quota),
-      shortfall: Math.max(0, s.quota - eggs),
+      stage,
+      left: B.VISIT[stage],
+      quota: amount,
+      paid: amount - shortfall,
+      shortfall,
       picked: [],
       taken: [],
       nextQuota: 0,
     };
-    this.events.push({ type: "visit", stage: "arrive" });
+    this.events.push({ type: "visit", stage });
+  }
+
+  /** Whatever was going on stops when a visit starts. */
+  private quieten(): void {
+    const s = this.state;
+    s.golden = 0;
+    s.phone = 0;
+    s.calls = [];
+    for (const hen of s.hens) hen.nap = 0;
   }
 
   private enter(stage: VisitStage, seconds: number): void {
@@ -424,10 +777,16 @@ export class Game {
   }
 
   private stepVisit(v: Visit, dt: number): void {
+    // He waits for the player, and an empty office waits for the next one.
+    if (v.stage === "gone" || (v.stage === "wait" && this.alone)) return;
     v.left -= dt;
     if (v.left > 0) return;
     switch (v.stage) {
+      case "nobody":
+        return this.settle(true);
+      case "wait":
       case "arrive":
+        if (this.state.moving) return this.pack(this.state.moving.keep);
         this.state.eggs -= v.paid;
         return this.enter("count", B.VISIT.count);
       case "count":
@@ -439,9 +798,9 @@ export class Game {
         this.handOver(this.settles(v.picked) ? v.picked : this.suggestPayment());
         return;
       case "load":
-        return this.settle(false);
+        return this.state.moving ? this.enter("gone", 0) : this.settle(false);
       case "leave":
-        return this.newDay();
+        return this.state.clock > 0 ? this.afternoon() : this.newDay();
     }
   }
 
@@ -516,6 +875,7 @@ export class Game {
     const going = new Set(ids);
     v.taken = s.hens.filter((h) => going.has(h.id));
     s.hens = s.hens.filter((h) => !going.has(h.id));
+    this.remember(v.taken);
     s.totals.lost += v.taken.length;
     s.departed.unshift(...v.taken.map((h) => ({ name: h.name, rank: h.rank, day: s.day })));
     s.departed.length = Math.min(s.departed.length, 40);
@@ -524,21 +884,62 @@ export class Game {
     return true;
   }
 
+  /** What losing them does to the ones who stay. */
+  private remember(taken: readonly Hen[]): void {
+    const s = this.state;
+    for (const gone of taken) {
+      if (gone.trait === "liked") {
+        const pods = this.place.open ? Array.from({ length: s.pods }, (_, pod) => pod) : [podOf(gone)];
+        s.quiet = [...new Set([...s.quiet, ...pods])];
+      }
+      // She had been here long enough to have something on her desk.
+      const near = gone.days > 0 && beside(gone.desk).map((desk) => s.hens.find((h) => h.desk === desk)).find((h) => h && h.keeps === null);
+      if (near) near.keeps = gone.name;
+    }
+  }
+
+  /** Once in each office, where it was agreed, he can be talked round. */
+  get canLetGo(): boolean {
+    return this.state.visit?.stage === "choose" && this.agreed("faith") && !this.state.letGo;
+  }
+
+  askHimToLetGo(): boolean {
+    if (!this.canLetGo) return false;
+    this.state.letGo = true;
+    this.settle(false);
+    return true;
+  }
+
   private settle(met: boolean): void {
     const s = this.state;
-    if (met) {
+    const v = s.visit!;
+    const held = v.paid + Math.floor(s.eggs);
+    // One day has one result, even where he comes twice: both halves have to be there.
+    const missedBefore = s.noon?.met === false;
+    if (!met && !missedBefore) s.totals.missed++;
+    if (!met) s.streak = 0;
+    if (s.clock > 0) {
+      s.noon = { held: v.paid, taken: v.taken.length, met };
+      return this.enter("leave", B.VISIT.leave);
+    }
+    if (met && !missedBefore) {
       s.streak++;
       s.totals.met++;
       s.totals.bestStreak = Math.max(s.totals.bestStreak, s.streak);
-    } else {
-      s.streak = 0;
-      s.totals.missed++;
     }
-    const v = s.visit!;
-    s.days.push({ day: s.day, quota: v.quota, held: v.paid + Math.floor(s.eggs), taken: v.taken.length });
-    s.days.splice(0, s.days.length - B.DAYS_KEPT);
-    v.nextQuota = this.nextQuota(met);
+    if (!s.truck) {
+      s.days.push({ day: s.day, quota: s.quota, held: held + (s.noon?.held ?? 0), taken: v.taken.length + (s.noon?.taken ?? 0) });
+      s.days.splice(0, s.days.length - B.DAYS_KEPT);
+      v.nextQuota = this.nextQuota(met && !missedBefore);
+    }
+    if (v.stage === "nobody") return this.newDay();
     this.enter("leave", B.VISIT.leave);
+  }
+
+  /** He has been, and there is still half a day to go. */
+  private afternoon(): void {
+    this.state.visit = null;
+    this.events.push({ type: "afternoon" });
   }
 
   /** "The farmer saw what you can do." The target follows output, within limits. */
@@ -546,28 +947,36 @@ export class Game {
     const s = this.state;
     const t = Math.min(1, s.day / B.QUOTA_SHARE_DAYS);
     const share = B.QUOTA_SHARE_START + (B.QUOTA_SHARE_END - B.QUOTA_SHARE_START) * t;
-    let next = share * this.rate * B.DAY_SECONDS;
+    let next = share * this.rate * B.DAY_SECONDS * this.place.asks;
     next = Math.min(next, s.quota * B.QUOTA_MAX_GROWTH);
     // A miss still follows output. Otherwise missing on purpose every day
     // would pin the target near zero for the price of one hen.
     next = met ? Math.max(next, s.quota * B.QUOTA_MIN_GROWTH) : next * B.QUOTA_AFTER_MISS;
     if (this.has("cabinet")) next *= B.CABINET_FACTOR;
-    return Math.min(this.mostHeAsks, tidy(Math.max(B.FIRST_QUOTA / 2, next)));
+    return Math.min(this.mostHeAsks(s.handed || this.alone), tidy(Math.max(B.FIRST_QUOTA / 2, next)));
   }
 
   /** Targets grow every day whether or not the office does, so they need a ceiling. */
-  private get mostHeAsks(): number {
-    const share = this.complete ? B.QUOTA_CEILING_COMPLETE : B.QUOTA_CEILING;
-    return Math.max(B.FIRST_QUOTA / 2, tidy(this.rate * B.DAY_SECONDS * share, Math.floor));
+  private mostHeAsks(managed: boolean): number {
+    const { hens, quiet } = this.state;
+    const share = managed ? B.QUOTA_CEILING_MANAGED : this.complete ? B.QUOTA_CEILING_COMPLETE : B.QUOTA_CEILING;
+    let laid = 0;
+    // A department that will lay nothing until noon is not asked for its morning.
+    for (const h of hens) laid += this.henRate(h) * this.uptime(h) * (quiet.includes(podOf(h)) ? B.NOON : B.DAY_SECONDS);
+    return Math.max(B.FIRST_QUOTA / 2, tidy(laid * share * this.place.asks, Math.floor));
   }
 
   private newDay(): void {
     const s = this.state;
-    s.quota = s.visit!.nextQuota;
+    // The player may have handed over, or taken over, since he said a number.
+    s.quota = s.truck ? 0 : this.nextQuota(s.visit!.shortfall === 0 && s.noon?.met !== false);
     s.visit = null;
+    s.noon = null;
+    s.trained = false;
+    s.managed = s.manager !== null && (s.handed || this.alone);
     s.day++;
     s.clock = B.DAY_SECONDS;
-    for (const hen of s.hens) {
+    for (const hen of s.manager ? [...s.hens, s.manager] : s.hens) {
       hen.dawnRank = hen.rank;
       hen.days++;
     }
@@ -576,7 +985,7 @@ export class Game {
     s.overtime = 0;
     if (overtime > 0) this.earn(overtime);
     // The phone rings on two days out of three, mid-shift.
-    s.phoneDue = this.random() < 2 / 3 ? B.DAY_SECONDS * (0.35 + 0.35 * this.random()) : -1;
+    s.phoneDue = !s.truck && this.random() < 2 / 3 ? B.DAY_SECONDS * (0.35 + 0.35 * this.random()) : -1;
     this.events.push({ type: "newDay", overtime });
   }
 
@@ -593,16 +1002,153 @@ export class Game {
     this.state.overtime += amount;
     return amount;
   }
+
+  /** Whether the manager can carry on by herself from here. Nobody is owed and nobody is packing. */
+  private get sheCanRun(): boolean {
+    const { manager, visit, moving } = this.state;
+    return manager !== null && moving === null && !(visit && visit.shortfall > 0);
+  }
+
+  /**
+   * The player was gone for this long. Up to two hours is overtime. After that a
+   * manager has worked real days instead, and stops the clock if she is ever short.
+   */
+  absent(seconds: number): { overtime: number; report: Report | null } {
+    if (seconds <= B.AWAY_CAP_SECONDS || !this.sheCanRun) return { overtime: this.away(seconds), report: null };
+    const s = this.state;
+    const report: Report = { days: 0, hired: [], promoted: [], waiting: false };
+    const owed = this.rate * B.AWAY_RATE * B.AWAY_CAP_SECONDS;
+    const from = { day: s.day, laid: s.totals.laid };
+    let handed = 0;
+    let released = 0;
+    this.alone = true;
+    this.events.length = 0;
+    s.managed = true;
+    s.calls = [];
+    if (!s.visit && !s.truck) s.quota = Math.min(s.quota, this.mostHeAsks(true));
+    for (let left = Math.min(seconds, B.MANAGER_CAP_SECONDS); left > 0 && s.visit?.stage !== "wait"; left -= 1) {
+      this.step(Math.min(1, left));
+      for (const e of this.events) {
+        if (e.type === "hire") report.hired.push(this.hen(e.hen)!.name);
+        if (e.type === "promote") report.promoted.push({ name: this.hen(e.hen)!.name, rank: this.hen(e.hen)!.rank });
+        if (e.type === "visit" && e.stage === "count") handed += s.visit?.paid ?? 0;
+        if (e.type === "newDay") released += e.overtime;
+      }
+      this.events.length = 0;
+    }
+    this.alone = false;
+    report.days = s.day - from.day;
+    report.waiting = s.visit?.stage === "wait";
+    // Long after there is much to promote, two hours of overtime can come to more
+    // than a night of days. Staying away longer should never pay less.
+    const kept = s.totals.laid - from.laid - handed - released;
+    const overtime = Math.max(0, owed - kept);
+    s.overtime += overtime;
+    return { overtime, report };
+  }
+
+  // ---- The next office ----------------------------------------------------
+
+  /** How many have reached the top, out of the number it takes. */
+  get atTheTop(): number {
+    const { hens, manager } = this.state;
+    return [...hens, ...(manager ? [manager] : [])].filter((h) => h.rank === this.topRank).length;
+  }
+
+  get canMove(): boolean {
+    const s = this.state;
+    return this.open && s.company.office < C.LAST_OFFICE && s.pods >= C.MOVE_PODS && this.atTheTop >= this.place.tops;
+  }
+
+  /** How many hens come with you. */
+  get brings(): number {
+    return this.agreed("relocation") ? C.BRINGS_MORE : C.BRINGS;
+  }
+
+  /** Shares you would leave with today. */
+  get sharesHere(): number {
+    return C.sharesFor(this.state.totals.laid);
+  }
+
+  /** Three the company has not agreed to yet. Asking again does not change them. */
+  get policiesOffered(): C.PolicyDef[] {
+    const { origin, office, policies } = this.state.company;
+    const left = C.POLICIES.filter((p) => !policies.includes(p.id));
+    let roll = (origin ^ Math.imul(office + 1, 0x9e3779b1)) >>> 0;
+    const offered: C.PolicyDef[] = [];
+    while (offered.length < C.POLICIES_OFFERED && left.length) {
+      roll = Math.imul(roll ^ (roll >>> 15), 0x2c1b3c6d) >>> 0;
+      roll = (roll ^ (roll >>> 12)) >>> 0;
+      offered.push(...left.splice(roll % left.length, 1));
+    }
+    return offered;
+  }
+
+  /** Moving day. He comes at once, for everybody you are not taking. */
+  moveOut(keep: readonly number[], policy: PolicyId): boolean {
+    const s = this.state;
+    const all = [...s.hens, ...(s.manager ? [s.manager] : [])];
+    if (!this.canMove || new Set(keep).size !== this.brings || !keep.every((id) => all.some((h) => h.id === id))) return false;
+    if (!this.policiesOffered.some((p) => p.id === policy)) return false;
+    s.moving = { keep: [...keep], policy };
+    s.clock = 0;
+    this.quieten();
+    s.visit = { stage: "arrive", left: B.VISIT.arrive, quota: 0, paid: 0, shortfall: 0, picked: [], taken: [], nextQuota: 0 };
+    this.events.push({ type: "visit", stage: "arrive" });
+    return true;
+  }
+
+  private pack(keep: readonly number[]): void {
+    const s = this.state;
+    const all = [...s.hens, ...(s.manager ? [s.manager] : [])];
+    s.visit!.taken = all.filter((h) => !keep.includes(h.id));
+    s.hens = all.filter((h) => keep.includes(h.id));
+    s.manager = null;
+    this.enter("load", B.VISIT.move);
+  }
+
+  /** Everybody else has gone. The ones you kept start again as interns, somewhere bigger. */
+  moveIn(): boolean {
+    const old = this.state;
+    if (!old.moving || old.visit?.stage !== "gone") return false;
+    const c = old.company;
+    const shares = this.sharesHere;
+    const state = Game.fresh(Math.floor(this.random() * 2 ** 32), {
+      office: c.office + 1,
+      shares: c.shares + shares,
+      policies: [...c.policies, old.moving.policy],
+      origin: c.origin,
+      past: [...c.past, {
+        office: c.office, days: old.day, laid: old.totals.laid, lost: old.totals.lost + old.visit.taken.length, shares, brought: old.hens.map((h) => h.name),
+      }],
+    });
+    state.names = old.names;
+    state.hens = old.hens.map((h, i) => ({ ...h, id: i, desk: i, rank: 0, dawnRank: 0, lay: i / old.hens.length, nap: 0, pokeWait: 0 }));
+    state.nextHen = state.hens.length;
+    this.state = state;
+    this.floor = null;
+    if (this.agreed("kitchen")) state.assets = { coffee: true, cooler: true };
+    state.next = this.whoIsNext();
+    this.events.length = 0;
+    return true;
+  }
 }
 
 export function podOf(hen: Hen): number {
   return Math.floor(hen.desk / B.DESKS_PER_POD);
 }
 
-function newHen(serial: number, desk: number): Hen {
+/** The desks on either side of this one, in the same row of four. */
+export function beside(desk: number): number[] {
+  if (desk < 0) return [];
+  const row = Math.floor(desk / 4);
+  return [desk - 1, desk + 1].filter((d) => d >= 0 && Math.floor(d / 4) === row);
+}
+
+function newHen(id: number, name: string, trait: TraitId | null, desk: number, from: number): Hen {
   return {
-    id: serial,
-    name: nameFor(serial),
+    id,
+    name,
     rank: 0,
     dawnRank: -1,
     desk,
@@ -611,6 +1157,9 @@ function newHen(serial: number, desk: number): Hen {
     pokeWait: 0,
     laid: 0,
     days: 0,
+    trait,
+    keeps: null,
+    from,
   };
 }
 

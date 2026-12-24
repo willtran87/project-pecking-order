@@ -4,7 +4,8 @@
 import "@fontsource/caprasimo";
 import "@fontsource/barlow-semi-condensed/600.css";
 import * as THREE from "three";
-import { HEN_COLORS } from "../../src/scene/flock.ts";
+import { WHEELS, WHEEL_RADIUS } from "../../src/scene/farmer.ts";
+import { HEN_COLORS, WEARS, hatted } from "../../src/scene/flock.ts";
 import { FINISH, Kit } from "../../src/scene/kit.ts";
 import { picture } from "../../src/scene/office.ts";
 import { posterArt, starArt } from "../../src/scene/paint.ts";
@@ -55,15 +56,27 @@ async function take(): Promise<Record<string, string>> {
     return hen;
   };
 
-  // The newest hen has no comb yet, and there is no room for one under a top hat.
-  const wears = [["acc_lanyard"], ["hen_comb", "acc_visor"], ["hen_comb", "acc_glasses"], ["hen_comb", "acc_headset"], ["hen_comb", "acc_tie"], ["acc_tophat"]];
-  for (const [rank, extras] of wears.entries()) shoot(`rank-${rank}`, bird(HEN_COLORS[rank]!, ...extras));
+  // The newest hen has no comb yet, and there is no room for one under a hat.
+  for (const [rank, extras] of WEARS.entries()) shoot(`rank-${rank}`, bird(HEN_COLORS[rank]!, ...(rank === 0 || hatted(rank) ? [] : ["hen_comb"]), ...extras));
   shoot("rooster", bird("#93401f", "hen_comb", "acc_tie", "rooster_tail"));
   shoot("farmer", group(...["body", "trim", "head", "arm_l", "arm_r", "leg_l", "leg_r"].map((part) => `farmer_${part}`)));
   const golden = group("egg");
   repaint(golden.children[0]!, FINISH.gloss, "#ffc02e");
   shoot("golden", golden);
   shoot("lease", group("desk", "monitor", "chair", "nest"));
+  const pass = bird(HEN_COLORS[0], "acc_lanyard");
+  pass.rotation.y = -2.2;
+  shoot("pass", pass);
+  shoot("manager", group("manager_bell"));
+  shoot("move", group("files"));
+  const truck = group("truck", "truck_lights");
+  for (const [x, z] of WHEELS) {
+    const wheel = kit.make("truck_wheel", false);
+    wheel.position.set(x, WHEEL_RADIUS, z);
+    truck.add(wheel);
+  }
+  truck.rotation.y = -0.5;
+  shoot("truck", truck);
   for (const { id } of ASSETS) {
     const asset = group(`asset_${id}`);
     if (id === "poster") asset.add(picture(posterArt(), 1.42, 1.76, 0, 1.75, 0.062));
