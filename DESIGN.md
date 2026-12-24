@@ -44,6 +44,9 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **Nothing in the shop moves under a hand.** Rows change places only when no pointer, finger or keyboard focus is on them, or a second tap would buy something else. `ui/order.ts` has the rule.
 - **Hens are people.** Whoever has just been hired or promoted has her name over her for two seconds. Records names the best layer and the one who has been there longest.
 - **Records measures days against their targets.** Targets grow a thousandfold in a month, so the chart shows how full the tank was at 5:00 and never plain eggs.
+- **The red ring is what he wants.** One is round the tank. When he is short, one hangs over every hen picked for him, and goes with her to the truck. Hens can be picked at their desks as well as in the list. The opening film has no rings, because nobody chooses there.
+- **The hens leave in single file,** all at one pace and nearest first, so that they do not walk through each other. Only a very big payment, near thirty hens, still bunches up. The camera starts at their desks and goes out with them. The film's walk past Mabel uses the same rule.
+- **What needs no decision takes less room.** In the shop, things already in the office and promotions with nobody to promote are half height. Tapping something you own shows it to you.
 - **A met target goes round the room.** Every hen hops in turn as the farmer drives off. With reduced motion they stay in their seats.
 
 ## Sound

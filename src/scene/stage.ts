@@ -266,9 +266,19 @@ export class Stage {
     this.resize();
   }
 
-  /** How much further back to stand when the space left by the HUD is narrow. */
+  /** Width over height of the picture, the space the HUD leaves. */
+  get shape(): number {
+    return (innerWidth - this.inset.right) / Math.max(1, innerHeight - this.inset.bottom);
+  }
+
+  /** True when the panel is under the picture, as on a phone held upright. */
+  get stacked(): boolean {
+    return this.inset.bottom > 0;
+  }
+
+  /** How much further back to stand when the picture is narrow. */
   private get narrow(): number {
-    return Math.max(1, 1.25 / ((innerWidth - this.inset.right) / Math.max(1, innerHeight - this.inset.bottom)));
+    return Math.max(1, 1.25 / this.shape);
   }
 
   /** Tell the stage how long the last frame took, so it can go easy on a slow machine. */

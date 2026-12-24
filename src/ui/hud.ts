@@ -2,12 +2,14 @@
 // jumps under a pointer or loses keyboard focus.
 
 import * as B from "../sim/balance.ts";
-import type { DayRecord, Game, GameEvent, PayStyle } from "../sim/game.ts";
+import type { DayRecord, Game, GameEvent, PayStyle, Visit } from "../sim/game.ts";
 import { eggs, offers, outlook, rate, type Offer } from "../sim/offers.ts";
 import { byUse, heldStill } from "./order.ts";
 
 export interface HudActions {
   buy(offer: Offer): void;
+  /** Show something the office already has. */
+  look(id: B.AssetId): void;
   wakeOne(): void;
   answerPhone(): void;
   catchGolden(): void;
@@ -57,6 +59,9 @@ export class Hud {
   private rows = new Map<string, Row>();
   private seen = new Set<string>();
   private chosen = new Set<number>();
+  private boxes = new Map<number, HTMLInputElement>();
+  /** The hen under the pointer or the focus in the farmer's list. */
+  pointed: number | null = null;
   private visitKey = "";
   private toastTimer = 0;
   /** What the big number reads. It rolls to the truth instead of jumping. */
@@ -194,12 +199,13 @@ export class Hud {
     };
     const again = () => {
       hold = window.setTimeout(() => {
-        if (root.getAttribute("aria-disabled") === "true") return stop();
+        if (root.getAttribute("aria-disabled") === "true" || row.offer.price === null) return stop();
         buy();
         again();
       }, 130);
     };
     const buy = () => {
+      if (row.offer.price === null) return row.offer.asset && this.actions.look(row.offer.asset);
       const before = this.game.state.eggs;
       this.actions.buy(row.offer);
       if (this.game.state.eggs < before) replay(root, "bought");
@@ -241,6 +247,10 @@ export class Hud {
         this.rows.set(offer.key, row);
       }
       if (this.panel.children[i] !== row.root) this.panel.insertBefore(row.root, this.panel.children[i] ?? null);
+      // It gets shorter for the same reasons it sinks, and so not under a hand either.
+      if (!busy || !row.root.isConnected || row.root.dataset.size === undefined) {
+        row.root.dataset.size = offer.price === null || offer.blocked ? "small" : "full";
+      }
       this.fillRow(row, offer);
     });
     for (const [key, row] of this.rows) {
@@ -266,7 +276,8 @@ export class Hud {
     const sold = offer.price === null;
     const canBuy = this.affordable(offer);
     if (canBuy && row.root.getAttribute("aria-disabled") === "true") replay(row.root, "fresh");
-    row.root.setAttribute("aria-disabled", String(!canBuy));
+    // What is here already can still be looked at.
+    row.root.setAttribute("aria-disabled", String(!canBuy && !(sold && offer.asset && !s.visit)));
     row.root.classList.toggle("sold", sold);
     say(row.price, sold ? (offer.asset ? "In the office" : offer.key === "lease" ? "All open" : "All hired") : eggs(offer.price!));
     row.price.style.setProperty("--have", sold ? "0" : String(Math.min(1, s.eggs / offer.price!)));
@@ -408,13 +419,14 @@ export class Hud {
     this.gauge.setAttribute("aria-label", `${eggs(towards)} of ${eggs(quota)} eggs`);
     const box = $(".target");
     box.dataset.mood = s.visit ? "visit" : held >= quota ? "ready" : spare >= 0 ? "pace" : "short";
-    if (s.visit) say(this.pace, s.visit.shortfall > 0 ? `The farmer is ${eggs(s.visit.shortfall)} short` : "The farmer has his eggs");
+    if (s.visit) say(this.pace, settled(s.visit));
     else if (held >= quota) say(this.pace, `Ready. ${eggs(held - quota)} spare, laying ${rate(this.game.rate)}`);
     else if (spare >= 0) say(this.pace, `On pace for ${eggs(projected)}, laying ${rate(this.game.rate)}`);
     else say(this.pace, `On pace to be ${eggs(Math.max(1, -spare))} short`);
 
     const extras: string[] = [];
-    if (s.streak > 0) extras.push(`${s.streak}-day streak: hens lay ${Math.round(this.game.streakBonus * 100)}% more`);
+    // Short today, so it is over. No need to go on about it.
+    if (s.streak > 0 && !s.visit?.shortfall) extras.push(`${s.streak}-day streak: hens lay ${Math.round(this.game.streakBonus * 100)}% more`);
     if (s.overtime >= 1) extras.push(`${eggs(s.overtime)} overtime eggs arrive after the farmer's visit`);
     this.overtime.hidden = extras.length === 0;
     say(this.overtime, extras.join(". "));
@@ -457,6 +469,8 @@ export class Hud {
     if (key !== this.visitKey) {
       this.visitKey = key;
       this.visit.hidden = true;
+      this.pointed = null;
+      this.boxes.clear();
       if (v?.stage === "choose") this.askWho();
       if (v?.stage === "leave") this.farewell();
     }
@@ -476,7 +490,7 @@ export class Hud {
     const help = el("p", "", "Each hen covers what she lays in half a day. Juniors are cheap to replace. Seniors keep your desks full.");
     const presets = el("div", "presets");
     const list = el("ul", "line");
-    const boxes = new Map<number, HTMLInputElement>();
+    const { boxes } = this;
     const line = [...g.state.hens].sort((a, b) => a.rank - b.rank || a.id - b.id);
     for (const hen of line) {
       const li = el("li");
@@ -497,6 +511,10 @@ export class Hud {
       who.append(el("b", "", hen.name), el("span", "", `${B.RANKS[hen.rank]!.name}, ${hen.days} ${hen.days === 1 ? "day" : "days"} here`));
       label.append(box, img, who, el("span", "covers", covers > 0 ? eggs(covers) : "New today, covers 0"));
       li.append(label);
+      label.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && (this.pointed = hen.id));
+      label.addEventListener("pointerleave", () => (this.pointed = null));
+      box.addEventListener("focus", () => box.matches(":focus-visible") && (this.pointed = hen.id));
+      box.addEventListener("blur", () => (this.pointed = null));
       list.append(li);
     }
     const foot = el("div", "foot");
@@ -539,6 +557,14 @@ export class Hud {
     };
     choose("juniors");
     go.focus({ preventScroll: true });
+  }
+
+  /** She was tapped at her desk instead of in the list. */
+  toggle(id: number): void {
+    const box = this.boxes.get(id);
+    if (!box) return;
+    box.click();
+    box.closest("li")!.scrollIntoView({ block: "nearest" });
   }
 
   private farewell(): void {
@@ -617,6 +643,13 @@ export class Hud {
     const x = Math.min(Math.max(at.x, half), width - half);
     this.tag.style.transform = `translate(${Math.round(x)}px, ${Math.round(at.y)}px) translate(-50%, -100%)`;
   }
+}
+
+/** Where things stand with the farmer. */
+function settled(v: Visit): string {
+  if (v.shortfall === 0) return "The farmer has his eggs";
+  if (v.taken.length === 0) return `The farmer is ${eggs(v.shortfall)} short`;
+  return `He takes ${v.taken.length === 1 ? v.taken[0]!.name : `${v.taken.length} hens`} instead`;
 }
 
 export function clockTime(left: number): string {
