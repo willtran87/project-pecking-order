@@ -27,6 +27,10 @@ Eggs buy growth, and eggs pay the farmer. Everything else exists to make that ch
 
 ## Look
 
+| 11:25 | 4:45 |
+|---|---|
+| ![The office in cool morning light](media/office.jpg) | ![The office under a red sunset, with its lamps on and the truck arriving](media/evening.jpg) |
+
 A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and glass, with muted cubicle fabric, soft bevels and rounded birds.
 
 - **The farmer is the only farm thing in the building.** Red, straw and denim are his: the hat, the truck, the target ring, the phone he rings on, the chair kept for him. Keep the company cool and grey so that he always looks wrong in it.
@@ -71,6 +75,8 @@ Plain and slightly too calm. The company never says anything bad has happened. T
 
 ## Title screen and menus
 
+![The title screen](media/title.jpg)
+
 The title screen is the player's own office, at its own time of day, seen from the street. Before the first office it is yesterday's. Hens type and lay for show, but nothing is earned and the clock stands still. `scene/front.ts` has the camera.
 
 - **Every menu is the lobby directory.** White letters on black felt in an aluminium frame, with what you get on the right. The yolk egg marks the line you are on. `ui/menu.ts` is the board, and `ui/pages.ts` is what is written on it. Add a page there before you invent another kind of panel.
@@ -81,6 +87,10 @@ The title screen is the player's own office, at its own time of day, seen from t
 ## Cold open
 
 New players, and anyone who opens a new office, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the tank, the sign counts down, the farmer comes at 5:00, and he takes hens for what is missing.
+
+| Seven hens file past her desk | Seven desks, seven boxes, one screen still on |
+|---|---|
+| ![Mabel watching from her desk as the farmer points the others to his truck](media/opening.jpg) | ![The office at night, with Mabel the only hen left](media/boxes.jpg) |
 
 - **The tubes are struck for shots 9 and 10,** where the camera stands behind the desks and they would cross the farmer.
 - **It is the real game.** `sim/yesterday.ts` sets up an ordinary `Game`, and the rules decide who goes. Mabel is left because a hen hired that day covers nothing. `tests/yesterday.test.ts` fails if a balance change breaks that.

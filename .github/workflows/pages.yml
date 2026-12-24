@@ -1,7 +1,6 @@
 name: Deploy Pages
 
-# Runs by hand only. The live site still serves the last Godot build until
-# someone starts this, and then it serves the new game instead.
+# Runs by hand only, so merging never changes the live site by itself.
 
 on:
   workflow_dispatch:
