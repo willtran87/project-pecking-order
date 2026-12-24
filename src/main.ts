@@ -175,6 +175,13 @@ async function boot(): Promise<void> {
       last = performance.now();
     }
   });
+  // The browser took the graphics card away and gave it back. The floors and signs
+  // were drawn on canvases that went with it, so open the office again from the save.
+  canvas.addEventListener("webglcontextrestored", () => {
+    if (!leaving && playing) store.save(game);
+    leaving = true;
+    location.reload();
+  });
   addEventListener("pagehide", () => {
     if (!leaving && playing) store.save(game);
   });
@@ -228,6 +235,7 @@ async function boot(): Promise<void> {
     // Shorter hitches still count in full, so a slow machine keeps real time.
     tick(gap > AWAY_MIN_SECONDS ? 0 : gap);
     stage.render();
+    if (!document.hidden) stage.pace(gap);
   });
 
   if (import.meta.env.DEV) {
