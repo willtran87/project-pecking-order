@@ -8,7 +8,7 @@
     <title>Pecking Order</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   </head>
-  <body>
+  <body class="film">
     <main><canvas id="stage" role="img" aria-label="Your office. Tap a hen to hurry an egg, drag to look around."></canvas></main>
 
     <header class="workday" aria-hidden="true">
@@ -32,35 +32,48 @@
 
     <aside class="shop" aria-label="Office supplies">
       <div class="stripes" aria-hidden="true"></div>
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="tab-flock" aria-controls="panel" data-tab="flock">Flock</button>
-        <button type="button" role="tab" id="tab-office" aria-controls="panel" data-tab="office">Office</button>
-        <button type="button" role="tab" id="tab-records" aria-controls="panel" data-tab="records">Records</button>
+      <div class="topline">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-flock" aria-controls="panel" data-tab="flock">Flock</button>
+          <button type="button" role="tab" id="tab-office" aria-controls="panel" data-tab="office">Office</button>
+          <button type="button" role="tab" id="tab-records" aria-controls="panel" data-tab="records">Records</button>
+        </div>
+        <button type="button" class="pause" aria-label="Pause and menu" title="Pause and menu (Esc)"><span></span></button>
       </div>
       <div class="panel" id="panel" role="tabpanel" tabindex="-1"></div>
     </aside>
 
     <section class="visit" role="dialog" aria-labelledby="visit-title" hidden></section>
+    <div class="morning" aria-hidden="true" hidden><span class="sheet"><b></b><i></i><small></small></span></div>
     <div class="tag" hidden></div>
     <div class="floaters" aria-hidden="true"></div>
     <p class="toast" role="status" aria-live="polite"></p>
 
     <button type="button" class="start" hidden>Tap Mabel to start the day</button>
 
-    <!-- The cold open. Its story has no words, so the gate tells it to screen readers. -->
-    <section class="gate" role="dialog" aria-label="Pecking Order" aria-describedby="gate-about" hidden>
-      <div class="unseen" id="gate-about">
-        <p>You run a downtown office full of chickens. They all belong to a farmer.</p>
-        <p>Every day at 5:00 he drives in to collect his eggs. If you are short, he makes up the difference in chickens. Yesterday he took everyone but Mabel.</p>
-      </div>
-      <button type="button" class="open" disabled>Setting out the desks</button>
-    </section>
     <div class="title" hidden>
-      <h1>Pecking<br />Order</h1>
+      <p class="brand">Pecking<br />Order</p>
       <div class="stripes"></div>
     </div>
     <button type="button" class="skip" hidden>Skip</button>
     <p class="unseen aside" role="status"></p>
+
+    <!-- The title screen and the pause menu. It is on the page from the start, over the loading. -->
+    <section class="menu" data-at="title" role="dialog" aria-modal="true" aria-labelledby="menu-name" aria-describedby="menu-about">
+      <h1 class="brand" id="menu-name">Pecking<br />Order</h1>
+      <div class="board">
+        <h2 class="head" id="menu-head" hidden></h2>
+        <p class="say" hidden></p>
+        <div class="entries"><p class="entry loading" role="status">Setting out the desks</p></div>
+      </div>
+      <!-- The opening has no words, so this tells its story to screen readers. -->
+      <div class="unseen" id="menu-about">
+        <p>You run a downtown office full of chickens. They all belong to a farmer.</p>
+        <p>Every day at 5:00 he drives in to collect his eggs. If you are short, he makes up the difference in chickens.</p>
+      </div>
+      <div class="stripes" aria-hidden="true"></div>
+    </section>
+    <div class="dark" aria-hidden="true"></div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
