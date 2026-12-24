@@ -1,14 +1,19 @@
 // Where everything stands. North is -Z, the road runs along +Z, and the camera
-// looks in from the south-east, so the barn has walls only on the north and west.
+// looks in from the south-east, so the office has walls only on the north and west.
+//
+// One unit is 70 cm. Desks are cut down for hens; Dale, the street and the
+// building are life size. Sizes are set at the top of blender/build_kit.py.
 
 import { Vector3 } from "three";
 import { DESKS_PER_POD, type AssetId } from "../sim/balance.ts";
 
 export const TILE_W = 9.4;
 export const TILE_D = 6.6;
-export const BARN = { west: -14.7, east: 14.7, north: -9, south: 8.5 } as const;
+export const PLAN = { west: -14.7, east: 14.7, north: -9, south: 8.5 } as const;
+/** The pavement the building stands on, out to the kerbs. */
+export const BLOCK = { west: -20, east: 20, north: -13.6 } as const;
 
-/** Departments open from the middle outwards, nearest the road first. */
+/** Departments open from the middle outwards, nearest the street first. */
 const PODS: readonly [number, number][] = [
   [0, 4.7],
   [0, -1.9],
@@ -19,12 +24,12 @@ const PODS: readonly [number, number][] = [
 ];
 
 export const POD_COLORS = [
-  { panel: "#5E9C98", carpet: "#3C5F63" },
-  { panel: "#E0A23A", carpet: "#66703C" },
-  { panel: "#D9774A", carpet: "#7A4A38" },
-  { panel: "#93A85A", carpet: "#55613A" },
-  { panel: "#D58F96", carpet: "#75505A" },
-  { panel: "#7D9CC4", carpet: "#42546F" },
+  { panel: "#5F9AA0", carpet: "#3B6068" },
+  { panel: "#B08799", carpet: "#6A4F5E" },
+  { panel: "#7391BC", carpet: "#445878" },
+  { panel: "#8DA384", carpet: "#51654F" },
+  { panel: "#C2A878", carpet: "#6F6350" },
+  { panel: "#8F84A6", carpet: "#564E69" },
 ] as const;
 
 export function podCenter(pod: number): { x: number; z: number } {
@@ -44,10 +49,18 @@ export const HOPPER = { x: -6.4, z: 11.0, radius: 1.16, floor: 1.13, top: 4.25 }
 /** How full the hopper is, 0..1, when it holds exactly the target. */
 export const HOPPER_LINE = 0.72;
 
-export const ROAD_Z = 14.6;
-export const TRUCK_PARK_X = 1.6;
-export const TRUCK_REAR = { x: TRUCK_PARK_X - 3.4, z: ROAD_Z } as const;
-export const TRUCK_DOOR = { x: TRUCK_PARK_X + 0.2, z: ROAD_Z - 1.9 } as const;
+/** Dale's lane. The street runs from KERB_Z to FAR_KERB_Z with its line at LANE_Z:
+ *  two lanes of 3 m, and room to park on the far side. */
+export const ROAD_Z = 14.7;
+export const ROAD_Y = -0.06;
+export const KERB_Z = 12.95;
+export const LANE_Z = 17.3;
+export const FAR_KERB_Z = 24.3;
+/** Side streets: one lane, and cars parked along one kerb. */
+export const SIDE_STREET = 8.6;
+export const TRUCK_PARK_X = 2.2;
+export const TRUCK_REAR = { x: TRUCK_PARK_X - 4.3, z: ROAD_Z } as const;
+export const TRUCK_DOOR = { x: TRUCK_PARK_X + 0.3, z: ROAD_Z - 2.1 } as const;
 export const COUNT_SPOT = { x: -3.9, z: 12.0 } as const;
 export const CHOOSE_SPOT = { x: 0.6, z: 10.2 } as const;
 

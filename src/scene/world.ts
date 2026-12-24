@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { DAY_SECONDS, DESKS_PER_POD, VISIT } from "../sim/balance.ts";
 import type { Game, GameEvent, Hen } from "../sim/game.ts";
 import { eggs as eggText } from "../sim/offers.ts";
+import { City } from "./city.ts";
 import { Bits, Eggs } from "./effects.ts";
 import { Farmer, TRUCK_SEEN } from "./farmer.ts";
 import { Flock, HEN_COLORS, type Bird } from "./flock.ts";
@@ -11,6 +12,7 @@ import { FINISH, type Kit } from "./kit.ts";
 import { DOOR, HOPPER, HOPPER_LINE, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
 import { Office, setGlow, type DeskLook } from "./office.ts";
 import type { Stage } from "./stage.ts";
+import { Tubes } from "./tubes.ts";
 
 export type Target =
   | { kind: "hen"; id: number }
@@ -23,9 +25,11 @@ export class World {
   readonly flock: Flock;
   readonly office: Office;
   readonly eggs: Eggs;
+  readonly tubes: Tubes;
   readonly farmer: Farmer;
   /** Set during the cold open, which keeps its own time and its own sign. */
   film: { hour: number; sign?: readonly [string, string] } | null = null;
+  private city: City;
   private bits = new Bits();
   private stage: Stage;
   private game: Game;
@@ -37,11 +41,13 @@ export class World {
   constructor(stage: Stage, kit: Kit, game: Game) {
     this.stage = stage;
     this.game = game;
+    this.city = new City(kit);
     this.office = new Office(kit);
     this.flock = new Flock(kit);
     this.eggs = new Eggs(kit);
+    this.tubes = new Tubes(kit);
     this.farmer = new Farmer(kit);
-    stage.scene.add(this.office.root, this.flock.root, this.eggs.batch, this.bits.root, this.farmer.root);
+    stage.scene.add(this.city.root, this.office.root, this.flock.root, this.eggs.batch, this.tubes.root, this.bits.root, this.farmer.root);
     this.reset(game);
   }
 
@@ -56,6 +62,7 @@ export class World {
     this.farmer.cue = null;
     this.office.vacated.clear();
     this.office.setPods(s.pods, false);
+    this.tubes.setPods(s.pods, false);
     for (const id of Object.keys(s.assets)) this.office.addAsset(id as keyof typeof s.assets, false);
     for (const hen of s.hens) this.flock.add(hen.id, hen.rank, hen.desk, false).asleep = hen.nap > 0;
     s.roosters.forEach((has, pod) => has && this.flock.addRooster(pod));
@@ -65,8 +72,8 @@ export class World {
   private frame(): void {
     const { pods, assets } = this.game.state;
     // Start close on the first eight desks; step back as there is more to see.
-    if (pods === 1 && Object.keys(assets).length === 0) this.stage.setHome(-2.3, 6.4, 32);
-    else if (pods <= 2 && !assets.nest) this.stage.setHome(-5.6, 1.6, 40);
+    if (pods === 1 && Object.keys(assets).length === 0) this.stage.setHome(-3.4, 2.7, 39);
+    else if (pods <= 2 && !assets.nest) this.stage.setHome(-5.4, 1.4, 42);
     else if (pods <= 4 && !assets.nest && !assets.mainframe && !assets.wall) this.stage.setHome(-6.4, 1.2, 45);
     else this.stage.setHome(-0.2, -0.4, 57);
   }
@@ -76,10 +83,11 @@ export class World {
     switch (e.type) {
       case "lay": {
         const bird = this.flock.birds.get(e.hen);
-        if (!bird) return;
+        const hen = this.game.hen(e.hen);
+        if (!bird || !hen) return;
         this.flock.bump(e.hen, e.poked);
         const at = this.flock.headOf(bird, TMP).clone();
-        this.eggs.fly(at.setY(at.y - 0.2), this.eggs.mouth);
+        this.eggs.send(at.setY(at.y - 0.2), this.tubes.entry(hen.desk));
         if (e.poked) this.bits.burst(at, HEN_COLORS[bird.rank]!, 5);
         return;
       }
@@ -108,13 +116,14 @@ export class World {
       }
       case "lease": {
         this.office.setPods(s.pods, true);
+        this.tubes.setPods(s.pods, true);
         this.frame();
         const c = podCenter(e.pod);
         for (let i = 0; i < DESKS_PER_POD; i++) {
           const p = seat(e.pod * DESKS_PER_POD + i);
-          this.after(0.42 + i * 0.07, () => this.bits.burst(new THREE.Vector3(p.x, 0.1, p.z + 0.6), "#d8c6a0", 6, false));
+          this.after(0.42 + i * 0.07, () => this.bits.burst(new THREE.Vector3(p.x, 0.1, p.z + 0.6), "#cfd6d8", 6, false));
         }
-        this.bits.burst(new THREE.Vector3(c.x, 0.4, c.z), "#e2bd62", 24);
+        this.bits.burst(new THREE.Vector3(c.x, 0.4, c.z), "#f4f5f1", 24);
         return;
       }
       case "rooster":
@@ -130,7 +139,7 @@ export class World {
           this.stage.setShot({ x: at.x, z: at.z + 2.5, distance: 27 });
           this.after(1.8, () => !this.game.state.visit && this.stage.setShot(null));
         }
-        this.after(0.25, () => this.bits.burst(this.office.assetPosition(e.id, 0.15), "#d8c6a0", 14, false));
+        this.after(0.25, () => this.bits.burst(this.office.assetPosition(e.id, 0.15), "#cfd6d8", 14, false));
         return;
       case "golden": {
         const c = podCenter(Math.floor(Math.random() * s.pods));
@@ -145,7 +154,7 @@ export class World {
         this.eggs.golden = null;
         if (!at) return;
         this.bits.burst(at.clone().setY(0.6), "#ffc02e", 22);
-        for (let i = 0; i < 12; i++) this.after(i * 0.05, () => this.eggs.fly(at.clone().setY(0.5), this.eggs.mouth, { golden: true }));
+        for (let i = 0; i < 12; i++) this.after(i * 0.05, () => this.eggs.send(at.clone().setY(0.5), this.tubes.nearest(at), { golden: true }));
         return;
       }
       case "visit":
@@ -156,8 +165,11 @@ export class World {
         this.eggs.loaded = 0;
         this.stage.setShot(null);
         if (e.overtime > 0) {
+          // The night shift's work, left at the desks.
           for (let i = 0; i < 26; i++) {
-            this.after(0.3 + i * 0.05, () => this.eggs.fly(new THREE.Vector3(-13.5 + (i % 5), 2, -2), this.eggs.mouth, { height: 6 }));
+            const hen = s.hens[(i * 5) % s.hens.length]!;
+            const desk = seat(hen.desk);
+            this.after(0.3 + i * 0.06, () => this.eggs.send(new THREE.Vector3(desk.x, 0.8, desk.z + 0.7), this.tubes.entry(hen.desk)));
           }
         }
         return;
@@ -176,7 +188,7 @@ export class World {
       const n = Math.min(30, Math.ceil((v.paid / v.quota) * 30));
       for (let i = 0; i < n; i++) {
         this.after((i * (VISIT.count - 0.9)) / 30, () => {
-          const to = new THREE.Vector3(TRUCK_PARK_X - 1.6 + Math.sin(i * 9) * 0.8, 1.3, ROAD_Z + Math.cos(i * 5) * 0.5);
+          const to = new THREE.Vector3(TRUCK_PARK_X - 2.1 + Math.sin(i * 9), 1.65, ROAD_Z + Math.cos(i * 5) * 0.65);
           this.eggs.fly(this.eggs.mouth.setY(HOPPER.floor + 1), to, { seconds: 0.7, height: 2.4 });
           this.after(0.7, () => this.eggs.loaded++);
         });
@@ -199,11 +211,11 @@ export class World {
       this.office.vacated.add(hen.desk);
       const truck = [new THREE.Vector3(TRUCK_REAR.x - 0.9, 0, 12.4), new THREE.Vector3(TRUCK_REAR.x, 0, TRUCK_REAR.z)];
       this.flock.march(bird, hen.desk, truck, seconds - 0.7, i * gap, () => {
-        const slot = { x: -0.85 - (i % 5) * 0.4, y: 1.08 + Math.floor(i / 15) * 0.55, z: ((Math.floor(i / 5) % 3) - 1) * 0.55 };
+        const slot = { x: -1.1 - (i % 5) * 0.52, y: 1.41 + Math.floor(i / 15) * 0.55, z: ((Math.floor(i / 5) % 3) - 1) * 0.72 };
         this.riders.push({ bird, ...slot });
         bird.yaw = -Math.PI / 2 + Math.sin(i * 4) * 0.8;
         bird.hopV = 2.4;
-        this.bits.burst(new THREE.Vector3(TRUCK_PARK_X + slot.x, 1.7, ROAD_Z), HEN_COLORS[bird.rank]!, 9);
+        this.bits.burst(new THREE.Vector3(TRUCK_PARK_X + slot.x, 2.1, ROAD_Z), HEN_COLORS[bird.rank]!, 9);
       });
     });
   }
@@ -222,6 +234,7 @@ export class World {
     const hour = this.film ? this.film.hour : s.visit ? (s.visit.stage === "arrive" ? 1.06 : 1.25) : 1 - s.clock / DAY_SECONDS;
     this.stage.update(dt, hour);
     setGlow(0.75 + this.stage.lamps * 0.5);
+    this.city.update(this.stage.lamps, this.film !== null);
 
     const looks: DeskLook[] = [];
     for (const hen of s.hens) looks[hen.desk] = { screen: s.visit ? "off" : hen.nap > 0 ? "nap" : "on" };
@@ -244,6 +257,7 @@ export class World {
     for (const r of this.riders) r.bird.pos.set(truck.x + r.x, truck.y + r.y, truck.z + r.z);
     this.flock.update(dt);
 
+    this.tubes.update(dt);
     this.eggs.update(dt, (s.eggs / Math.max(1, s.visit?.quota ?? s.quota)) * HOPPER_LINE, this.farmer.truck);
     if ((this.snoreWait -= dt) <= 0) {
       this.snoreWait = 0.75;
@@ -295,7 +309,7 @@ export class World {
     const scene = new THREE.Scene();
     const sun = new THREE.DirectionalLight("#fff4e0", 4.2);
     sun.position.set(3, 5, 5);
-    scene.add(sun, new THREE.HemisphereLight("#ffffff", "#d9cba6", 3.4));
+    scene.add(sun, new THREE.HemisphereLight("#ffffff", "#cbd6db", 3.4));
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
     const box = new THREE.Box3();
     const out = new Map<string, string>();

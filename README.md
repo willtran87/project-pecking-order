@@ -1,6 +1,6 @@
 # Pecking Order
 
-An idle game about running an office full of chickens. Hens lay eggs at their desks all day. At 5:00 the farmer, Dale, drives up to collect. If the hopper is short, you make up the difference in chickens.
+An idle game about running a downtown office full of chickens. Hens lay eggs at their desks all day. At 5:00 the farmer, Dale, drives in to collect. If you are short, you make up the difference in chickens.
 
 Built with [three.js](https://threejs.org) and [Blender](https://www.blender.org). This is a prototype.
 
@@ -29,7 +29,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 
 New players first watch a 50 second opening: Mabel's first day, and everyone else's last. It can be skipped at any point.
 
-- **Eggs are both your money and your debt.** Spend them on hens, promotions, departments and equipment. Whatever is left in the hopper at 5:00 has to cover Dale's target.
+- **Eggs are both your money and your debt.** Spend them on hens, promotions, departments and equipment. Whatever is left in the egg tank at 5:00 has to cover Dale's target.
 - **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you.
 - **Falling short costs hens.** You choose who goes: many juniors, or a few seniors. Dale always leaves you one.
 - **Meeting the target raises the next one.** It also builds a streak that makes everyone lay more.

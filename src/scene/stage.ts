@@ -18,12 +18,12 @@ interface Light {
 
 // 0 = 9:00, 1 = 5:00, 1.25 = while Dale is here.
 const DAY: Light[] = [
-  { at: 0.0, sun: "#ffd3a1", power: 2.5, sky: "#cfe4ee", ground: "#8f8a62", fill: 1.35, haze: "#cddcc8", from: [0.85, 0.62, 0.5], lamps: 0.15 },
-  { at: 0.35, sun: "#fff3dd", power: 3.2, sky: "#d3ebf7", ground: "#97935f", fill: 1.5, haze: "#c9deca", from: [0.35, 1.0, 0.55], lamps: 0 },
-  { at: 0.68, sun: "#ffd489", power: 3.1, sky: "#e9e2c4", ground: "#93844f", fill: 1.3, haze: "#e2d3a0", from: [-0.45, 0.68, 0.62], lamps: 0.15 },
-  { at: 0.9, sun: "#ff9148", power: 2.7, sky: "#e0a487", ground: "#6d4f45", fill: 1.0, haze: "#d98f63", from: [-0.72, 0.38, 0.6], lamps: 0.7 },
-  { at: 1.0, sun: "#ff5a2e", power: 2.2, sky: "#a8637a", ground: "#4d3340", fill: 0.9, haze: "#a34f4c", from: [-0.78, 0.27, 0.58], lamps: 1 },
-  { at: 1.25, sun: "#a57fc0", power: 1.15, sky: "#6e68a6", ground: "#39324f", fill: 1.2, haze: "#3a3357", from: [-0.6, 0.55, 0.6], lamps: 1.25 },
+  { at: 0.0, sun: "#ffdcb4", power: 2.5, sky: "#d3e6f2", ground: "#8d9296", fill: 1.35, haze: "#ccdde6", from: [0.85, 0.62, 0.5], lamps: 0.15 },
+  { at: 0.35, sun: "#fff5e4", power: 3.1, sky: "#d6eaf7", ground: "#969b9d", fill: 1.5, haze: "#c6dcea", from: [0.35, 1.0, 0.55], lamps: 0 },
+  { at: 0.68, sun: "#ffdb9c", power: 3.0, sky: "#e4e3d8", ground: "#8f8c86", fill: 1.3, haze: "#dcd9c8", from: [-0.45, 0.68, 0.62], lamps: 0.15 },
+  { at: 0.9, sun: "#ff9a55", power: 2.7, sky: "#dca792", ground: "#6a5f62", fill: 1.0, haze: "#dba07f", from: [-0.72, 0.38, 0.6], lamps: 0.7 },
+  { at: 1.0, sun: "#ff6436", power: 2.2, sky: "#a26a86", ground: "#4a3f4f", fill: 0.9, haze: "#a95f62", from: [-0.78, 0.27, 0.58], lamps: 1 },
+  { at: 1.25, sun: "#9a8fd0", power: 1.1, sky: "#6a70b0", ground: "#363a55", fill: 1.2, haze: "#343a5e", from: [-0.6, 0.55, 0.6], lamps: 1.25 },
 ];
 
 /** A film camera. Unlike the player's view it can be anywhere, looking anywhere. */
@@ -54,7 +54,7 @@ export class Stage {
 
   private sun = new THREE.DirectionalLight("#fff", 3);
   private sky = new THREE.HemisphereLight("#fff", "#888", 1);
-  private fog = new THREE.Fog("#cddcc8", 60, 150);
+  private fog = new THREE.Fog("#ccdde6", 60, 150);
   private hour = 0;
 
   private home = { x: 0, z: 6, distance: 34 };
