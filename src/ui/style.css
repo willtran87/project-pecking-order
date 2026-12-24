@@ -12,7 +12,11 @@
   --ink: #16242c;
   --good: #a5e3c4;
   --bad: #ffc1a3;
-  --shop: 372px;
+  --yolk-lit: #ffd166;
+  --yolk-deep: #c98a12;
+  --lift: 0 1px 0 rgb(255 255 255 / 0.13) inset, 0 10px 26px -8px rgb(9 24 32 / 0.55), 0 2px 5px rgb(9 24 32 / 0.25);
+  --egg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M10 1c4.600 0 8 7.400 8 13a8 8 0 0 1-16 0C2 8.400 5.400 1 10 1z' fill='%23fff'/%3E%3C/svg%3E");
+  --shop: 380px;
   --road: 46px;
   color-scheme: dark;
 }
@@ -94,8 +98,9 @@ h2,
   inset: 0 var(--shop) auto 0;
   height: var(--road);
   padding: 0 34px;
-  background: #434c53;
-  border-bottom: 4px solid #aab2b4;
+  background: linear-gradient(#3b444b, #4b555c);
+  border-bottom: 4px solid #b9c1c2;
+  box-shadow: 0 6px 18px -6px rgb(9 24 32 / 0.5);
   color: var(--paper);
   pointer-events: none;
 }
@@ -115,8 +120,23 @@ h2,
   font-size: 17px;
 }
 
+/* Hours gone by fade, and the one we are in stands out. */
+.hours li {
+  color: #c9d2d5;
+  transition: color 0.4s, opacity 0.4s;
+}
+
+.hours li.past {
+  opacity: 0.6;
+}
+
+.hours li.now {
+  color: var(--yolk-lit);
+}
+
 .hours li:last-child {
   color: var(--paper);
+  opacity: 1;
   position: relative;
 }
 
@@ -125,7 +145,7 @@ h2,
   position: absolute;
   z-index: -1;
   inset: 0 -34px;
-  background: var(--red);
+  background: linear-gradient(#a92f1f, var(--red));
 }
 
 .road {
@@ -143,27 +163,37 @@ h2,
 .truck {
   position: absolute;
   bottom: -3px;
-  width: 58px;
+  width: 64px;
   translate: -50% 0;
+  filter: drop-shadow(0 3px 2px rgb(9 24 32 / 0.45));
 }
 
 .truck svg {
   display: block;
   width: 100%;
+  animation: rattle 0.34s ease-in-out infinite alternate;
+}
+
+@keyframes rattle {
+  to {
+    transform: translateY(-1px) rotate(-0.5deg);
+  }
 }
 
 /* ---- Today's target ---- */
 
 .target {
+  --paper-dim: #cfdde2;
   position: fixed;
   top: calc(var(--road) + 16px);
   left: 16px;
   width: max-content;
   min-width: 318px;
   max-width: 390px;
-  padding: 12px 16px 14px;
-  background: var(--petrol);
-  border-radius: 6px 6px 18px 6px;
+  padding: 12px 18px 15px;
+  background: linear-gradient(170deg, #2f5f70, var(--petrol) 45%, #21475a);
+  border-radius: 8px 8px 24px 8px;
+  box-shadow: var(--lift);
   pointer-events: none;
 }
 
@@ -188,17 +218,29 @@ h2,
 }
 
 .eggs {
-  font-size: 44px;
+  font-size: 46px;
   line-height: 1.1;
+  text-shadow: 0 2px 0 rgb(9 24 32 / 0.3);
 }
 
 .gauge {
   position: relative;
-  height: 14px;
-  margin: 6px 0 8px;
+  height: 18px;
+  margin: 6px 0 9px;
   overflow: hidden;
   background: var(--petrol-deep);
-  border-radius: 7px;
+  border-radius: 9px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.12);
+}
+
+/* The rim of the glass, over whatever is inside. */
+.gauge::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 2px 4px rgb(9 24 32 / 0.5), inset 0 -1px 0 rgb(255 255 255 / 0.1);
 }
 
 .gauge span {
@@ -208,7 +250,8 @@ h2,
 }
 
 .gauge .fill {
-  background: var(--yolk);
+  background: linear-gradient(var(--yolk-lit), var(--yolk) 45%, #e59f16);
+  transition: transform 0.18s linear;
 }
 
 .gauge .forecast {
@@ -233,8 +276,24 @@ h2,
   color: var(--good);
 }
 
+.target[data-mood="ready"] .gauge .fill {
+  background: linear-gradient(100deg, transparent 42%, rgb(255 255 255 / 0.65) 50%, transparent 58%) 0 0 / 300% 100%,
+    linear-gradient(var(--yolk-lit), var(--yolk) 45%, #e59f16);
+  animation: gleam 3.2s ease-in-out infinite;
+}
+
+@keyframes gleam {
+  from {
+    background-position: 130% 0, 0 0;
+  }
+  45%,
+  to {
+    background-position: -30% 0, 0 0;
+  }
+}
+
 .target[data-mood="short"] {
-  background: #8f2f22;
+  background: linear-gradient(170deg, #a63c2c, #8f2f22 45%, #7c261a);
 }
 
 .target[data-mood="short"] :is(.when, .overtime) {
@@ -255,27 +314,46 @@ h2,
   position: fixed;
   left: 16px;
   bottom: 16px;
+  max-width: calc(100% - var(--shop) - 24px);
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
 .chip {
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 46px;
+  padding: 8px 18px;
   border: 0;
-  border-radius: 22px;
-  background: var(--ink);
+  border-radius: 23px;
+  background: linear-gradient(#24404d, var(--ink));
+  box-shadow: var(--lift);
   font-weight: 600;
+  font-size: 17px;
+  animation: pop 0.32s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
 }
 
 .chip.call {
-  background: var(--red);
+  background: linear-gradient(var(--red), #ab3120);
 }
 
 .chip.gold {
-  background: var(--yolk);
+  background: linear-gradient(var(--yolk-lit), var(--yolk));
   color: var(--ink);
+}
+
+:is(.chip, .go, .preset, .plain):hover:enabled {
+  filter: brightness(1.08);
+}
+
+:is(.chip, .go):active:enabled {
+  transform: translateY(2px);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86);
+  }
 }
 
 /* ---- The shop ---- */
@@ -287,6 +365,7 @@ h2,
   display: flex;
   flex-direction: column;
   background: var(--petrol);
+  box-shadow: -10px 0 30px -10px rgb(9 24 32 / 0.6);
 }
 
 .stripes {
@@ -316,12 +395,29 @@ h2,
   background: transparent;
   color: var(--paper-dim);
   font-weight: 600;
-  font-size: 17px;
+  font-size: 18px;
+}
+
+.tabs button:not([aria-selected="true"]):hover {
+  background: rgb(255 255 255 / 0.07);
+  color: var(--paper);
 }
 
 .tabs button[aria-selected="true"] {
   background: var(--petrol-deep);
   color: var(--paper);
+}
+
+/* There is something behind this tab you could buy right now. */
+.tabs button[data-news]:not([aria-selected="true"])::after {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 11px;
+  margin-left: 7px;
+  background: var(--yolk);
+  mask: var(--egg) center / contain no-repeat;
+  vertical-align: 1px;
 }
 
 .panel {
@@ -331,38 +427,94 @@ h2,
   padding: 10px 12px 20px;
   background: var(--petrol-deep);
   scrollbar-color: var(--petrol-pale) transparent;
+  scrollbar-width: thin;
 }
 
 .row {
   display: grid;
-  grid-template-columns: 56px 1fr auto;
+  position: relative;
+  grid-template-columns: 60px 1fr minmax(82px, auto);
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: 100%;
+  min-height: 78px;
   margin-bottom: 8px;
-  padding: 8px 10px 8px 6px;
+  padding: 8px 11px 9px 9px;
   border: 0;
-  border-radius: 6px 6px 16px 6px;
-  background: var(--petrol);
+  border-radius: 8px 8px 20px 8px;
+  background: #234a5a;
   text-align: left;
   user-select: none;
   touch-action: pan-y;
+  transition: background-color 0.25s, transform 0.12s, box-shadow 0.25s;
+}
+
+/* What you can afford comes forward. The rest waits. */
+.row:not([aria-disabled="true"]) {
+  --paper-dim: #d6e3e7;
+  --good: #baf0d6;
+  --bad: #ffdccb;
+  background: #2d5e70;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 5px 12px -5px rgb(4 16 22 / 0.7);
 }
 
 .row:not([aria-disabled="true"]):hover {
-  background: #315f70;
+  background: #33687b;
+  transform: translateY(-1px);
 }
 
 .row:not([aria-disabled="true"]):active {
   transform: translateY(2px);
+  box-shadow: none;
+}
+
+.row img {
+  width: 60px;
+  height: 60px;
+  border-radius: 8px 8px 16px 8px;
+  background: radial-gradient(circle at 50% 38%, #6f9cab, #3f6f80 62%, #315d6d);
+}
+
+.row.sold img {
+  background: radial-gradient(circle at 50% 38%, #4f7a89, #2d5767 70%);
+}
+
+/* A light passes over it the moment it comes within reach. */
+.row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.34) 50%, transparent 60%) 140% 0 / 260% 100% no-repeat;
+  pointer-events: none;
+}
+
+.row.fresh::after {
+  animation: glint 0.75s ease-out;
+}
+
+@keyframes glint {
+  to {
+    background-position: -60% 0;
+  }
+}
+
+.row.bought img {
+  animation: bought 0.34s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes bought {
+  30% {
+    transform: scale(1.22) rotate(-4deg);
+  }
 }
 
 .row[aria-disabled="true"] {
   cursor: default;
 }
 
-.row[aria-disabled="true"] img {
-  opacity: 0.72;
+.row[aria-disabled="true"]:not(.sold) img {
+  filter: saturate(0.55) brightness(0.86);
 }
 
 .row .text,
@@ -372,19 +524,29 @@ h2,
 }
 
 .row .name {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  display: block;
+  margin-bottom: 1px;
   font-weight: 600;
-  font-size: 17px;
-  line-height: 1.2;
+  font-size: 18px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.row .deal {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
 }
 
 .row .owned {
-  flex: none;
   color: var(--paper-dim);
   font-weight: 500;
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.row .owned:empty {
+  display: none;
 }
 
 .row .detail {
@@ -408,21 +570,42 @@ h2,
 }
 
 .price {
-  min-width: 66px;
-  padding: 7px 10px;
-  border-radius: 16px;
-  background: linear-gradient(90deg, var(--petrol-pale) calc(var(--have) * 100%), #142e39 0);
+  width: 100%;
+  padding: 8px 11px 9px;
+  border-radius: 10px 10px 16px 10px;
+  background: linear-gradient(90deg, #477587 calc(var(--have) * 100%), #142e39 0);
+  box-shadow: inset 0 1px 3px rgb(4 16 22 / 0.5);
   font-weight: 600;
   text-align: center;
+  white-space: nowrap;
+}
+
+.price::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 12px;
+  margin-right: 5px;
+  background: currentcolor;
+  mask: var(--egg) center / contain no-repeat;
+  opacity: 0.85;
+  vertical-align: -1px;
 }
 
 .row:not([aria-disabled="true"]) .price {
-  background: var(--yolk);
+  background: linear-gradient(var(--yolk-lit), var(--yolk) 60%);
+  box-shadow: inset 0 -3px 0 var(--yolk-deep), 0 2px 5px rgb(4 16 22 / 0.4);
   color: var(--ink);
+}
+
+.row.sold .price::before {
+  content: none;
 }
 
 .row.sold .price {
   background: none;
+  box-shadow: none;
+  white-space: normal;
   color: var(--good);
   max-width: 76px;
   padding-inline: 0;
@@ -490,8 +673,17 @@ h2,
   left: calc((100% - var(--shop)) / 2);
   translate: -50% 0;
   background: var(--paper);
+  box-shadow: 0 24px 60px -12px rgb(6 14 22 / 0.75), 0 4px 12px rgb(6 14 22 / 0.35);
   color: var(--ink);
   color-scheme: light;
+  animation: serve 0.38s cubic-bezier(0.2, 1.1, 0.4, 1);
+}
+
+@keyframes serve {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
 }
 
 .visit h2 {
@@ -586,6 +778,8 @@ h2,
 .line img {
   width: 40px;
   height: 40px;
+  border-radius: 8px 8px 14px 8px;
+  background: radial-gradient(circle at 50% 38%, #7ba6b4, #47788a 70%);
 }
 
 .line b,
@@ -663,6 +857,7 @@ h2,
   padding: 4px 10px;
   border-radius: 4px 4px 10px 4px;
   background: var(--ink);
+  box-shadow: 0 4px 12px rgb(9 24 32 / 0.35);
   font-size: 15px;
   white-space: nowrap;
   pointer-events: none;
@@ -672,16 +867,26 @@ h2,
   position: fixed;
   translate: -50% -50%;
   color: #fff;
-  font: 400 24px Caprasimo, serif;
+  font: 400 27px Caprasimo, serif;
   -webkit-text-stroke: 5px var(--ink);
   paint-order: stroke fill;
   pointer-events: none;
-  animation: rise 0.8s ease-out forwards;
+  animation: rise 0.9s ease-out forwards;
 }
 
 @keyframes rise {
+  from {
+    transform: scale(0.5);
+  }
+  18% {
+    transform: translateY(-14px) scale(1.2);
+    color: var(--yolk-lit);
+  }
+  60% {
+    opacity: 1;
+  }
   to {
-    transform: translateY(-52px);
+    transform: translateY(-58px);
     opacity: 0;
   }
 }
@@ -693,15 +898,19 @@ h2,
   translate: -50% 0;
   max-width: 340px;
   padding: 10px 18px;
-  border-radius: 4px 4px 14px 4px;
-  background: var(--ink);
+  border-radius: 6px 6px 18px 6px;
+  background: linear-gradient(#24404d, var(--ink));
+  box-shadow: var(--lift);
+  font-size: 17px;
   opacity: 0;
+  transform: translateY(-10px);
   pointer-events: none;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
 .toast.on {
   opacity: 1;
+  transform: none;
 }
 
 /* ---- Before Day 1: the gate, the film, the title ---- */
@@ -1032,18 +1241,19 @@ h2,
     display: none;
   }
 
+  .chip {
+    min-height: 44px;
+    padding: 6px 13px;
+    font-size: 15px;
+  }
+
   .row {
     column-gap: 8px;
     padding-inline: 8px;
   }
 
-  .row .name {
-    display: block;
-  }
-
-  .row .owned {
-    display: block;
-    white-space: normal;
+  .row {
+    min-height: 0;
   }
 
   .visit.choose {
@@ -1075,8 +1285,20 @@ h2,
     transition: none;
   }
 
-  .start {
+  .start,
+  .chip,
+  .visit,
+  .truck svg,
+  .row.fresh::after,
+  .row.bought img,
+  .target[data-mood="ready"] .gauge .fill {
     animation: none;
+  }
+
+  .toast,
+  .row,
+  .gauge .fill {
+    transition: none;
   }
 
   .floaters span {

@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { MAX_PODS } from "../sim/balance.ts";
-import { place, type Batch, type Kit } from "./kit.ts";
+import { glazing, place, type Batch, type Kit } from "./kit.ts";
 import { HOPPER, podCenter, seat } from "./layout.ts";
 
 const RADIUS = 0.19;
@@ -90,7 +90,7 @@ export class Tubes {
   private settled = false;
 
   constructor(kit: Kit) {
-    const glass = glassTube();
+    const glass = glazing({ color: "#c4e9f0", emissive: "#a9dbe6", emissiveIntensity: 0.16, roughness: 0.1, envMapIntensity: 2 }, 0.2, 0.95, 1.4);
     const add = (pod: number, corners: readonly Point[]) => {
       const path = new Path(corners);
       const mesh = new THREE.Mesh(path.glass(), glass);
@@ -201,17 +201,4 @@ const T = new THREE.Vector3();
 
 function flat(a: THREE.Vector3, b: THREE.Vector3): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
-}
-
-/** Clear in the middle and bright at the edges, or it would vanish on a busy floor. */
-function glassTube(): THREE.Material {
-  const m = new THREE.MeshStandardMaterial({ color: "#c4e9f0", emissive: "#a9dbe6", emissiveIntensity: 0.22, transparent: true, roughness: 0.12, depthWrite: false });
-  m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <normal_fragment_maps>",
-      `#include <normal_fragment_maps>
-      diffuseColor.a = mix(0.26, 0.95, pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 1.3));`,
-    );
-  };
-  return m;
 }

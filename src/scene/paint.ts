@@ -49,17 +49,52 @@ function tiles(c: CanvasRenderingContext2D, w: number, h: number, size: number, 
   }
 }
 
+/** Polished vinyl in the aisles: pale, cool, and waxed every Friday. */
 export function floorTiles(): THREE.CanvasTexture {
-  return REPEAT(canvas(512, 512, (c, w, h) => tiles(c, w, h, 64, "#68757e", 0.05, 11)));
+  return REPEAT(canvas(1024, 1024, (c, w, h) => {
+    const r = dice(11);
+    const k = 128;
+    for (let y = 0; y < h / k; y++) {
+      for (let x = 0; x < w / k; x++) {
+        const l = ((x + y) % 2 ? 61.5 : 59) + (r() - 0.5) * 2.4;
+        c.fillStyle = `hsl(202 11% ${l}%)`;
+        c.fillRect(x * k, y * k, k, k);
+        // Marbling, one direction to a tile.
+        for (let i = 0; i < 46; i++) {
+          c.fillStyle = r() < 0.5 ? "#ffffff" : "#5f7078";
+          c.globalAlpha = 0.05 + r() * 0.09;
+          const long = 5 + r() * 24;
+          const [px, py] = [r() * (k - 6), r() * (k - 6)];
+          if ((x + y) % 2) c.fillRect(x * k + px, y * k + py, 1 + r() * 2, Math.min(long, k - py));
+          else c.fillRect(x * k + px, y * k + py, Math.min(long, k - px), 1 + r() * 2);
+        }
+        c.globalAlpha = 1;
+      }
+    }
+    c.fillStyle = "rgba(70,88,97,.34)";
+    for (let i = 0; i < w / k; i++) {
+      c.fillRect(i * k - 1, 0, 2, h);
+      c.fillRect(0, i * k - 1, w, 2);
+    }
+  }));
 }
 
 /** A department's own carpet, with a border so it reads as a place. */
 export function carpet(color: string): THREE.CanvasTexture {
   return canvas(768, 540, (c, w, h) => {
     tiles(c, w, h, 60, color, 0.07, 3);
-    c.strokeStyle = `#${new THREE.Color(color).multiplyScalar(1.7).getHexString()}`;
-    c.lineWidth = 7;
-    c.strokeRect(14, 14, w - 28, h - 28);
+    const r = dice(17);
+    for (let i = 0; i < 5200; i++) {
+      c.fillStyle = i % 2 ? "rgba(255,255,255,.07)" : "rgba(10,16,22,.09)";
+      c.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
+    }
+    const edge = new THREE.Color(color);
+    c.strokeStyle = `#${edge.clone().multiplyScalar(0.62).getHexString()}`;
+    c.lineWidth = 22;
+    c.strokeRect(11, 11, w - 22, h - 22);
+    c.strokeStyle = `#${edge.clone().multiplyScalar(2.1).getHexString()}`;
+    c.lineWidth = 5;
+    c.strokeRect(24, 24, w - 48, h - 48);
   });
 }
 
@@ -71,8 +106,12 @@ export function paving(): THREE.CanvasTexture {
     c.fillRect(0, 0, w, h);
     for (let y = 0; y < 4; y++) {
       for (let x = 0; x < 4; x++) {
-        c.fillStyle = `hsl(190 4% ${55 + r() * 5}%)`;
+        c.fillStyle = `hsl(200 5% ${57 + r() * 7}%)`;
         c.fillRect(x * 128 + 2, y * 128 + 2, 124, 124);
+        for (let i = 0; i < 90; i++) {
+          c.fillStyle = r() < 0.5 ? "rgba(255,255,255,.09)" : "rgba(40,48,54,.09)";
+          c.fillRect(x * 128 + 2 + r() * 121, y * 128 + 2 + r() * 121, 1 + r() * 3, 1 + r() * 3);
+        }
       }
     }
   }));
@@ -87,6 +126,15 @@ export function asphalt(): THREE.CanvasTexture {
       c.fillStyle = i % 2 ? "#646b71" : "#50575d";
       c.globalAlpha = 0.5;
       c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3);
+    }
+    // Worn patches, soft enough not to show where the picture repeats.
+    for (let i = 0; i < 9; i++) {
+      const [x, y, s] = [60 + r() * (w - 120), 60 + r() * (h - 120), 40 + r() * 60];
+      const g = c.createRadialGradient(x, y, 0, x, y, s);
+      g.addColorStop(0, i % 2 ? "rgba(76,83,89,.35)" : "rgba(107,114,120,.35)");
+      g.addColorStop(1, "rgba(90,97,103,0)");
+      c.fillStyle = g;
+      c.fillRect(x - s, y - s, s * 2, s * 2);
     }
   }));
   t.repeat.set(36, 36);
@@ -203,10 +251,92 @@ export function facade(style: number): { map: THREE.CanvasTexture; lights: THREE
 export function tape(w: number, d: number): THREE.CanvasTexture {
   const k = 64;
   return canvas(Math.round(w * k), Math.round(d * k), (c, cw, ch) => {
-    c.strokeStyle = "#eef0ea";
-    c.lineWidth = 7;
+    c.strokeStyle = "#2f6072";
+    c.lineWidth = 6;
     c.setLineDash([26, 13]);
     c.strokeRect(5, 5, cw - 10, ch - 10);
+  });
+}
+
+/** What the flock is looking at: four programs, two by two. */
+export function screens(): THREE.CanvasTexture {
+  const [w, h] = [256, 192];
+  return canvas(w * 2, h * 2, (c) => {
+    const r = dice(41);
+    const ink = "#1f4b5c";
+    const page = (x: number, title: string) => {
+      c.fillStyle = title;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#e6f6fa";
+      c.fillRect(6, 30, w - 12, h - 36);
+      mark(c, 8, 4, 22, "#f7b92e");
+      c.fillStyle = "rgba(255,255,255,.75)";
+      c.fillRect(38, 11, 70 + x * 30, 8);
+      for (let i = 0; i < 3; i++) c.fillRect(w - 20 - i * 16, 10, 10, 10);
+    };
+    const at = (x: number, y: number, draw: () => void) => {
+      c.save();
+      c.translate(x * w, y * h);
+      c.beginPath();
+      c.rect(0, 0, w, h);
+      c.clip();
+      draw();
+      c.restore();
+    };
+    at(0, 0, () => {
+      // The ledger.
+      page(0, "#2f7f98");
+      for (let row = 0; row < 8; row++) {
+        c.fillStyle = row === 0 ? "#8cc3d3" : row % 2 ? "#d2ebf2" : "#e6f6fa";
+        c.fillRect(6, 30 + row * 20, w - 12, 20);
+        for (let col = 0; col < 5; col++) {
+          c.fillStyle = row === 5 && col === 4 ? "#f7a81e" : ink;
+          c.globalAlpha = 0.8;
+          c.fillRect(16 + col * 48, 37 + row * 20, 14 + r() * 24, 7);
+          c.globalAlpha = 1;
+        }
+      }
+    });
+    at(1, 0, () => {
+      // Eggs by quarter.
+      page(1, "#276278");
+      for (let i = 0; i < 7; i++) {
+        const tall = 26 + i * 11 + r() * 22;
+        c.fillStyle = i === 6 ? "#f7a81e" : i % 2 ? "#3d94ad" : "#66b3c8";
+        c.fillRect(24 + i * 30, h - 22 - tall, 21, tall);
+      }
+      c.fillStyle = ink;
+      c.fillRect(16, h - 22, w - 32, 3);
+      c.fillRect(16, 42, 3, h - 62);
+    });
+    at(0, 1, () => {
+      // A letter to a policyholder.
+      page(0, "#3b8fa8");
+      c.fillStyle = "#ffffff";
+      c.fillRect(48, 38, w - 96, h);
+      c.fillStyle = ink;
+      c.fillRect(64, 52, 62, 9);
+      c.globalAlpha = 0.65;
+      for (let i = 0; i < 8; i++) c.fillRect(64, 72 + i * 13, i % 4 === 3 ? 60 : 108 + r() * 20, 5);
+      c.globalAlpha = 1;
+    });
+    at(1, 1, () => {
+      // A claim form.
+      page(1, "#2a7188");
+      for (let i = 0; i < 4; i++) {
+        c.fillStyle = ink;
+        c.globalAlpha = 0.75;
+        c.fillRect(18, 44 + i * 27, 42, 7);
+        c.globalAlpha = 1;
+        c.strokeStyle = "#5aa5bb";
+        c.lineWidth = 3;
+        c.strokeRect(74, 38 + i * 27, w - 94, 19);
+        c.fillStyle = "#7fbccd";
+        c.fillRect(80, 44 + i * 27, 30 + r() * 90, 7);
+      }
+      c.fillStyle = "#f7a81e";
+      c.fillRect(w - 76, h - 34, 56, 20);
+    });
   });
 }
 

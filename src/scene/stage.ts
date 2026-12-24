@@ -2,7 +2,8 @@
 // per workday and sets, red, as the farmer pulls in.
 
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Lens } from "./lens.ts";
+import { Pace } from "./pace.ts";
 
 interface Light {
   at: number;
@@ -18,12 +19,12 @@ interface Light {
 
 // 0 = 9:00, 1 = 5:00, 1.25 = while Dale is here.
 const DAY: Light[] = [
-  { at: 0.0, sun: "#ffdcb4", power: 2.5, sky: "#d3e6f2", ground: "#8d9296", fill: 1.35, haze: "#ccdde6", from: [0.85, 0.62, 0.5], lamps: 0.15 },
-  { at: 0.35, sun: "#fff5e4", power: 3.1, sky: "#d6eaf7", ground: "#969b9d", fill: 1.5, haze: "#c6dcea", from: [0.35, 1.0, 0.55], lamps: 0 },
-  { at: 0.68, sun: "#ffdb9c", power: 3.0, sky: "#e4e3d8", ground: "#8f8c86", fill: 1.3, haze: "#dcd9c8", from: [-0.45, 0.68, 0.62], lamps: 0.15 },
-  { at: 0.9, sun: "#ff9a55", power: 2.7, sky: "#dca792", ground: "#6a5f62", fill: 1.0, haze: "#dba07f", from: [-0.72, 0.38, 0.6], lamps: 0.7 },
-  { at: 1.0, sun: "#ff6436", power: 2.2, sky: "#a26a86", ground: "#4a3f4f", fill: 0.9, haze: "#a95f62", from: [-0.78, 0.27, 0.58], lamps: 1 },
-  { at: 1.25, sun: "#9a8fd0", power: 1.1, sky: "#6a70b0", ground: "#363a55", fill: 1.2, haze: "#343a5e", from: [-0.6, 0.55, 0.6], lamps: 1.25 },
+  { at: 0.0, sun: "#ffd3a0", power: 3.7, sky: "#bcd8ee", ground: "#8b8f98", fill: 0.95, haze: "#cfe0ea", from: [0.85, 0.6, 0.42], lamps: 0.15 },
+  { at: 0.35, sun: "#ffefd6", power: 4.1, sky: "#c3dff5", ground: "#9a9da3", fill: 1.05, haze: "#c4ddee", from: [0.55, 0.92, 0.5], lamps: 0 },
+  { at: 0.68, sun: "#ffd18a", power: 3.9, sky: "#cfd8e2", ground: "#8f8a88", fill: 0.95, haze: "#e0dac8", from: [-0.5, 0.66, 0.6], lamps: 0.15 },
+  { at: 0.9, sun: "#ff9148", power: 3.5, sky: "#c49ba6", ground: "#695c66", fill: 0.85, haze: "#e0a07a", from: [-0.72, 0.38, 0.6], lamps: 0.7 },
+  { at: 1.0, sun: "#ff5f30", power: 2.8, sky: "#96688f", ground: "#6e5a68", fill: 1.0, haze: "#ad5f62", from: [-0.78, 0.27, 0.58], lamps: 1 },
+  { at: 1.25, sun: "#b9b0dc", power: 1.35, sky: "#7d84b2", ground: "#75698a", fill: 1.45, haze: "#2e3560", from: [-0.6, 0.55, 0.6], lamps: 1.25 },
 ];
 
 /** A film camera. Unlike the player's view it can be anywhere, looking anywhere. */
@@ -35,6 +36,8 @@ export interface Cut {
   fog?: readonly [number, number];
   exposure?: number;
 }
+
+const NIGHT = new THREE.Color().setRGB(0.42, 0.4, 0.5);
 
 const FOV = 25;
 const NEAR = 1;
@@ -52,6 +55,9 @@ export class Stage {
   /** 0..1+, drives lamps and headlights. */
   lamps = 0;
 
+  private lens: Lens;
+  private pacing = new Pace();
+  private touch = matchMedia("(pointer: coarse)").matches;
   private sun = new THREE.DirectionalLight("#fff", 3);
   private sky = new THREE.HemisphereLight("#fff", "#888", 1);
   private fog = new THREE.Fog("#ccdde6", 60, 150);
@@ -68,22 +74,22 @@ export class Stage {
   private onTap: (x: number, y: number) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    this.lens = new Lens(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.22;
+    this.scene.environment = pmrem.fromScene(surroundings(), 0.03).texture;
     pmrem.dispose();
 
     this.scene.fog = this.fog;
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(4096, 4096);
     this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.035;
-    this.sun.shadow.radius = 2.5;
+    this.sun.shadow.normalBias = 0.045;
+    this.sun.shadow.radius = 4;
     const cam = this.sun.shadow.camera;
     cam.left = -24;
     cam.right = 24;
@@ -105,12 +111,16 @@ export class Stage {
   resize(): void {
     const w = innerWidth;
     const h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const sharp = Math.min(devicePixelRatio, this.touch ? 1.5 : 2);
+    this.renderer.setPixelRatio(this.pacing.quality === 0 ? Math.max(0.75, sharp * 0.6) : sharp);
     this.renderer.setSize(w, h, false);
+    this.lens.setSize(this.renderer.domElement.width, this.renderer.domElement.height);
     this.camera.aspect = w / h;
     // The film has the whole screen; the game shares it with the HUD.
     if (this.cut) this.camera.clearViewOffset();
     else this.camera.setViewOffset(w, h, this.inset.right / 2, this.inset.bottom / 2, w, h);
+    this.lens.frame.x = this.cut ? 0.5 : (w - this.inset.right) / 2 / w;
+    this.lens.frame.y = this.cut ? 0.5 : (h + this.inset.bottom) / 2 / h;
     this.camera.updateProjectionMatrix();
   }
 
@@ -167,6 +177,8 @@ export class Stage {
       this.camera.position.set(...from);
       this.camera.lookAt(...to);
       [this.fog.near, this.fog.far] = fog;
+      const subject = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+      this.lens.focus.set(subject, subject * 0.8 + 4, subject * 2 + 30, 0.8);
       return;
     }
 
@@ -185,6 +197,8 @@ export class Stage {
       this.look.z + Math.cos(AZIMUTH) * flat,
     );
     this.camera.lookAt(this.look.x, 0.6, this.look.z);
+    // The office is sharp from corner to corner; the city behind it is not.
+    this.lens.focus.set(this.distance, 3 + this.distance * 0.22, 8 + this.distance * 0.5, 1);
     this.fog.near = this.distance + 16;
     this.fog.far = this.distance + 95;
   }
@@ -194,13 +208,22 @@ export class Stage {
     return Math.max(1, 1.25 / ((innerWidth - this.inset.right) / Math.max(1, innerHeight - this.inset.bottom)));
   }
 
+  /** Tell the stage how long the last frame took, so it can go easy on a slow machine. */
+  pace(seconds: number): void {
+    const now = performance.now() / 1000;
+    // The first seconds are loading, and always slow.
+    if (now < 5 || !this.pacing.frame(seconds, now)) return;
+    this.lens.full = this.pacing.quality === 2;
+    this.resize();
+  }
+
   /** Build every material now, hidden ones too, so nothing stalls on first sight. */
   warm(): void {
-    this.renderer.compile(this.scene, this.camera);
+    this.lens.compile(this.scene, this.camera);
   }
 
   render(): void {
-    this.renderer.render(this.scene, this.camera);
+    this.lens.render(this.scene, this.camera);
   }
 
   /** World position to CSS pixels. */
@@ -227,6 +250,8 @@ export class Stage {
     this.sky.color.copy(blend(a.sky, b.sky));
     this.sky.groundColor.copy(blend(a.ground, b.ground));
     this.sky.intensity = mix(a.fill, b.fill);
+    // Reflections fade with the daylight that makes them.
+    this.scene.environmentIntensity = 0.1 + 0.32 * THREE.MathUtils.clamp(mix(a.power, b.power) / 4, 0, 1);
     this.fog.color.copy(blend(a.haze, b.haze));
     // Exposure does not reach the haze or the backdrop, so a dark shot dims them by hand.
     if (this.cut) this.fog.color.multiplyScalar((this.cut.exposure ?? EXPOSURE) / EXPOSURE);
@@ -237,6 +262,8 @@ export class Stage {
       .multiplyScalar(50)
       .add(this.sun.target.position);
     this.lamps = mix(a.lamps, b.lamps);
+    // By night the light comes from every window, so nothing sits in black.
+    this.lens.dusk.setRGB(0.1, 0.13, 0.2).lerp(NIGHT, THREE.MathUtils.smoothstep(hour, 0.95, 1.25));
   }
 
   private bindPointer(canvas: HTMLCanvasElement): void {
@@ -283,6 +310,29 @@ export class Stage {
       this.nudge(0, 0, THREE.MathUtils.clamp(e.deltaY, -100, 100) * 0.0012);
     }, { passive: false });
   }
+}
+
+/** What shiny things reflect: open sky, a pale street, and the long windows opposite. */
+function surroundings(): THREE.Scene {
+  const scene = new THREE.Scene();
+  const dome = new THREE.SphereGeometry(50, 32, 16);
+  const at = dome.getAttribute("position");
+  const colors = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i++) {
+    const up = at.getY(i) / 50;
+    A.set("#8d949b").lerp(B.set("#f4efe6"), THREE.MathUtils.smoothstep(up, -0.35, 0.06)).lerp(B.set("#7fb2dc"), THREE.MathUtils.smoothstep(up, 0.08, 0.75));
+    A.toArray(colors, i * 3);
+  }
+  dome.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  scene.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const pane = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 6.6, 6), side: THREE.DoubleSide });
+  for (const [turn, up, wide] of [[0.5, 16, 12], [0.95, 20, 7], [-0.9, 14, 10], [2.7, 18, 9], [-2.3, 24, 14]] as const) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, 15), pane);
+    mesh.position.set(Math.sin(turn) * 34, up, Math.cos(turn) * 34);
+    mesh.lookAt(0, 0, 0);
+    scene.add(mesh);
+  }
+  return scene;
 }
 
 const PROJECT = new THREE.Vector3();

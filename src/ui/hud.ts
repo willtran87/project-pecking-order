@@ -42,6 +42,13 @@ function say(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }
 
+/** Start a CSS animation again, even if it is still running. */
+function replay(node: HTMLElement, name: string): void {
+  node.classList.remove(name);
+  void node.offsetWidth;
+  node.classList.add(name);
+}
+
 export class Hud {
   private game: Game;
   private actions: HudActions;
@@ -54,6 +61,8 @@ export class Hud {
   private toastTimer = 0;
   private muted: boolean;
   private confirming = false;
+  private hours: HTMLElement[] = [];
+  private hour = -1;
 
   private eggsOut = $(".eggs");
   private of = $(".of");
@@ -78,7 +87,8 @@ export class Hud {
     this.muted = muted;
 
     const hours = $(".hours");
-    for (let h = B.DAY_OPENS_AT; h <= B.DAY_CLOSES_AT; h++) hours.append(el("li", "", String(((h + 11) % 12) + 1)));
+    for (let h = B.DAY_OPENS_AT; h <= B.DAY_CLOSES_AT; h++) this.hours.push(el("li", "", String(((h + 11) % 12) + 1)));
+    hours.append(...this.hours);
 
     for (const button of document.querySelectorAll<HTMLButtonElement>(".tabs button")) {
       button.addEventListener("click", () => this.show(button.dataset.tab as Tab));
@@ -136,19 +146,19 @@ export class Hud {
     root.type = "button";
     const img = el("img");
     img.alt = "";
-    img.width = img.height = 56;
+    img.width = img.height = 60;
     const src = this.thumbs.get(offer.asset ?? (offer.rank !== undefined ? `rank-${offer.rank}` : offer.key));
     if (src) img.src = src;
     const text = el("span", "text");
-    const top = el("span", "name");
-    const title = el("span");
-    const owned = el("span", "owned");
-    top.append(title, owned);
+    const title = el("span", "name");
     const detail = el("span", "detail");
     const note = el("span", "note");
-    text.append(top, detail, note);
+    text.append(title, detail, note);
+    const deal = el("span", "deal");
     const price = el("span", "price");
-    root.append(img, text, price);
+    const owned = el("span", "owned");
+    deal.append(price, owned);
+    root.append(img, text, deal);
     const row: Row = { root, title, owned, detail, note, price, offer };
 
     // Hold to keep buying.
@@ -160,11 +170,17 @@ export class Hud {
     const again = () => {
       hold = window.setTimeout(() => {
         if (root.getAttribute("aria-disabled") === "true") return stop();
-        this.actions.buy(row.offer);
+        buy();
         again();
       }, 130);
     };
-    root.addEventListener("click", () => this.actions.buy(row.offer));
+    const buy = () => {
+      const before = this.game.state.eggs;
+      this.actions.buy(row.offer);
+      if (this.game.state.eggs < before) replay(root, "bought");
+    };
+    for (const name of ["fresh", "bought"]) root.addEventListener("animationend", () => root.classList.remove(name));
+    root.addEventListener("click", buy);
     root.addEventListener("pointerdown", () => {
       stop();
       hold = window.setTimeout(again, 420);
@@ -174,7 +190,12 @@ export class Hud {
   }
 
   private updateShop(): void {
-    const list = offers(this.game).filter((o) => o.group === this.tab);
+    const all = offers(this.game);
+    for (const tab of ["flock", "office"] as const) {
+      $(`#tab-${tab}`).toggleAttribute("data-news", all.some((o) => o.group === tab && this.affordable(o)));
+    }
+    if (this.tab === "records") return;
+    const list = all.filter((o) => o.group === this.tab);
     // Assets show up a little before they can be afforded, not all at once.
     const reach = Math.max(400, this.game.state.totals.laid * 1.5);
     const shown = list.filter((o) => {
@@ -202,6 +223,11 @@ export class Hud {
     }
   }
 
+  private affordable(offer: Offer): boolean {
+    const s = this.game.state;
+    return offer.price !== null && !offer.blocked && !s.visit && s.eggs >= offer.price;
+  }
+
   private fillRow(row: Row, offer: Offer): void {
     const s = this.game.state;
     row.offer = offer;
@@ -209,7 +235,8 @@ export class Hud {
     say(row.owned, offer.owned);
     say(row.detail, offer.detail);
     const sold = offer.price === null;
-    const canBuy = !sold && !offer.blocked && !s.visit && s.eggs >= offer.price!;
+    const canBuy = this.affordable(offer);
+    if (canBuy && row.root.getAttribute("aria-disabled") === "true") replay(row.root, "fresh");
     row.root.setAttribute("aria-disabled", String(!canBuy));
     row.root.classList.toggle("sold", sold);
     say(row.price, sold ? (offer.asset ? "In the office" : offer.key === "lease" ? "All open" : "All hired") : eggs(offer.price!));
@@ -221,7 +248,7 @@ export class Hud {
     else if (canBuy) {
       const o = outlook(this.game, offer);
       if (o.kind === "short") {
-        note = `Leaves you ${eggs(Math.max(1, o.by))} short at 5:00`;
+        note = `Leaves you ${eggs(Math.max(1, o.by))} short`;
         tone = "bad";
       } else if (o.kind === "pays") {
         note = "Pays for itself today";
@@ -315,6 +342,14 @@ export class Hud {
 
     const done = s.visit ? 1 : 1 - s.clock / B.DAY_SECONDS;
     this.truck.style.left = `${done * 100}%`;
+    const now = Math.floor(done * (this.hours.length - 1));
+    if (now !== this.hour) {
+      this.hour = now;
+      this.hours.forEach((li, i) => {
+        li.classList.toggle("past", i < now);
+        li.classList.toggle("now", i === now);
+      });
+    }
 
     const asleep = s.hens.filter((h) => h.nap > 0).length;
     this.wake.hidden = asleep === 0 || s.visit !== null;
@@ -322,7 +357,7 @@ export class Hud {
     this.call.hidden = s.phone <= 0;
     this.gold.hidden = s.golden <= 0;
 
-    if (this.tab !== "records") this.updateShop();
+    this.updateShop();
     this.updateVisit();
   }
 
