@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5188. Add `?speed=8` to run the clock faster while developing.
+Then open http://localhost:5188. Add `?speed=8` to run the clock faster while developing, or `?coldopen` to watch the opening again without touching your save.
 
 | Command | What it does |
 |---|---|
@@ -26,6 +26,8 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | `npm run models` | Rebuild every model from `blender/build_kit.py` (needs Blender 5) |
 
 ## How it plays
+
+New players first watch a 50 second opening: Mabel's first day, and everyone else's last. It can be skipped at any point.
 
 - **Eggs are both your money and your debt.** Spend them on hens, promotions, departments and equipment. Whatever is left in the hopper at 5:00 has to cover Dale's target.
 - **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you.

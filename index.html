@@ -9,7 +9,7 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <canvas id="stage" aria-label="Your office. Tap a hen to hurry an egg, drag to look around."></canvas>
+    <main><canvas id="stage" role="img" aria-label="Your office. Tap a hen to hurry an egg, drag to look around."></canvas></main>
 
     <header class="workday" aria-hidden="true">
       <ol class="hours"></ol>
@@ -18,7 +18,7 @@
 
     <section class="target" aria-label="Today's target">
       <p class="when"><strong class="day"></strong> <span class="time"></span></p>
-      <p class="held"><output class="eggs">0</output> <span class="of"></span></p>
+      <p class="held"><output class="eggs" aria-live="off">0</output> <span class="of"></span></p>
       <div class="gauge" role="img"><span class="fill"></span><span class="forecast"></span></div>
       <p class="pace"></p>
       <p class="overtime" hidden></p>
@@ -60,6 +60,7 @@
       <div class="stripes"></div>
     </div>
     <button type="button" class="skip" hidden>Skip</button>
+    <p class="unseen aside" role="status"></p>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

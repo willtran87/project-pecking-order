@@ -151,8 +151,11 @@ export class Sound {
   step(heavy: boolean): void {
     if (!this.ready) return;
     const now = this.ctx!.currentTime;
-    if (heavy) this.tone(92, 0.09, 0.22, "sine", now, 0.55);
-    else this.tone(210 + Math.random() * 110, 0.02, 0.05, "triangle", now, 0.6, 900);
+    if (heavy) {
+      this.tone(92, 0.09, 0.22, "sine", now, 0.55);
+      // The heel. Phone speakers cannot play the thud under it.
+      this.tone(620, 0.03, 0.09, "triangle", now, 0.5, 1800);
+    } else this.tone(210 + Math.random() * 110, 0.02, 0.05, "triangle", now, 0.6, 900);
   }
 
   tick(pitch = 0): void {
