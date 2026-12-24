@@ -28,7 +28,7 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 
 | On a computer | On a phone |
 |---|---|
-| ![Three departments at work in the morning, with the shop on the right](media/office.jpg) | <img src="media/phone.jpg" width="230" alt="The same office on a phone held upright, with the shop underneath and the farmer on the phone"> |
+| <img src="media/office.jpg" width="560" alt="Three departments at work in the morning, with the shop on the right"> | <img src="media/phone.jpg" width="190" alt="The same office on a phone held upright, with the shop underneath and the farmer on the phone"> |
 
 Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `Esc` pauses, and `M` turns the sound on or off. Volume, picture quality and full screen are under Settings.
 
