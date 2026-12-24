@@ -4,6 +4,7 @@ import type { Settings } from "../save.ts";
 import type { Picture } from "../scene/stage.ts";
 import { FIRST_QUOTA } from "../sim/balance.ts";
 import { eggs } from "../sim/offers.ts";
+import type { Problem } from "../sim/saved.ts";
 import type { Line, Menu, Page } from "./menu.ts";
 import { PICTURES } from "./pictures.ts";
 
@@ -16,6 +17,8 @@ export interface Desk {
   watch(): void;
   resume(): void;
   goHome(): void;
+  saveFile(): void;
+  openFile(): void;
   settings: Settings;
   /** The volume has changed: hear it, keep it. */
   apply(): void;
@@ -27,7 +30,8 @@ export interface Desk {
 
 const QUALITIES: Record<Picture, string> = { auto: "Automatic", best: "Best", fast: "Fast" };
 
-export function titlePage(d: Desk): Page {
+/** `news` is something the player has to know about their office before they go in. */
+export function titlePage(d: Desk, news?: string): Page {
   const office = d.office();
   const lines: Line[] = office
     ? [
@@ -36,7 +40,7 @@ export function titlePage(d: Desk): Page {
         { label: "Watch the opening", value: () => "50 seconds", run: d.watch },
       ]
     : [{ label: "Clock in", value: () => "Day 1", run: d.open }];
-  return { lines: [...lines, ...common(d)] };
+  return { say: news, lines: [...lines, ...common(d)] };
 }
 
 export function pausePage(d: Desk): Page {
@@ -56,7 +60,63 @@ export function pausePage(d: Desk): Page {
 const common = (d: Desk): Line[] => [
   { label: "How to play", run: () => d.menu.go(howTo()) },
   { label: "Settings", run: () => d.menu.go(settingsPage(d)) },
+  { label: "Save file", run: () => d.menu.go(filePage(d)) },
 ];
+
+function filePage(d: Desk): Page {
+  const office = d.office();
+  return {
+    head: "Save file",
+    say: "This browser keeps your office by itself. A file is a spare copy, and opens on any computer.",
+    lines: [
+      ...(office ? [{ label: "Save to a file", value: () => `Day ${office.day}`, run: d.saveFile }] : []),
+      { label: "Open a file", run: d.openFile },
+    ],
+  };
+}
+
+/** The file is good, but there is already an office here. */
+export function replacePage(d: Desk, theirs: { day: number; hens: number }, open: () => void): Page {
+  const ours = d.office()!;
+  return {
+    head: "Open this office?",
+    say: `Day ${theirs.day} with ${flock(theirs.hens)} takes the place of day ${ours.day} with ${flock(ours.hens)}, which goes for good.`,
+    keep: "Keep the one I have",
+    lines: [
+      { label: "Save mine to a file first", run: d.saveFile },
+      { label: "Open the file", run: open, danger: true },
+    ],
+  };
+}
+
+const flock = (hens: number): string => (hens === 1 ? "1 hen" : `${hens} hens`);
+
+export function badFilePage(problem: Problem): Page {
+  return {
+    head: "That file did not open",
+    say: problem === "newer"
+      ? "It comes from a newer version of the game. Reload the page, then open it again. Nothing here has changed."
+      : "It is damaged, or it is not a Pecking Order office. Nothing here has changed.",
+    lines: [],
+  };
+}
+
+/** The browser holds an office that only a newer version can open. */
+export function newerPage(reload: () => void): Page {
+  return {
+    say: "Your office was saved by a newer version of the game. It is safe, and reloading should open it.",
+    lines: [{ label: "Reload", run: reload }],
+  };
+}
+
+/** Two tabs, one office. The other one has it now. */
+export function elsewherePage(carryOn: () => void): Page {
+  return {
+    head: "Open in another tab",
+    say: "Your office is being run from another tab or window, so this one has stopped.",
+    lines: [{ label: "Carry on here", run: carryOn }],
+  };
+}
 
 function startOver(d: Desk): Page {
   const office = d.office()!;
@@ -64,7 +124,10 @@ function startOver(d: Desk): Page {
     head: "Close this office?",
     say: `Day ${office.day} and ${office.hens === 1 ? "its one hen" : `all ${office.hens} hens`} go for good. You start again with ${eggs(FIRST_QUOTA)} eggs due.`,
     keep: "Keep this office",
-    lines: [{ label: "Close it and start again", run: d.open, danger: true }],
+    lines: [
+      { label: "Save it to a file first", run: d.saveFile },
+      { label: "Close it and start again", run: d.open, danger: true },
+    ],
   };
 }
 

@@ -88,7 +88,8 @@ export type GameEvent =
   | { type: "visit"; stage: VisitStage }
   | { type: "newDay"; overtime: number };
 
-export const SAVE_VERSION = 1;
+/** Raising this needs a step in saved.ts, or older offices will not open. */
+export const SAVE_VERSION = 2;
 
 export class Game {
   state: GameState;
@@ -96,8 +97,6 @@ export class Game {
 
   constructor(state?: GameState, seed = 1) {
     this.state = state ?? Game.fresh(seed);
-    // Offices saved before the days were written down.
-    this.state.days ??= [];
     // Offices saved before the target had a ceiling can owe several days' work.
     if (state) this.state.quota = Math.min(this.state.quota, this.mostHeAsks);
   }

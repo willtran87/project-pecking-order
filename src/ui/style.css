@@ -1171,8 +1171,8 @@ h2,
   text-shadow: 0 3px 0 rgb(9 24 32 / 0.55), 0 18px 40px rgb(9 24 32 / 0.5);
 }
 
-/* Still loading: nothing to see behind it yet. */
-.menu:has(.loading) {
+/* Still loading, or not going to: there is nothing to see behind it. */
+.menu[data-at]:is(.alone, :has(.loading)) {
   background: var(--petrol-deep);
 }
 
@@ -1246,6 +1246,11 @@ h2,
   font-size: 17px;
 }
 
+.menu .head[hidden] + .say {
+  padding-top: 12px;
+  border-radius: 3px 3px 0 0;
+}
+
 .entries {
   --at: 34px;
   position: relative;
@@ -1259,7 +1264,7 @@ h2,
   scrollbar-width: thin;
 }
 
-.head:not([hidden]) ~ .entries {
+:is(.head, .say):not([hidden]) ~ .entries {
   border-radius: 0 0 3px 3px;
 }
 

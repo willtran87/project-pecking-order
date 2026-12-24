@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { beforeEach, test } from "node:test";
+import { DAY_SECONDS } from "../src/sim/balance.ts";
+import { Game, SAVE_VERSION, type GameState } from "../src/sim/game.ts";
+import { readState, UPGRADES } from "../src/sim/saved.ts";
+
+const KEY = "pecking-order.idle";
+const kept = new Map<string, string>();
+/** Keys there is no room for. */
+const full = new Set<string>();
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  value: {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (full.has(key)) throw new Error("QuotaExceededError");
+      kept.set(key, value);
+    },
+    removeItem: (key: string) => void kept.delete(key),
+  },
+});
+
+type Store = typeof import("../src/save.ts");
+let tabs = 0;
+/** Each tab has its own copy of the page and shares the storage. */
+const openTab = (): Promise<Store> => import(`../src/save.ts?tab=${++tabs}`) as Promise<Store>;
+let store = await openTab();
+
+beforeEach(async () => {
+  kept.clear();
+  full.clear();
+  store = await openTab();
+});
+
+// Real offices, written by the versions they are named after.
+const folder = new URL("saves/", import.meta.url);
+const saves = readdirSync(folder).map((name) => ({ name, text: readFileSync(new URL(name, folder), "utf8") }));
+
+function opened(found: ReturnType<Store["load"]>): { game: Game; at: number; fromBackup: boolean } {
+  assert.ok(found && typeof found === "object", `did not open: ${String(found)}`);
+  return { ...found.office, fromBackup: found.fromBackup };
+}
+
+function playOn(g: Game, seconds: number): void {
+  for (let t = 0; t < seconds; t += 0.5) {
+    g.step(0.5);
+    g.events.length = 0;
+    if (g.state.visit?.stage === "choose") g.handOver(g.suggestPayment());
+  }
+}
+
+/** An office a few days in. */
+function played(days: number): Game {
+  const g = new Game(undefined, 5);
+  while (g.state.day <= days) {
+    playOn(g, 10);
+    while (g.hire() || g.promote(1) || g.buy("coffee") || g.lease());
+  }
+  return g;
+}
+
+for (const { name, text } of saves) {
+  test(`${name} still opens, with everything in it`, () => {
+    const before = (JSON.parse(text) as { at: number; state: GameState }).state;
+    const office = store.read(text);
+    assert.ok(typeof office === "object", String(office));
+    const after = office.game.state;
+    assert.equal(after.version, SAVE_VERSION);
+    for (const key of ["day", "clock", "eggs", "pods", "streak", "overtime", "hens", "roosters", "assets", "visit", "totals", "departed"] as const) {
+      assert.deepEqual(after[key], before[key], key);
+    }
+    assert.deepEqual(after.days, before.days ?? []);
+    playOn(office.game, DAY_SECONDS * 3);
+    assert.ok(office.game.state.day >= before.day + 2 && Number.isFinite(office.game.state.eggs));
+  });
+}
+
+test("Every older version has a way up and a real save to prove it", () => {
+  for (let v = 1; v < SAVE_VERSION; v++) {
+    assert.ok(UPGRADES[v], `no step from version ${v}`);
+    assert.ok(saves.some((s) => s.name.startsWith(`v${v}-`)), `no save from version ${v}`);
+  }
+});
+
+test("Writing an office down and reading it back changes nothing", () => {
+  const g = played(6);
+  let visits = 0;
+  for (let i = 0; i < 400; i++) {
+    g.step(1.3);
+    if (g.state.visit) visits++;
+    assert.deepEqual(readState(JSON.parse(JSON.stringify(g.state))), g.state);
+  }
+  assert.ok(visits > 10);
+});
+
+test("A damaged save is refused or still works, and never breaks the game", () => {
+  const good = JSON.parse(saves.find((s) => s.name === "v1-choosing.json")!.text).state as GameState;
+  const junk = [undefined, null, "x", -7, 1e300, 0.5, true, [], {}];
+  let refused = 0;
+  let mended = 0;
+  // Every value in the office, but only the first of each list.
+  function spoil(path: (string | number)[], value: unknown): void {
+    for (const bad of junk) {
+      const state = structuredClone(good) as unknown;
+      let at = state as Record<string | number, unknown>;
+      for (const step of path.slice(0, -1)) at = at[step] as typeof at;
+      at[path.at(-1)!] = bad;
+      const read = readState(state);
+      if (typeof read === "string") {
+        refused++;
+        continue;
+      }
+      mended++;
+      const g = new Game(read);
+      playOn(g, DAY_SECONDS + 60);
+      assert.ok(Number.isFinite(g.state.eggs) && Number.isFinite(g.state.quota) && g.state.hens.length > 0, `${path.join(".")} = ${JSON.stringify(bad)}`);
+    }
+    if (typeof value !== "object" || value === null) return;
+    for (const key of Array.isArray(value) ? [0] : Object.keys(value)) {
+      if (key in value) spoil([...path, key], (value as Record<string | number, unknown>)[key]);
+    }
+  }
+  for (const key of Object.keys(good)) spoil([key], good[key as keyof GameState]);
+  assert.ok(refused > 200 && mended > 20, `${refused} refused, ${mended} mended`);
+
+  const twins = structuredClone(good);
+  twins.hens[1]!.desk = twins.hens[0]!.desk;
+  assert.equal(readState(twins), "unreadable");
+  for (const text of ["", "not json", "null", "5", '"x"', "[]", "{}", '{"state":null}']) assert.equal(store.read(text), "unreadable", text);
+});
+
+test("An office is kept from one visit to the next", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1e12 });
+  assert.equal(store.load(), null);
+  const g = played(3);
+  assert.equal(store.save(g), "saved");
+  t.mock.timers.tick(90_000);
+  const again = opened(store.load());
+  assert.deepEqual(again.game.state, g.state);
+  assert.equal(again.at, 1e12);
+  assert.equal(again.fromBackup, false);
+});
+
+test("If the save is damaged, the copy from the day before opens", async () => {
+  const g = played(3);
+  store.save(g);
+  while (g.state.day < 6) playOn(g, 5);
+  store.save(g);
+  kept.set(KEY, kept.get(KEY)!.slice(0, 500));
+  const damaged = kept.get(KEY);
+
+  const found = opened((store = await openTab()).load());
+  assert.equal(found.fromBackup, true);
+  assert.equal(found.game.state.day, 4);
+  assert.equal(kept.get(`${KEY}.damaged`), damaged);
+  // From here on it is an ordinary office again.
+  assert.equal(store.save(found.game), "saved");
+  assert.equal(opened((await openTab()).load()).fromBackup, false);
+});
+
+test("With no good copy the player is told, and what is there is not thrown away", () => {
+  kept.set(KEY, "{");
+  assert.equal(store.load(), "unreadable");
+  assert.equal(kept.get(KEY), "{");
+  store.clear();
+  assert.equal(store.save(new Game()), "saved");
+  assert.equal(kept.get(`${KEY}.damaged`), "{");
+});
+
+test("An older office is upgraded, and the original is put aside", () => {
+  const { text } = saves.find((s) => s.name === "v1-before-records.json")!;
+  kept.set(KEY, text);
+  const { game } = opened(store.load());
+  assert.equal(store.save(game), "saved");
+  assert.equal((JSON.parse(kept.get(KEY)!) as { state: GameState }).state.version, SAVE_VERSION);
+  assert.equal(kept.get(`${KEY}.before`), text);
+});
+
+test("An office from a newer version is left exactly as it is", () => {
+  const text = JSON.stringify({ at: 1, state: { version: SAVE_VERSION + 1, something: "new" } });
+  kept.set(KEY, text);
+  assert.equal(store.load(), "newer");
+  assert.deepEqual([...kept], [[KEY, text]]);
+});
+
+test("A forgotten tab cannot save over a newer office", async () => {
+  store.save(played(2));
+  const old = await openTab();
+  const stale = opened(old.load()).game;
+  const current = await openTab();
+  const g = opened(current.load()).game;
+  while (g.state.day < 9) playOn(g, 5);
+  assert.equal(current.save(g), "saved");
+
+  assert.equal(old.isOurs(), false);
+  assert.equal(old.save(stale), "elsewhere");
+  assert.equal(opened((await openTab()).load()).game.state.day, 9);
+  assert.equal(current.save(g), "saved");
+});
+
+test("No room for the spare copy does not stop the save", () => {
+  const g = played(2);
+  store.save(g);
+  full.add(`${KEY}.backup`);
+  while (g.state.day < 5) playOn(g, 5);
+  assert.equal(store.save(g), "saved");
+  assert.equal(opened(store.load()).game.state.day, 5);
+  full.add(KEY);
+  assert.equal(store.save(g), "failed");
+});
+
+test("A closed office is gone, copy and all", () => {
+  const g = played(2);
+  store.save(g);
+  while (g.state.day < 5) playOn(g, 5);
+  store.save(g);
+  store.clear();
+  assert.equal(store.load(), null);
+  assert.equal(kept.size, 0);
+});

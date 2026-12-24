@@ -97,9 +97,10 @@ export class Menu {
     for (const { node, read } of this.values) node.textContent = read();
   }
 
-  /** The one line on the board when the office did not load. */
-  failed(retry: () => void): void {
-    this.show("title", { lines: [{ label: "The office did not load. Try again", run: retry }] });
+  /** With no office behind it, because it did not load or cannot be opened. */
+  alone(page: Page): void {
+    this.root.classList.add("alone");
+    this.show("title", page);
   }
 
   private get stops(): HTMLElement[] {
