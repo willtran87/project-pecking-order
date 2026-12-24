@@ -6,12 +6,13 @@ import "./ui/style.css";
 import { Sound } from "./audio.ts";
 import * as store from "./save.ts";
 import { ColdOpen } from "./scene/coldopen.ts";
+import { ASIDE, FULL, Frames, STILL } from "./scene/frames.ts";
 import { Kit } from "./scene/kit.ts";
 import { TRUCK_SEEN } from "./scene/farmer.ts";
 import { Front } from "./scene/front.ts";
 import { Stage } from "./scene/stage.ts";
 import { World } from "./scene/world.ts";
-import { ASSETS, AWAY_MIN_SECONDS, DAY_SECONDS } from "./sim/balance.ts";
+import { AWAY_MIN_SECONDS, DAY_SECONDS } from "./sim/balance.ts";
 import { Game } from "./sim/game.ts";
 import { eggs } from "./sim/offers.ts";
 import { MABEL, yesterday } from "./sim/yesterday.ts";
@@ -19,6 +20,7 @@ import { Curtain } from "./ui/curtain.ts";
 import { Hud, clockTime } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
 import { pausePage, titlePage, type Desk } from "./ui/pages.ts";
+import { loadPictures } from "./ui/pictures.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
 
@@ -34,6 +36,7 @@ async function boot(): Promise<void> {
   const settings = store.loadSettings();
   sound.volume(settings.music, settings.effects);
   sound.load();
+  loadPictures();
 
   const stage = new Stage(canvas);
   const [kit] = await Promise.all([
@@ -43,7 +46,6 @@ async function boot(): Promise<void> {
     document.fonts.load("600 40px 'Barlow Semi Condensed'"),
     document.fonts.load("500 40px 'Barlow Semi Condensed'"),
   ]);
-  const thumbs = World.thumbnails(kit, ASSETS.map((a) => a.id));
   const world = new World(stage, kit, game);
   stage.warm();
   /** False on the title screen and during the film. */
@@ -58,7 +60,7 @@ async function boot(): Promise<void> {
   /** When the player last left it. The flock works on, slowly, until they are back. */
   let leftAt = Date.now() - (saved?.away ?? 0) * 1000;
 
-  const hud = new Hud(game, thumbs, {
+  const hud = new Hud(game, {
     buy: (offer) => {
       if (!offer.buy()) sound.refuse();
     },
@@ -81,7 +83,6 @@ async function boot(): Promise<void> {
 
   const desk: Desk = {
     menu,
-    thumbs,
     settings,
     office: () => {
       if (!open) return null;
@@ -99,6 +100,11 @@ async function boot(): Promise<void> {
     },
     apply: () => {
       sound.volume(settings.music, settings.effects);
+      store.saveSettings(settings);
+    },
+    applyPicture: () => {
+      // Asking for a picture is also asking for another try at it.
+      store.saveHabit(null);
       stage.setPicture(settings.picture);
       store.saveSettings(settings);
     },
@@ -108,7 +114,7 @@ async function boot(): Promise<void> {
       store.setMuted(on);
     },
   };
-  if (settings.picture !== "auto") stage.setPicture(settings.picture);
+  stage.setPicture(settings.picture, store.loadHabit());
   menu.felt = (kind) => sound.key(kind === "press" ? 0.09 : 0.03);
 
   function met(): boolean {
@@ -265,23 +271,26 @@ async function boot(): Promise<void> {
   // ---- Coming and going ---------------------------------------------------
 
   let leaving = rehearsal;
-  let hiddenAt = 0;
+  /** When the office last moved. */
+  let seen = Date.now();
   function welcomeBack(seconds: number): void {
     if (waiting) return;
     const earned = game.away(seconds);
     if (earned >= 1 && seconds > 60) hud.toast(`While you were out the flock laid ${eggs(earned)} eggs. Payroll releases them after the farmer's visit.`);
   }
+  /**
+   * The page stops while it is hidden. It can also stop without being told, when the
+   * computer sleeps or another window covers this one. Either way the flock worked on.
+   */
+  function catchUp(): void {
+    const gap = (Date.now() - seen) / 1000;
+    seen = Date.now();
+    if (playing && gap > AWAY_MIN_SECONDS) welcomeBack(gap);
+  }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      hiddenAt = Date.now();
-      sound.sleep(true);
-      if (!leaving && playing) store.save(game);
-    } else {
-      sound.sleep(false);
-      if (hiddenAt && playing) welcomeBack((Date.now() - hiddenAt) / 1000);
-      hiddenAt = 0;
-      last = performance.now();
-    }
+    sound.sleep(document.hidden);
+    if (!document.hidden) catchUp();
+    else if (!leaving && playing) store.save(game);
   });
   // The browser took the graphics card away and gave it back. The floors and signs
   // were drawn on canvases that went with it, so open the office again from the save.
@@ -301,7 +310,7 @@ async function boot(): Promise<void> {
 
   // Development only: ?speed=10 runs the clock faster.
   const speed = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get("speed") ?? 1) : 1;
-  let last = performance.now();
+  const frames = new Frames();
   let hudWait = 0;
   let saveWait = 5;
 
@@ -368,15 +377,19 @@ async function boot(): Promise<void> {
   if (straightIn) enter(0);
   else home();
 
-  stage.renderer.setAnimationLoop(() => {
-    const now = performance.now();
-    const gap = (now - last) / 1000;
-    last = now;
-    // A long gap means the tab was asleep; visibilitychange has dealt with it.
-    // Shorter hitches still count in full, so a slow machine keeps real time.
+  stage.renderer.setAnimationLoop((now) => {
+    catchUp();
+    const rate = paused && stage.still ? STILL : document.hasFocus() ? FULL : ASIDE;
+    // An emptied canvas cannot wait for its turn.
+    const gap = frames.next(now, stage.stale ? Infinity : rate);
+    if (gap === null) return;
+    // A long gap is time away, and catchUp has paid for it. Shorter hitches
+    // still count in full, so a slow machine keeps real time.
     tick(gap > AWAY_MIN_SECONDS ? 0 : gap);
     stage.render();
-    if (!document.hidden) stage.pace(gap);
+    // Only frames drawn as fast as they come say anything about the machine.
+    const habit = rate === FULL ? stage.pace(gap) : null;
+    if (habit) store.saveHabit(habit);
   });
 
   if (import.meta.env.DEV) {

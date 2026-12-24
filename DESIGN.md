@@ -18,13 +18,18 @@ Eggs buy growth, and eggs pay the farmer. Everything else exists to make that ch
 |---|---|
 | Hens hired or promoted today earn no extra credit with the farmer | Otherwise you could turn eggs into credit at 4:59 |
 | A missed target still leads to a target based on output | Otherwise missing on purpose every day keeps it near zero |
+| The target has a ceiling: 115% of a day's output, or 95% once there is nothing left to buy | It grows at least 12% a day. Without a ceiling it outran every full office, and around day 118 he took nearly everyone |
 | Eggs laid while away arrive after the next visit | Otherwise closing the tab is a way to stall him |
 | Nothing can be bought during a visit | The deadline has to mean something |
 | The farmer always leaves one hen | An idle game should never lock you out |
 
-`npm run balance` checks these against five players. Careful play should miss almost nothing, greedy play should lose hens constantly but survive, and never buying should be safe for about ten days and then squeeze.
+`npm run balance` checks these against five players. Careful play should miss almost nothing, greedy play should lose hens constantly but survive, and never buying should be safe for about ten days and then squeeze. Everything is bought by about day 80, so run `npm run balance -- 160` as well to see what happens after that.
 
 ## Look
+
+| 11:25 | 4:45 |
+|---|---|
+| ![The office in cool morning light](media/office.jpg) | ![The office under a red sunset, with its lamps on and the truck arriving](media/evening.jpg) |
 
 A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and glass, with muted cubicle fabric, soft bevels and rounded birds.
 
@@ -38,7 +43,8 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **The egg tank is the gauge.** The red ring is today's target. The code calls it the hopper.
 - **Nothing tall stands south or east of the office.** The player's camera is up there. `scene/city.ts` keeps those buildings for the cold open only.
 - **Colour belongs to the departments.** Each has its own strong carpet and partitions. The floor, walls and furniture between them stay pale and quiet so the hens stand out.
-- **Things touch the ground, and the city is out of focus.** `scene/lens.ts` adds contact shadows, soft focus and glow after the scene is drawn. It cost about 2 ms a frame at 1600 by 900 on an RTX 3090. `scene/pace.ts` drops it on machines that cannot keep up, and puts it back if that did not help.
+- **Things touch the ground, and the city is out of focus.** `scene/lens.ts` adds contact shadows, soft focus and glow after the scene is drawn. It cost about 2 ms a frame at 1600 by 900 on an RTX 3090. `scene/pace.ts` drops it on machines that cannot keep up, and puts it back if that did not help. A machine that needed the simpler picture starts with it next time, and gets another try at the full one after a week.
+- **It is meant to be left open.** `scene/frames.ts` holds the picture to about 60 frames a second on faster screens, half that while another window is in use, and a handful behind the pause menu.
 - **Desks are lived in.** An occupied desk has a program on its screen. After her first night a hen brings something from home: a cactus, a photo, a lamp, binders. So a bare desk with a hen at it is somebody hired today, who covers nothing at 5:00. An empty one is dark and bare. The wall clock tells the game's time.
 - **In the shop, what you can afford comes forward.** Its row is lighter and its price is a yolk button with an egg on it. An egg on a tab means there is something in there you can buy now. What cannot be bought at any price sinks below what can.
 - **Nothing in the shop moves under a hand.** Rows change places only when no pointer, finger or keyboard focus is on them, or a second tap would buy something else. `ui/order.ts` has the rule.
@@ -69,6 +75,8 @@ Plain and slightly too calm. The company never says anything bad has happened. T
 
 ## Title screen and menus
 
+![The title screen](media/title.jpg)
+
 The title screen is the player's own office, at its own time of day, seen from the street. Before the first office it is yesterday's. Hens type and lay for show, but nothing is earned and the clock stands still. `scene/front.ts` has the camera.
 
 - **Every menu is the lobby directory.** White letters on black felt in an aluminium frame, with what you get on the right. The yolk egg marks the line you are on. `ui/menu.ts` is the board, and `ui/pages.ts` is what is written on it. Add a page there before you invent another kind of panel.
@@ -79,6 +87,10 @@ The title screen is the player's own office, at its own time of day, seen from t
 ## Cold open
 
 New players, and anyone who opens a new office, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the tank, the sign counts down, the farmer comes at 5:00, and he takes hens for what is missing.
+
+| Seven hens file past her desk | Seven desks, seven boxes, one screen still on |
+|---|---|
+| ![Mabel watching from her desk as the farmer points the others to his truck](media/opening.jpg) | ![The office at night, with Mabel the only hen left](media/boxes.jpg) |
 
 - **The tubes are struck for shots 9 and 10,** where the camera stands behind the desks and they would cross the farmer.
 - **It is the real game.** `sim/yesterday.ts` sets up an ordinary `Game`, and the rules decide who goes. Mabel is left because a hen hired that day covers nothing. `tests/yesterday.test.ts` fails if a balance change breaks that.
@@ -92,7 +104,7 @@ New players, and anyone who opens a new office, first watch 50 seconds of somebo
 ## Not built yet
 
 - A reason to start again: a prestige layer once all 48 desks are full
-- Content past roughly two hours of careful play
+- Content past roughly three hours of careful play
 - Hens with traits, so that who you hand over matters beyond rank
 - The farmer changing over time, or anyone else visiting (the fox from the old game is an obvious candidate)
 - Testing on real phones and with a screen reader

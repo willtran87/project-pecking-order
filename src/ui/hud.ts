@@ -5,6 +5,7 @@ import * as B from "../sim/balance.ts";
 import type { DayRecord, Game, GameEvent, PayStyle, Visit } from "../sim/game.ts";
 import { eggs, offers, outlook, rate, type Offer } from "../sim/offers.ts";
 import { byUse, heldStill } from "./order.ts";
+import { PICTURES } from "./pictures.ts";
 
 export interface HudActions {
   buy(offer: Offer): void;
@@ -54,7 +55,6 @@ function replay(node: HTMLElement, name: string): void {
 export class Hud {
   private game: Game;
   private actions: HudActions;
-  private thumbs: Map<string, string>;
   private tab: Tab = "flock";
   private rows = new Map<string, Row>();
   private seen = new Set<string>();
@@ -94,9 +94,8 @@ export class Hud {
   private call = $<HTMLButtonElement>(".call");
   private gold = $<HTMLButtonElement>(".gold");
 
-  constructor(game: Game, thumbs: Map<string, string>, actions: HudActions) {
+  constructor(game: Game, actions: HudActions) {
     this.game = game;
-    this.thumbs = thumbs;
     this.actions = actions;
 
     const hours = $(".hours");
@@ -177,7 +176,7 @@ export class Hud {
     const img = el("img");
     img.alt = "";
     img.width = img.height = 60;
-    const src = this.thumbs.get(offer.asset ?? (offer.rank !== undefined ? `rank-${offer.rank}` : offer.key));
+    const src = PICTURES.get(offer.asset ?? (offer.rank !== undefined ? `rank-${offer.rank}` : offer.key));
     if (src) img.src = src;
     const text = el("span", "text");
     const title = el("span", "name");
@@ -506,7 +505,7 @@ export class Hud {
       });
       const img = el("img");
       img.alt = "";
-      img.src = this.thumbs.get(`rank-${hen.rank}`) ?? "";
+      img.src = PICTURES.get(`rank-${hen.rank}`) ?? "";
       const who = el("span", "who");
       who.append(el("b", "", hen.name), el("span", "", `${B.RANKS[hen.rank]!.name}, ${hen.days} ${hen.days === 1 ? "day" : "days"} here`));
       label.append(box, img, who, el("span", "covers", covers > 0 ? eggs(covers) : "New today, covers 0"));

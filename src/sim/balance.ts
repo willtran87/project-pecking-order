@@ -65,6 +65,10 @@ export const QUOTA_MIN_GROWTH = 1.12;
 export const QUOTA_MAX_GROWTH = 4;
 /** After a missed target the next one is re-based, and a little lower. */
 export const QUOTA_AFTER_MISS = 0.8;
+/** The most he asks for, as a share of what the office lays in a day. While there is something left to buy he can want more than that. */
+export const QUOTA_CEILING = 1.15;
+/** With nothing left to buy the office cannot grow, so the target must not outgrow it. */
+export const QUOTA_CEILING_COMPLETE = 0.95;
 
 /** A hen handed to the farmer covers this many seconds of her own output. */
 export const HEN_COVERS_SECONDS = 60;
