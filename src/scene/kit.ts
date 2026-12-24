@@ -1,16 +1,21 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-/** The three finishes painted in blender/shapes.py. */
+/** The four finishes named in blender/shapes.py. */
 export const FINISH = {
   paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }),
   gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.02 }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  glass: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.24, roughness: 0.08, depthWrite: false }),
 } as const;
 
 interface Piece {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
+}
+
+function blocksLight(p: Piece): boolean {
+  return p.material !== FINISH.glow && p.material !== FINISH.glass;
 }
 
 /** Models from public/models/kit.glb, looked up by their Blender object name. */
@@ -46,7 +51,7 @@ export class Kit {
     group.position.copy(pivot);
     for (const p of pieces) {
       const mesh = new THREE.Mesh(p.geometry, p.material);
-      mesh.castShadow = shadows && p.material !== FINISH.glow;
+      mesh.castShadow = shadows && blocksLight(p);
       mesh.receiveShadow = shadows;
       group.add(mesh);
     }
@@ -72,7 +77,7 @@ export class Batch extends THREE.Group {
     this.meshes = pieces.map((p) => {
       const mesh = new THREE.InstancedMesh(p.geometry, p.material, max);
       mesh.count = 0;
-      mesh.castShadow = cast && p.material !== FINISH.glow;
+      mesh.castShadow = cast && blocksLight(p);
       mesh.receiveShadow = receive;
       mesh.frustumCulled = false;
       mesh.setColorAt(0, NO_TINT);
