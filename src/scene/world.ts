@@ -127,6 +127,7 @@ export class World {
         this.bits.burst(this.flock.headOf(bird), HEN_COLORS[bird.rank]!, 9);
         this.flock.promote(hen.id, hen.rank);
         this.bits.burst(this.flock.headOf(bird), HEN_COLORS[hen.rank]!, 9);
+        if (this.game.isFirst(hen)) this.applaud(hen);
         return;
       }
       case "seat":
@@ -329,6 +330,17 @@ export class World {
   }
 
   /** The target is in the tank: a little fuss over it. */
+  /** Nobody here had got that far before, so her department has something to say about it. */
+  private applaud(hen: Hen): void {
+    const at = this.flock.headOf(this.flock.birds.get(hen.id)!).clone();
+    this.after(0.12, () => this.bits.burst(at.clone(), "#ffd166", 20));
+    if (this.stage.calm) return;
+    const near = this.game.state.hens.filter((h) => h !== hen && h.nap <= 0 && podOf(h) === podOf(hen));
+    near.forEach((h, i) => {
+      for (const again of [0, 0.34]) this.after(0.2 + again + i * 0.05, () => this.flock.bump(h.id, true));
+    });
+  }
+
   cheer(): void {
     const top = new THREE.Vector3(HOPPER.x, HOPPER.top, HOPPER.z);
     for (const [wait, color, n] of [[0, "#f7b92e", 26], [0.16, "#fbf6ea", 18], [0.34, "#ffd166", 22]] as const) {

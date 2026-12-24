@@ -12,7 +12,7 @@ The aim is a browser game that would not look out of place next to paid games on
 | What automates it? | One of your own hens, promoted to office manager |
 | Why start again? | You move to a new office, and take three hens with you. The farmer gets the rest |
 | Why does it matter who goes? | About one hen in three has a trait that changes where she sits, whether you promote her and what she is worth at 5:00 |
-| How long is it? | 12 to 15 hours of careful play across six offices, up from about three |
+| How long is it? | 10 to 13 hours of careful play across six offices, up from about three |
 
 ## Where each stage stands
 
@@ -21,7 +21,7 @@ The aim is a browser game that would not look out of place next to paid games on
 | 1. Safe saves | A save from today opens in every later version | Built. Five real older saves are tested |
 | 2. Manager | Eight hours away never costs a hen, in 20 seeds | Built, and tested on every run |
 | 3. Traits | The best hens to hand over often differ from the lowest ranked | Built, and tested on every run |
-| 4. The move | Leaving early and leaving late finish six offices within a fifth of each other | Built. The slowest way takes 10 to 14% longer than the fastest |
+| 4. The move | Leaving early and leaving late finish six offices within a fifth of each other | Built, but only just. The slowest way takes 16 to 20% longer than the fastest |
 | 5. Real players | They can say who they kept and why | **Not done.** [PLAYTEST.md](PLAYTEST.md) has everything needed to run it |
 | 6. Offices 3 to 6, the truck, the ending | The whole game holds up from start to finish | Built. It holds up for simulated players only |
 
@@ -34,7 +34,7 @@ The aim is a browser game that would not look out of place next to paid games on
 | Each share makes hens lay 10% more | 8% | The later offices went by too fast |
 | 12 hens at the top rank, in every office | 12, 24, 32, 40, then 46 | With 12, a later office was over before its new rank was seen on many desks |
 | The same ceiling on his target everywhere | 55 to 85% of Downtown's in later offices | Each office's rule takes something out of a day, and each new rank takes twice as long to pay for itself |
-| 16 to 19 hours in all | 12 to 15 | Office 6 was the long one. The truck's price now ends it after 4 to 6 hours, where 10 or 11 had been too long |
+| 16 to 19 hours in all | 10 to 13 | Office 6 was the long one, and its last three hours were only waiting: everything was bought, and the truck was not. The truck costs less than half what it did, so the wait is about an hour and a half |
 | A night with the manager is worth 40 to 80 minutes | 10 to 17 minutes from day 15, 19 to 51 from day 25 | She never buys equipment, departments or roosters, and early on those are most of the growth |
 | Six policies | Eight: also Bulk order and Training budget | With six, the last move had two to choose from instead of three |
 
@@ -44,11 +44,11 @@ Hours of play for a careful simulated player. Nights with the manager shorten th
 
 | You leave each office | Offices 1 to 5, each | Office 6 | All six |
 |---|---|---|---|
-| As soon as you can | 0.8 to 2.6 | 5.2 to 5.7 | 12.4 to 13.4 |
-| When shares per hour peak | 1.2 to 2.7 | 5.0 to 6.2 | 12.1 to 14.7 |
-| When nearly everything is bought | 1.4 to 2.7 | 3.7 to 4.6 | 13.5 to 15.2 |
+| As soon as you can | 0.8 to 2.6 | 2.9 to 3.2 | 10.0 to 11.2 |
+| When shares per hour peak | 1.2 to 2.7 | 2.8 to 3.4 | 9.9 to 11.9 |
+| When nearly everything is bought | 1.4 to 2.7 | 2.1 to 2.6 | 11.5 to 13.2 |
 
-Each row is three random seeds. A casual player with a manager takes 36 to 45 hours, and loses nobody. `npm run balance` prints all of this again.
+Each row is three random seeds. A casual player with a manager takes 32 to 41 hours, and loses nobody. `npm run balance` prints all of this again.
 
 ## Not known yet
 
@@ -61,11 +61,12 @@ Each row is three random seeds. A casual player with a manager takes 36 to 45 ho
 
 These were never part of this plan, and matter just as much:
 
-- Separate volumes for music and effects, and more of both
-- Text size, colour-blind checks, playing entirely by keyboard, and a screen reader test
+- A screen reader test by somebody who uses one. What it should say is built, but only checked by reading what is sent to it
 - Testing on real phones, older laptops and fast-refresh screens
-- More reactions from the flock, above all when somebody is promoted or taken
-- Goals to chase, such as records per office and offices with odd rules
+- More reactions from the flock when somebody is taken
+- More music and effects
+
+Built since: separate volumes for music and effects, text size, playing entirely by keyboard, a check of the colours for colour-blind players, a fuss when somebody is the first to reach a rank, and six goals for each office.
 
 ## Decided along the way
 

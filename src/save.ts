@@ -153,16 +153,22 @@ export interface Settings {
   music: number;
   effects: number;
   picture: Picture;
+  text: TextSize;
 }
 
+/** How much bigger than drawn the words are. */
+export const TEXT_SIZES = { normal: 1, large: 1.15, largest: 1.3 } as const;
+export type TextSize = keyof typeof TEXT_SIZES;
+
 export function loadSettings(): Settings {
-  const settings: Settings = { music: 1, effects: 1, picture: "auto" };
+  const settings: Settings = { music: 1, effects: 1, picture: "auto", text: "normal" };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS) ?? "{}") as Partial<Settings>;
     const level = (n: unknown) => (typeof n === "number" && n >= 0 && n <= 1 ? n : 1);
     settings.music = level(saved.music);
     settings.effects = level(saved.effects);
     if (saved.picture === "best" || saved.picture === "fast") settings.picture = saved.picture;
+    if (saved.text === "large" || saved.text === "largest") settings.text = saved.text;
   } catch {
     // Nothing saved, or not by us.
   }
