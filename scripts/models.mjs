@@ -4,8 +4,10 @@
 // Set BLENDER to use a particular install.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+import { pack } from "./pack.mjs";
 
 function findBlender() {
   if (process.env.BLENDER) return process.env.BLENDER;
@@ -28,4 +30,9 @@ const log = `${run.stdout ?? ""}${run.stderr ?? ""}`;
 const failed = run.error || run.status !== 0;
 console.log(failed ? log.slice(-4000) : log.split("\n").filter((l) => l.startsWith("KIT")).join("\n"));
 if (run.error) console.error(`Could not start Blender: ${run.error.message}. Set BLENDER to its path.`);
-process.exit(failed ? 1 : 0);
+if (failed) process.exit(1);
+
+const KIT = resolve("public/models/kit.glb");
+const kit = pack(readFileSync(KIT));
+writeFileSync(KIT, kit);
+console.log(`kit.glb is ${(kit.length / 1e6).toFixed(2)} MB, or ${(gzipSync(kit).length / 1e6).toFixed(2)} MB to download`);
