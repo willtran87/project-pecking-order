@@ -30,6 +30,10 @@ async function boot(): Promise<void> {
   const straightIn = saved !== null && store.resuming();
   const curtain = new Curtain();
   const menu = new Menu();
+  const sound = new Sound(store.isMuted());
+  const settings = store.loadSettings();
+  sound.volume(settings.music, settings.effects);
+  sound.load();
 
   const stage = new Stage(canvas);
   const [kit] = await Promise.all([
@@ -42,11 +46,6 @@ async function boot(): Promise<void> {
   const thumbs = World.thumbnails(kit, ASSETS.map((a) => a.id));
   const world = new World(stage, kit, game);
   stage.warm();
-  const sound = new Sound(store.isMuted());
-  const settings = store.loadSettings();
-  sound.volume(settings.music, settings.effects);
-  sound.load();
-
   /** False on the title screen and during the film. */
   let playing = false;
   let paused = false;
@@ -119,6 +118,7 @@ async function boot(): Promise<void> {
   /** The title screen, with the player's own office behind it. */
   function home(): void {
     playing = paused = stage.veiled = false;
+    sound.hush(false);
     hover = null;
     curtain.cut();
     curtain.dismissMabel();
@@ -170,6 +170,7 @@ async function boot(): Promise<void> {
   function pause(on: boolean): void {
     if (!playing || paused === on) return;
     paused = stage.veiled = on;
+    sound.hush(on);
     if (on) {
       hover = null;
       hud.nameTag(null, null);
@@ -189,15 +190,15 @@ async function boot(): Promise<void> {
     waiting = false;
     world.flock.birds.get(MABEL)!.cue = null;
     curtain.started();
-    void sound.start();
+    sound.start();
     poke(MABEL);
   }
 
   document.addEventListener("fullscreenchange", () => menu.refresh());
 
   // Browsers allow sound only after a tap or a key.
-  addEventListener("pointerdown", () => void sound.start(), { passive: true });
-  addEventListener("keydown", () => void sound.start());
+  addEventListener("pointerdown", () => sound.start(), { passive: true });
+  addEventListener("keydown", () => sound.start());
 
   // ---- Hands on -----------------------------------------------------------
 
@@ -305,14 +306,14 @@ async function boot(): Promise<void> {
     stage.settle(dt);
     if (front.on) {
       front.update(dt);
-      return sound.mix({ ambient: 0.8, base: 0, momentum: 0, pressure: 0, review: 0 }, false);
+      // Only the strings. The rest of the band comes in with the player.
+      return sound.mix({ ambient: 0.9, base: 0, momentum: 0, pressure: 0, review: 0 }, false, 0.6, game.state.day);
     }
     // The film has ended and the title screen is about to come up.
     if (!playing) return world.update(dt);
     if (paused) {
       // Nothing moves, but the picture behind the menu still has to be drawn.
-      world.update(0);
-      return sound.mix({ ambient: 0.4, base: 0, momentum: 0, pressure: 0, review: 0 }, false);
+      return world.update(0);
     }
     if (!waiting) game.step(dt * speed);
     const short = (game.state.visit?.shortfall ?? 0) > 0;
@@ -341,6 +342,8 @@ async function boot(): Promise<void> {
           ? { ambient: 0.4, base: 0, momentum: 0, pressure: short ? 0.7 : 0, review: 1 }
           : { ambient: 0.7, base: 0.9, momentum: Math.min(0.7, s.hens.length / 30), pressure: late, review: 0 },
         s.phone > 0,
+        0.6,
+        s.day,
       );
     }
     const hen = hover === null ? undefined : game.hen(hover);
@@ -367,7 +370,7 @@ async function boot(): Promise<void> {
   });
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { dev: { game: () => game, film: () => film, front, menu, desk, stage, world, hud, tick, render: () => stage.render() } });
+    Object.assign(window, { dev: { game: () => game, film: () => film, front, menu, desk, stage, world, hud, sound, tick, render: () => stage.render() } });
   }
 }
 
