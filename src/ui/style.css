@@ -783,11 +783,6 @@ h2,
   cursor: default;
 }
 
-.film .tag {
-  font-size: clamp(17px, 1.9vw, 30px);
-  padding: 0.25em 0.6em;
-}
-
 /* The controls wait offstage, then slide in. */
 .workday,
 .target,

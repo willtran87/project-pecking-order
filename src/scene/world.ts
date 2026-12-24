@@ -292,11 +292,11 @@ export class World {
   }
 
   /** Where to put a hen's name tag, in CSS pixels. */
-  tagPosition(id: number, above = 0.55): { x: number; y: number } | null {
+  tagPosition(id: number): { x: number; y: number } | null {
     const bird = this.flock.birds.get(id);
     if (!bird) return null;
     const p = this.flock.headOf(bird, TMP);
-    p.y += above;
+    p.y += 0.55;
     return this.stage.project(p);
   }
 
