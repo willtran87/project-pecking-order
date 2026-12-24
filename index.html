@@ -45,12 +45,21 @@
     <div class="floaters" aria-hidden="true"></div>
     <p class="toast" role="status" aria-live="polite"></p>
 
-    <section class="intro" role="dialog" aria-labelledby="intro-title" hidden>
-      <h1 id="intro-title">Pecking Order</h1>
-      <p>You run an office full of chickens. Dale owns the farm.</p>
-      <p>Every day at 5:00 he drives up to collect his eggs. If the hopper is short, he makes up the difference in chickens.</p>
+    <button type="button" class="start" hidden>Tap Mabel to start the day</button>
+
+    <!-- The cold open. Its story has no words, so the gate tells it to screen readers. -->
+    <section class="gate" role="dialog" aria-label="Pecking Order" aria-describedby="gate-about" hidden>
+      <div class="unseen" id="gate-about">
+        <p>You run an office full of chickens. Dale owns the farm.</p>
+        <p>Every day at 5:00 he drives up to collect his eggs. If the hopper is short, he makes up the difference in chickens. Yesterday he took everyone but Mabel.</p>
+      </div>
       <button type="button" class="open" disabled>Setting out the desks</button>
     </section>
+    <div class="title" hidden>
+      <h1>Pecking<br />Order</h1>
+      <div class="stripes"></div>
+    </div>
+    <button type="button" class="skip" hidden>Skip</button>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

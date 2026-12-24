@@ -40,6 +40,8 @@ export interface Bird {
   hopV: number;
   flap: number;
   grow: number;
+  /** Direction for the cold open: hold this look, or work on whatever happens. */
+  cue: { nod: number; turn: number } | "work" | null;
 }
 
 const root = new THREE.Matrix4();
@@ -99,7 +101,7 @@ export class Flock {
   private create(id: number, rank: number, rooster: boolean): Bird {
     const bird: Bird = {
       id, rooster, rank, mode: "sit", pos: new THREE.Vector3(), yaw: 0, path: [], speed: 5, wait: 0, arrive: null,
-      asleep: false, nod: 0, turn: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1,
+      asleep: false, nod: 0, turn: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1, cue: null,
     };
     this.birds.set(id, bird);
     return bird;
@@ -239,12 +241,14 @@ export class Flock {
     let turn = 0;
     let lift = 0;
     let tremble = 0;
-    if (bird.mode === "sit" && bird.asleep) {
+    if (bird.mode === "sit" && bird.cue && bird.cue !== "work") {
+      ({ nod, turn } = bird.cue);
+    } else if (bird.mode === "sit" && bird.asleep) {
       nod = 0.95 + Math.sin(t * 1.7) * 0.05;
     } else if (bird.mode === "sit") {
       // Bursts of pecking at the keyboard, then a look at the screen.
       const beat = (t * 0.42) % 1;
-      if (this.dread > 0.05 && Math.sin(bird.phase * 9) < this.dread * 1.6 - 0.6) {
+      if (bird.cue !== "work" && this.dread > 0.05 && Math.sin(bird.phase * 9) < this.dread * 1.6 - 0.6) {
         turn = -0.35 + Math.sin(t * 2.3) * 0.25;
         nod = -0.12;
         tremble = 0.012;

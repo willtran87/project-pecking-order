@@ -699,41 +699,134 @@ h2,
   opacity: 1;
 }
 
-.intro {
+/* ---- Before Day 1: the gate, the film, the title ---- */
+
+.gate {
   position: fixed;
-  z-index: 5;
-  left: calc((100% - var(--shop)) / 2);
-  top: 50%;
-  translate: -50% -50%;
-  width: min(430px, calc(100% - 32px));
-  padding: 30px 32px 32px;
-  border-radius: 8px 8px 32px 8px;
-  background: var(--cream);
-  color: var(--ink);
-  font-size: 19px;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0b0e08;
+  transition: background-color 0.8s;
 }
 
-.intro::before {
-  content: "";
+.gate.lit {
+  background: transparent;
+}
+
+.gate .open {
+  min-height: 60px;
+  padding: 12px 38px;
+  border-radius: 30px;
+  font-size: 23px;
+}
+
+.unseen {
   position: absolute;
-  inset: 0 0 auto;
-  height: 15px;
-  border-radius: 8px 8px 0 0;
-  background: linear-gradient(var(--gold) 33.3%, var(--orange) 33.3% 66.6%, var(--red) 66.6%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-.intro h1 {
-  margin: 6px 0 10px;
-  font-size: 46px;
-  line-height: 1;
+.skip {
+  position: fixed;
+  z-index: 8;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  min-width: 76px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(35 45 38 / 0.72);
+  font-weight: 600;
 }
 
-.intro p + p {
-  margin-top: 10px;
+.skip:hover {
+  background: var(--ink);
 }
 
-.intro .open {
-  margin-top: 22px;
+.title {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: var(--avocado);
+  text-align: center;
+}
+
+.title h1 {
+  font-size: min(21vw, 27vh, 250px);
+  line-height: 0.88;
+}
+
+.title .stripes {
+  position: absolute;
+  inset: auto 0 0;
+  height: 11vh;
+}
+
+.film #stage {
+  cursor: default;
+}
+
+.film .tag {
+  font-size: clamp(17px, 1.9vw, 30px);
+  padding: 0.25em 0.6em;
+}
+
+/* The controls wait offstage, then slide in. */
+.workday,
+.target,
+.floor,
+.shop {
+  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.film :is(.workday, .target, .floor, .shop) {
+  visibility: hidden;
+  transition: none;
+}
+
+.film .workday {
+  transform: translateY(-110%);
+}
+
+.film .target {
+  transform: translateX(calc(-100% - 20px));
+}
+
+.film .shop {
+  transform: translateX(100%);
+}
+
+.start {
+  position: fixed;
+  top: -8px;
+  left: 0;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 22px 22px 22px 6px;
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 18px;
+  white-space: nowrap;
+  animation: beckon 1.1s ease-in-out infinite alternate;
+}
+
+.start.under {
+  border-radius: 6px 22px 22px 22px;
+}
+
+@keyframes beckon {
+  to {
+    translate: 0 -7px;
+  }
 }
 
 /* ---- Phones: the shop becomes the bottom half ---- */
@@ -770,8 +863,12 @@ h2,
     height: 43dvh;
   }
 
-  .stripes {
+  .shop .stripes {
     height: 9px;
+  }
+
+  .film .shop {
+    transform: translateY(100%);
   }
 
   .tabs {
@@ -825,6 +922,18 @@ h2,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .workday,
+  .target,
+  .floor,
+  .shop,
+  .gate {
+    transition: none;
+  }
+
+  .start {
+    animation: none;
+  }
+
   .floaters span {
     animation-timing-function: steps(1, end);
   }

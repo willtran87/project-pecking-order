@@ -22,9 +22,11 @@ const TMP = new THREE.Vector3();
 export class World {
   readonly flock: Flock;
   readonly office: Office;
-  private eggs: Eggs;
+  readonly eggs: Eggs;
+  readonly farmer: Farmer;
+  /** Set during the cold open, which keeps its own time and its own sign. */
+  film: { hour: number; sign?: readonly [string, string] } | null = null;
   private bits = new Bits();
-  private farmer: Farmer;
   private stage: Stage;
   private game: Game;
   private later: { at: number; run: () => void }[] = [];
@@ -50,6 +52,8 @@ export class World {
     this.flock.birds.clear();
     this.riders = [];
     this.later = [];
+    this.eggs.clear();
+    this.farmer.cue = null;
     this.office.vacated.clear();
     this.office.setPods(s.pods, false);
     for (const id of Object.keys(s.assets)) this.office.addAsset(id as keyof typeof s.assets, false);
@@ -215,7 +219,7 @@ export class World {
     this.later = this.later.filter((l) => l.at > this.time);
     for (const l of due) l.run();
 
-    const hour = s.visit ? (s.visit.stage === "arrive" ? 1.06 : 1.25) : 1 - s.clock / DAY_SECONDS;
+    const hour = this.film ? this.film.hour : s.visit ? (s.visit.stage === "arrive" ? 1.06 : 1.25) : 1 - s.clock / DAY_SECONDS;
     this.stage.update(dt, hour);
     setGlow(0.75 + this.stage.lamps * 0.5);
 
@@ -223,7 +227,8 @@ export class World {
     for (const hen of s.hens) looks[hen.desk] = { screen: s.visit ? "off" : hen.nap > 0 ? "nap" : "on" };
     this.office.update(dt, looks, this.stage.lamps, s.phone > 0);
     const left = s.quota - Math.floor(s.eggs);
-    if (s.visit) this.office.setDue(s.visit.shortfall > 0 ? "Short by" : "Paid in full", s.visit.shortfall > 0 ? eggText(s.visit.shortfall) : eggText(s.visit.quota));
+    if (this.film?.sign) this.office.setDue(...this.film.sign);
+    else if (s.visit) this.office.setDue(s.visit.shortfall > 0 ? "Short by" : "Paid in full", s.visit.shortfall > 0 ? eggText(s.visit.shortfall) : eggText(s.visit.quota));
     else this.office.setDue(left > 0 ? "Still to lay by 5:00" : "Ready for 5:00", left > 0 ? eggText(left) : "All in");
     if (this.game.has("wall")) {
       const best = s.hens.reduce((a, b) => (b.laid > a.laid ? b : a));
@@ -273,11 +278,11 @@ export class World {
   }
 
   /** Where to put a hen's name tag, in CSS pixels. */
-  tagPosition(id: number): { x: number; y: number } | null {
+  tagPosition(id: number, above = 0.55): { x: number; y: number } | null {
     const bird = this.flock.birds.get(id);
     if (!bird) return null;
     const p = this.flock.headOf(bird, TMP);
-    p.y += 0.55;
+    p.y += above;
     return this.stage.project(p);
   }
 

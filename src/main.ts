@@ -5,21 +5,27 @@ import "./ui/style.css";
 
 import { Sound } from "./audio.ts";
 import * as store from "./save.ts";
+import { ColdOpen } from "./scene/coldopen.ts";
 import { Kit } from "./scene/kit.ts";
 import { TRUCK_SEEN } from "./scene/farmer.ts";
 import { Stage } from "./scene/stage.ts";
 import { World } from "./scene/world.ts";
-import { ASSETS, AWAY_MIN_SECONDS } from "./sim/balance.ts";
+import { ASSETS, AWAY_MIN_SECONDS, DAY_SECONDS } from "./sim/balance.ts";
 import { Game } from "./sim/game.ts";
 import { eggs } from "./sim/offers.ts";
+import { MABEL } from "./sim/yesterday.ts";
+import { Curtain } from "./ui/curtain.ts";
 import { Hud } from "./ui/hud.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
 
 async function boot(): Promise<void> {
-  const saved = store.load();
+  // Development only: ?coldopen plays the opening again and leaves the save alone.
+  const rehearsal = import.meta.env.DEV && new URLSearchParams(location.search).has("coldopen");
+  const saved = rehearsal ? null : store.load();
   let game = saved?.game ?? new Game(undefined, Date.now());
-  document.querySelector<HTMLElement>(".intro")!.hidden = saved !== null;
+  const curtain = new Curtain();
+  if (!saved) curtain.drop();
 
   const stage = new Stage(canvas);
   const [kit] = await Promise.all([
@@ -31,8 +37,11 @@ async function boot(): Promise<void> {
   ]);
   const thumbs = World.thumbnails(kit, ASSETS.map((a) => a.id));
   const world = new World(stage, kit, game);
+  stage.warm();
   const sound = new Sound(store.isMuted());
   let playing = saved !== null;
+  // Day 1 holds at 9:00 until the player taps Mabel, even across a reload.
+  let waiting = game.state.day === 1 && game.state.clock === DAY_SECONDS;
 
   const hud = new Hud(game, thumbs, sound.muted, {
     buy: (offer) => {
@@ -50,19 +59,54 @@ async function boot(): Promise<void> {
       store.setMuted(muted);
     },
     startOver: () => {
-      store.clear();
+      if (!rehearsal) store.clear();
       // Assets are only ever added to the scene, so begin again from scratch.
       game = new Game(undefined, Date.now());
       leaving = true;
       location.reload();
     },
-    open: () => {
-      playing = true;
-      void sound.start();
-    },
     inset: (right, bottom) => stage.setInset(right, bottom),
   });
-  hud.intro(saved === null);
+
+  // ---- The cold open, for new players ---------------------------------------
+
+  let film: ColdOpen | null = null;
+  if (saved) {
+    if (waiting) holdForMabel();
+  } else {
+    // The one we just watched her lay.
+    game.hen(MABEL)!.laid = 1;
+    sound.load();
+    film = new ColdOpen(stage, world, sound, curtain, game, () => {
+      film = null;
+      playing = true;
+      curtain.lift();
+      holdForMabel();
+    });
+    curtain.ready(
+      () => {
+        void sound.start();
+        film?.play();
+      },
+      () => film?.finish(),
+    );
+  }
+
+  function holdForMabel(): void {
+    // She looks up at the player until they tap her.
+    world.flock.birds.get(MABEL)!.cue = { nod: -0.2, turn: 0.6 };
+    curtain.waitForMabel(() => startTheDay());
+  }
+
+  function startTheDay(): void {
+    if (!waiting) return;
+    waiting = false;
+    world.flock.birds.get(MABEL)!.cue = null;
+    curtain.started();
+    void sound.start();
+    poke(MABEL);
+  }
+
   addEventListener("pointerdown", () => playing && void sound.start(), { passive: true });
   addEventListener("keydown", () => playing && void sound.start());
 
@@ -79,7 +123,9 @@ async function boot(): Promise<void> {
   stage.tapped = (x, y) => {
     if (!playing) return;
     const target = world.pick(x, y);
-    if (target?.kind === "hen") {
+    if (waiting) {
+      if (target?.kind === "hen" && target.id === MABEL) startTheDay();
+    } else if (target?.kind === "hen") {
       hover = target.id;
       poke(target.id);
     } else {
@@ -89,7 +135,7 @@ async function boot(): Promise<void> {
     }
   };
   canvas.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" || e.buttons) return;
+    if (!playing || waiting || e.pointerType !== "mouse" || e.buttons) return;
     const target = world.pick(e.clientX, e.clientY);
     hover = target?.kind === "hen" ? target.id : null;
     canvas.classList.toggle("over", target !== null);
@@ -109,9 +155,10 @@ async function boot(): Promise<void> {
 
   // ---- Coming and going ---------------------------------------------------
 
-  let leaving = false;
+  let leaving = rehearsal;
   let hiddenAt = 0;
   function welcomeBack(seconds: number): void {
+    if (waiting) return;
     const earned = game.away(seconds);
     if (earned >= 1 && seconds > 60) hud.toast(`While you were out the flock laid ${eggs(earned)} eggs. Payroll releases them after Dale's visit.`);
   }
@@ -141,7 +188,8 @@ async function boot(): Promise<void> {
   let saveWait = 5;
 
   function tick(dt: number): void {
-    if (playing) game.step(dt * speed);
+    if (film) return film.update(dt * speed);
+    if (playing && !waiting) game.step(dt * speed);
     const short = (game.state.visit?.shortfall ?? 0) > 0;
     for (const e of game.events) {
       world.on(e);
@@ -165,6 +213,7 @@ async function boot(): Promise<void> {
     }
     const hen = hover === null ? undefined : game.hen(hover);
     hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null);
+    if (waiting) curtain.overMabel(world.tagPosition(MABEL));
     if (playing && !leaving && (saveWait -= dt) <= 0) {
       saveWait = 5;
       store.save(game);
@@ -182,14 +231,14 @@ async function boot(): Promise<void> {
   });
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { dev: { game: () => game, stage, world, hud, tick, render: () => stage.render() } });
+    Object.assign(window, { dev: { game: () => game, film: () => film, stage, world, hud, tick, render: () => stage.render() } });
   }
 }
 
 boot().catch((error: unknown) => {
   console.error(error);
-  const button = document.querySelector<HTMLButtonElement>(".intro .open")!;
-  document.querySelector<HTMLElement>(".intro")!.hidden = false;
+  const button = document.querySelector<HTMLButtonElement>(".gate .open")!;
+  document.querySelector<HTMLElement>(".gate")!.hidden = false;
   button.disabled = false;
   button.textContent = "The office did not load. Try again";
   button.addEventListener("click", () => location.reload());

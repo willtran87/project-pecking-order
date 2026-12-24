@@ -12,9 +12,22 @@ export class Sound {
   private loops = new Map<Loop, GainNode>();
   private lastLay = 0;
   private ringing = 0;
+  private wanted: { levels: Record<Loop, number>; ease: number } | null = null;
+  private motor: GainNode | null = null;
+  private files = new Map<Loop, Promise<ArrayBuffer>>();
 
   constructor(muted: boolean) {
     this.muted = muted;
+  }
+
+  /** Fetch the music early, so it is there the moment sound is allowed. */
+  load(): void {
+    for (const name of LOOPS) {
+      if (this.files.has(name)) continue;
+      const file = fetch(`${import.meta.env.BASE_URL}audio/${name}.ogg`).then((r) => r.arrayBuffer());
+      file.catch(() => {}); // start() deals with it
+      this.files.set(name, file);
+    }
   }
 
   /** Browsers only allow sound after a tap or key press. */
@@ -24,10 +37,11 @@ export class Sound {
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.8;
     this.master.connect(ctx.destination);
+    this.load();
     await Promise.all(
       LOOPS.map(async (name) => {
         try {
-          const data = await (await fetch(`${import.meta.env.BASE_URL}audio/${name}.ogg`)).arrayBuffer();
+          const data = await this.files.get(name)!;
           const source = ctx.createBufferSource();
           source.buffer = await ctx.decodeAudioData(data);
           source.loop = true;
@@ -36,6 +50,7 @@ export class Sound {
           source.connect(gain).connect(this.master);
           source.start();
           this.loops.set(name, gain);
+          if (this.wanted) this.fade(name, gain);
         } catch {
           // The game is fine without this layer of music.
         }
@@ -53,14 +68,21 @@ export class Sound {
     else void this.ctx?.resume();
   }
 
-  mix(levels: Record<Loop, number>, ringing: boolean): void {
+  /** `ease` is how long a change takes, roughly, in seconds. */
+  mix(levels: Record<Loop, number>, ringing: boolean, ease = 0.6): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    for (const [name, gain] of this.loops) gain.gain.setTargetAtTime(levels[name] * 0.42, now, 0.6);
+    // Remembered, because the music may still be loading.
+    this.wanted = { levels, ease };
+    for (const [name, gain] of this.loops) this.fade(name, gain);
     if (ringing && now > this.ringing) {
       this.ringing = now + 1.6;
       for (let i = 0; i < 14; i++) this.tone(i % 2 ? 1180 : 1480, 0.05, 0.05, "square", now + i * 0.05);
     }
+  }
+
+  private fade(name: Loop, gain: GainNode): void {
+    gain.gain.setTargetAtTime(this.wanted!.levels[name] * 0.42, this.ctx!.currentTime, this.wanted!.ease);
   }
 
   on(e: GameEvent, short: boolean): void {
@@ -109,6 +131,68 @@ export class Sound {
         }
         return;
     }
+  }
+
+  // ---- Foley for the cold open ----
+
+  private get ready(): boolean {
+    return this.ctx?.state === "running";
+  }
+
+  /** One key on one keyboard. */
+  key(volume = 0.05): void {
+    if (!this.ready) return;
+    const now = this.ctx!.currentTime;
+    this.tone(1500 + Math.random() * 900, 0.012, volume, "square", now, 0.6, 3200);
+    this.tone(320 + Math.random() * 80, 0.02, volume, "triangle", now + 0.004, 0.7);
+  }
+
+  /** A foot on boards. Hens are light, Dale is not. */
+  step(heavy: boolean): void {
+    if (!this.ready) return;
+    const now = this.ctx!.currentTime;
+    if (heavy) this.tone(92, 0.09, 0.22, "sine", now, 0.55);
+    else this.tone(210 + Math.random() * 110, 0.02, 0.05, "triangle", now, 0.6, 900);
+  }
+
+  tick(pitch = 0): void {
+    if (this.ready) this.tone(500 + pitch * 30, 0.04, 0.06, "sine", this.ctx!.currentTime);
+  }
+
+  /** Every screen going off at once. */
+  powerDown(): void {
+    if (this.ready) this.tone(260, 0.5, 0.09, "sawtooth", this.ctx!.currentTime, 0.12, 600);
+  }
+
+  /** Dale's truck, from 0 (not there) to 1 (right here). */
+  engine(level: number, ease = 0.4): void {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    if (!this.motor) {
+      if (level === 0) return;
+      const chug = ctx.createGain();
+      const wobble = ctx.createOscillator();
+      const depth = ctx.createGain();
+      wobble.frequency.value = 11;
+      depth.gain.value = 0.35;
+      chug.gain.value = 0.65;
+      wobble.connect(depth).connect(chug.gain);
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 420;
+      this.motor = ctx.createGain();
+      this.motor.gain.value = 0;
+      for (const f of [46, 69.5]) {
+        const osc = ctx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.value = f;
+        osc.connect(filter);
+        osc.start();
+      }
+      wobble.start();
+      filter.connect(chug).connect(this.motor).connect(this.master);
+    }
+    this.motor.gain.setTargetAtTime(level * 0.11, ctx.currentTime, ease);
   }
 
   refuse(): void {
