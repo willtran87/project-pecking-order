@@ -13,6 +13,8 @@ export class Curtain implements Screen {
   private tag = $(".tag");
   private first = $<HTMLButtonElement>(".start");
   private target = $(".target");
+  /** Read out, never shown. */
+  private aside = $(".aside");
 
   /** New players only. Hides the HUD and covers the loading. */
   drop(): void {
@@ -29,6 +31,7 @@ export class Curtain implements Screen {
     this.button.addEventListener("click", () => {
       this.gate.hidden = true;
       this.skip.hidden = false;
+      this.aside.textContent = "A 50 second opening is playing. Press Escape to skip it.";
       play();
     }, { once: true });
 
@@ -42,6 +45,7 @@ export class Curtain implements Screen {
   /** The film is over and the controls slide in. */
   lift(): void {
     this.skip.hidden = true;
+    this.aside.textContent = "";
     document.body.classList.remove("film");
   }
 
@@ -78,6 +82,8 @@ export class Curtain implements Screen {
   }
 
   started(): void {
+    // Hand the keyboard on to the shop instead of dropping it.
+    if (document.activeElement === this.first) $("#tab-flock").focus();
     this.first.hidden = true;
   }
 }

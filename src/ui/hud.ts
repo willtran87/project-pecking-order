@@ -97,7 +97,7 @@ export class Hud {
     const measure = () => {
       // Offsets ignore transforms, so this holds while the shop is sliding in.
       const shop = $(".shop");
-      if (matchMedia("(max-width: 760px)").matches) this.actions.inset(0, shop.offsetHeight);
+      if (shop.offsetWidth >= innerWidth) this.actions.inset(0, shop.offsetHeight);
       else this.actions.inset(shop.offsetWidth, 0);
     };
     new ResizeObserver(measure).observe($(".shop"));
