@@ -98,6 +98,8 @@ export class Game {
     this.state = state ?? Game.fresh(seed);
     // Offices saved before the days were written down.
     this.state.days ??= [];
+    // Offices saved before the target had a ceiling can owe several days' work.
+    if (state) this.state.quota = Math.min(this.state.quota, this.mostHeAsks);
   }
 
   static fresh(seed: number): GameState {
@@ -142,6 +144,16 @@ export class Game {
 
   hen(id: number): Hen | undefined {
     return this.state.hens.find((h) => h.id === id);
+  }
+
+  /** Every desk filled, everyone at the top, and nothing left in the shop. */
+  get complete(): boolean {
+    const { pods, hens, roosters } = this.state;
+    return pods === B.MAX_PODS
+      && hens.length === this.desks
+      && hens.every((h) => h.rank === B.RANKS.length - 1)
+      && roosters.every(Boolean)
+      && B.ASSETS.every((a) => this.has(a.id));
   }
 
   get streakBonus(): number {
@@ -541,7 +553,13 @@ export class Game {
     // would pin the target near zero for the price of one hen.
     next = met ? Math.max(next, s.quota * B.QUOTA_MIN_GROWTH) : next * B.QUOTA_AFTER_MISS;
     if (this.has("cabinet")) next *= B.CABINET_FACTOR;
-    return tidy(Math.max(B.FIRST_QUOTA / 2, next));
+    return Math.min(this.mostHeAsks, tidy(Math.max(B.FIRST_QUOTA / 2, next)));
+  }
+
+  /** Targets grow every day whether or not the office does, so they need a ceiling. */
+  private get mostHeAsks(): number {
+    const share = this.complete ? B.QUOTA_CEILING_COMPLETE : B.QUOTA_CEILING;
+    return Math.max(B.FIRST_QUOTA / 2, tidy(this.rate * B.DAY_SECONDS * share, Math.floor));
   }
 
   private newDay(): void {
@@ -598,8 +616,8 @@ function newHen(serial: number, desk: number): Hen {
 }
 
 /** Round to two significant figures, so targets read like targets. */
-export function tidy(n: number): number {
-  if (n < 100) return Math.ceil(n / 5) * 5;
+export function tidy(n: number, round = Math.ceil): number {
+  if (n < 100) return round(n / 5) * 5;
   const unit = 10 ** (Math.floor(Math.log10(n)) - 1);
-  return Math.ceil(n / unit) * unit;
+  return round(n / unit) * unit;
 }

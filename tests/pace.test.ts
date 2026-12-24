@@ -36,6 +36,26 @@ test("a slow graphics card gets only as simple a picture as it needs", () => {
   assert.equal(lots.quality, 0);
 });
 
+test("the slowest machines are helped as soon as the merely slow ones", () => {
+  for (const fps of [30, 10, 5]) {
+    const pace = new Pace();
+    run(pace, 9, () => 1 / fps);
+    assert.equal(pace.quality, 1, `${fps} a second`);
+    run(pace, 9, () => 1 / fps, 9);
+    assert.equal(pace.quality, 0, `${fps} a second`);
+  }
+});
+
+test("a machine starts where it left off, and is not talked out of it", () => {
+  const first = new Pace();
+  const cost = (q: Quality) => [0.03, 0.05, 0.08][q]!;
+  run(first, 60, cost);
+  const next = new Pace(first.habit);
+  assert.equal(next.quality, 0);
+  run(next, 120, cost);
+  assert.equal(next.quality, 0);
+});
+
 test("when a simpler picture does not help, the full one comes back", () => {
   const pace = new Pace();
   let now = 0;

@@ -12,7 +12,7 @@ function store(): Storage {
 }
 Object.defineProperty(globalThis, "localStorage", { value: store(), configurable: true });
 Object.defineProperty(globalThis, "sessionStorage", { value: store(), configurable: true });
-const { loadSettings, saveSettings, resumeNext, resuming } = await import("../src/save.ts");
+const { loadHabit, loadSettings, resumeNext, resuming, saveHabit, saveSettings } = await import("../src/save.ts");
 
 test("Settings come back as they were left", () => {
   assert.deepEqual(loadSettings(), { music: 1, effects: 1, picture: "auto" });
@@ -25,6 +25,25 @@ test("Broken settings fall back one at a time", () => {
   assert.deepEqual(loadSettings(), { music: 1, effects: 0.2, picture: "auto" });
   localStorage.setItem("pecking-order.settings", "not json");
   assert.deepEqual(loadSettings(), { music: 1, effects: 1, picture: "auto" });
+});
+
+test("A slow machine is remembered for a week, a fast one not at all", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1e12 });
+  assert.equal(loadHabit(), undefined);
+  saveHabit({ quality: 1, before: 0.05 });
+  assert.deepEqual(loadHabit(), { quality: 1, before: 0.05 });
+  t.mock.timers.tick(8 * 24 * 60 * 60 * 1000);
+  assert.equal(loadHabit(), undefined);
+  saveHabit({ quality: 0, before: 0.05 });
+  saveHabit({ quality: 2, before: 0.05 });
+  assert.equal(loadHabit(), undefined);
+  saveHabit({ quality: 0, before: 0.05 });
+  saveHabit(null);
+  assert.equal(loadHabit(), undefined);
+  localStorage.setItem("pecking-order.pace", JSON.stringify({ quality: 0 }));
+  assert.equal(loadHabit(), undefined);
+  localStorage.setItem("pecking-order.pace", "null");
+  assert.equal(loadHabit(), undefined);
 });
 
 test("The title screen is skipped only once after a reload", () => {
