@@ -19,13 +19,21 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 - **Falling short costs hens.** You choose who goes, in the list or by tapping them at their desks: many juniors, or a few seniors. The farmer always leaves you one.
 - **Meeting the target raises the next one,** up to about what the office can lay in a day. It also builds a streak that makes everyone lay more.
 - **Records keeps the last 14 days.** It shows how each one stood at 5:00, who lays the most, and who left with the farmer.
-- **Leaving is safe.** The clock stops while the game is closed or in the background, or the computer is asleep. The flock lays at half speed for up to two hours, and those eggs arrive after the farmer's next visit.
+- **Some hens are not like the others.** About one in three has something about her: a fast learner, a loud voice, the farmer's favourite. It changes whether you promote her, where she sits and whether you would hand her over. Right-click a hen, or hold a finger on her, to open her file.
+- **Leaving is safe.** You never lose a hen while you are away. The clock stops, and the flock lays at half speed for up to two hours.
+- **One hen can run the place.** Make her office manager, and when you are out for longer she works real days, up to eight hours of them. If she is ever short, the farmer sits down and waits for you.
+- **Then you move to a bigger office.** You choose three hens to take. The farmer gets the rest. There are six offices, each with a new rank at the top and its own rule, and the last one ends the story.
 - **Your office is kept in the browser.** It is saved every few seconds. **Save file** in the menu makes a copy to keep, or to open on another computer.
 
 | Before 5:00 | At 5:00 |
 |---|---|
 | ![Late afternoon, with the target covered and the farmer's truck pulling in](media/evening.jpg) | ![The farmer waiting while the player picks which hens to hand over](media/farmer.jpg) |
 | The target is covered, but either promotion would leave you short. | He is 3,060 eggs short, so somebody goes. The red rings are over whoever is picked. |
+
+| Moving day | The night shift |
+|---|---|
+| ![Nearly forty hens file into the farmer's truck past rows of empty desks, while three stay in their seats](media/moving.jpg) | ![The fifth office at night, lamps on, with 48 hens at work](media/night.jpg) |
+| Three hens stay with you. The other 38 go with the farmer. | The fifth office opens at 9:00 at night. |
 
 | On a computer | On a phone |
 |---|---|
@@ -48,7 +56,8 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 |---|---|
 | `npm run dev` | Development server |
 | `npm test` | Tests for the rules, the music, saved offices and settings, and the shop's pictures |
-| `npm run balance` | Plays 60 days as five kinds of player and prints how each fares. `npm run balance -- 160` plays longer |
+| `npm run balance` | Plays one office as six kinds of player, then nights with a manager, then all six offices. Takes a minute or two |
+| `npm run playtest -- <folder>` | Sums up the save files that players send back. [PLAYTEST.md](PLAYTEST.md) says what to ask them |
 | `npm run build` | Type-check, then build to `site/` |
 | `npm run models` | Rebuild every model from `blender/build_kit.py` (needs Blender 5) |
 | `npm run pictures` | Take the shop's pictures of those models again (needs Chrome or Edge) |
@@ -67,7 +76,8 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | [tests/](tests) | What `npm test` runs. [saves/](tests/saves) has real offices from older versions |
 | [blender/](blender) | Model source. [build_kit.py](blender/build_kit.py) generates `public/models/kit.glb` and `pecking-order.blend` |
 | [DESIGN.md](DESIGN.md) | What the game is trying to be, and what is not built yet |
-| [PLAN.md](PLAN.md) | How it could become a longer game, stage by stage |
+| [PLAN.md](PLAN.md) | How it became a longer game: what was planned, what was built, and what is still untested |
+| [PLAYTEST.md](PLAYTEST.md) | How to run a week with real players |
 
 To change a model, edit `blender/build_kit.py`, then run `npm run models` and `npm run pictures`. Edits made by hand in the `.blend` are overwritten by the next run.
 

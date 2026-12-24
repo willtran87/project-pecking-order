@@ -4,9 +4,10 @@ import * as THREE from "three";
 import { ASSETS, DESKS_PER_POD, MAX_PODS, type AssetId } from "../sim/balance.ts";
 import { FINISH, glazing, place, type Batch, type Kit } from "./kit.ts";
 import {
-  ASSET_SPOTS, DOOR, HOPPER, HOPPER_LINE, PLAN, POD_COLORS, TILE_D, TILE_W, podCenter, seat,
+  ASSET_SPOTS, DOOR, HOPPER, HOPPER_LINE, MANAGER, PLAN, TILE_D, TILE_W, VISITOR, podCenter, seat,
 } from "./layout.ts";
 import * as paint from "./paint.ts";
+import { LOOKS, type Look } from "./places.ts";
 
 const SCREEN_ON = new THREE.Color(1.15, 1.18, 1.2);
 const SCREEN_NAP = new THREE.Color("#33586b");
@@ -23,14 +24,40 @@ export interface DeskLook {
   screen: "on" | "nap" | "off";
   /** She has been here a night, and has brought something from home. */
   settled: boolean;
+  /** She has something that belonged to the hen at this desk. */
+  keeps?: number;
+  ringing?: boolean;
+}
+
+/** What is different about the building itself. */
+export interface Site {
+  /** Which office. 0 is Downtown. */
+  office: number;
+  /** Its name, once there has been more than one. */
+  branch: string;
+  open: boolean;
+  calls: boolean;
 }
 
 export class Office {
   readonly root = new THREE.Group();
   private kit: Kit;
-  private furniture: { batch: Batch; pivot: THREE.Vector3; tinted: boolean }[] = [];
+  private furniture: { batch: Batch; pivot: THREE.Vector3; tinted: boolean; wall: boolean }[] = [];
   private bezels: Batch;
   private extras: Batch[];
+  private telephones: Batch;
+  private site: Site = { office: -1, branch: "", open: false, calls: false };
+  private panels: THREE.Color[] = [];
+  private floor!: THREE.MeshStandardMaterial;
+  private rugs: THREE.MeshStandardMaterial[] = [];
+  private shell!: Record<"wall" | "glass" | "feature" | "elevator" | "post", Batch>;
+  private plate!: THREE.MeshStandardMaterial;
+  /** The manager's desk by the door, and the chair beside it. */
+  private corner = new THREE.Group();
+  private plaque!: THREE.MeshStandardMaterial;
+  private managed = "";
+  /** The farmer's hat, left on his chair. */
+  private hat!: THREE.Object3D;
   private screens: THREE.InstancedMesh;
   private boxes: Batch;
   private podLamps: THREE.PointLight[] = [];
@@ -73,14 +100,107 @@ export class Office {
     this.buildForecourt();
     for (const name of ["desk", "monitor", "chair", "nest", "partition", "partition_trim"]) {
       const batch = kit.batch(name, MAX_DESKS, { cast: name === "desk" || name === "monitor" || name === "partition" });
-      this.furniture.push({ batch, pivot: kit.part(name).pivot, tinted: name === "partition" });
+      this.furniture.push({ batch, pivot: kit.part(name).pivot, tinted: name === "partition", wall: name.startsWith("partition") });
       this.root.add(batch);
     }
     this.bezels = kit.batch("screen", MAX_DESKS, { cast: false });
     this.screens = programs();
     this.boxes = kit.batch("belongings", MAX_DESKS);
-    this.extras = DESK_EXTRAS.map((name) => kit.batch(name, MAX_DESKS));
-    this.root.add(this.bezels, this.screens, this.boxes, ...this.extras);
+    // Room for her own things and for one of somebody else's.
+    this.extras = DESK_EXTRAS.map((name) => kit.batch(name, MAX_DESKS * 2));
+    this.telephones = kit.batch("desk_phone", MAX_DESKS);
+    this.root.add(this.bezels, this.screens, this.boxes, this.telephones, ...this.extras);
+    this.buildCorner();
+    this.dress({ office: 0, branch: "", open: false, calls: false });
+  }
+
+  /** Decorate it as a different office. The same rooms, but nobody would mix them up. */
+  dress(site: Site): void {
+    const same = site.office === this.site.office && site.branch === this.site.branch;
+    this.site = site;
+    if (same) return;
+    const look: Look = LOOKS[site.office]!;
+    this.panels = look.pods.map((p) => new THREE.Color(p.panel));
+    const paper = (material: THREE.MeshStandardMaterial, map: THREE.Texture) => {
+      if (material.map) map.repeat.copy(material.map.repeat);
+      material.map?.dispose();
+      material.map = map;
+      material.needsUpdate = true;
+    };
+    paper(this.floor, look.floor === "boards" ? paint.floorBoards(...look.tint) : paint.floorTiles(...look.tint));
+    this.rugs.forEach((rug, pod) => paper(rug, paint.carpet(look.pods[pod]!.carpet)));
+    paper(this.plate, paint.nameplate(site.branch));
+    this.raiseWalls(new THREE.Color(look.walls), new THREE.Color(look.feature));
+  }
+
+  /** Whose desk it is by the door, or nobody's. */
+  setManager(name: string | null): void {
+    this.corner.visible = name !== null;
+    if (name === null || name === this.managed) return;
+    this.managed = name;
+    this.plaque.map?.dispose();
+    this.plaque.map = paint.deskPlate(name);
+    this.plaque.needsUpdate = true;
+  }
+
+  /** He has no more use for the hat, or for the chair. */
+  leaveHat(on: boolean): void {
+    this.hat.visible = on;
+    if (on) this.corner.visible = true;
+  }
+
+  private buildCorner(): void {
+    const put = (name: string, x: number, y: number, z: number, yaw = 0) => {
+      const o = this.kit.make(name);
+      o.position.set(x, y, z);
+      o.rotation.y = yaw;
+      this.corner.add(o);
+      return o;
+    };
+    const { x, z } = MANAGER;
+    for (const name of ["desk", "monitor", "chair", "nest"]) {
+      const { pivot } = this.kit.part(name);
+      put(name, x + pivot.x, pivot.y, z + pivot.z);
+    }
+    put("manager_bell", x + 0.12, 0.63, z + 1.03);
+    put("manager_plate", x, 0.40, z + 1.135);
+    const name = picture(paint.deskPlate(""), 1.1, 0.24, x, 0.40, z + 1.158);
+    this.plaque = name.material as THREE.MeshStandardMaterial;
+    this.corner.add(name);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.345, 0.255), new THREE.MeshBasicMaterial({ map: paint.ledger(), color: SCREEN_ON }));
+    screen.position.set(x - 0.262, 0.905, z + 0.945);
+    screen.rotation.y = SCREEN_TURN;
+    const bezel = put("screen", x + this.kit.part("screen").pivot.x, this.kit.part("screen").pivot.y, z + this.kit.part("screen").pivot.z);
+    for (const child of bezel.children) (child as THREE.Mesh).material = new THREE.MeshStandardMaterial({ color: BEZEL });
+    this.corner.add(screen);
+    put("visitor_chair", VISITOR.x, 0, VISITOR.z, VISITOR.face);
+    this.hat = new THREE.Group();
+    const hat = this.kit.make("acc_strawhat");
+    // Its brim is a metre from where the model thinks the floor is.
+    hat.position.set(0, -0.42, 0.185).multiplyScalar(2);
+    hat.scale.setScalar(2);
+    this.hat.add(hat);
+    this.hat.position.set(VISITOR.x, 0.57, VISITOR.z);
+    this.hat.rotation.y = VISITOR.face;
+    this.hat.visible = false;
+    this.corner.add(this.hat);
+    this.corner.visible = false;
+    this.root.add(this.corner);
+  }
+
+  private raiseWalls(walls: THREE.Color, feature: THREE.Color): void {
+    // Glass towards the street and the city, solid behind the front desk.
+    const north = ["glass", "glass", "feature", "feature", "feature", "glass", "glass", "wall", "wall", "elevator"] as const;
+    const west = ["glass", "glass", "wall", "glass", "glass", "glass"] as const;
+    const { shell } = this;
+    for (const batch of Object.values(shell)) batch.begin();
+    const paintFor = (kind: keyof typeof shell) => (kind === "feature" ? feature : walls);
+    north.forEach((kind, i) => shell[kind].push(place(northX(i), 0, PLAN.north - 0.1, 0, 0.98), paintFor(kind)));
+    west.forEach((kind, i) => shell[kind].push(place(PLAN.west - 0.1, 0, PLAN.north + 1.5 + i * 2.94, Math.PI / 2, 0.98), paintFor(kind)));
+    for (const [x, z] of [[PLAN.west - 0.1, PLAN.north - 0.1], [PLAN.east + 0.2, PLAN.north - 0.1], [PLAN.west - 0.1, PLAN.south + 0.15]] as const) {
+      shell.post.push(place(x, 0, z), walls);
+    }
+    for (const batch of Object.values(shell)) batch.end();
   }
 
   /** Back to an empty floor, for a different office. */
@@ -122,6 +242,7 @@ export class Office {
     for (const extra of this.extras) extra.begin();
     let shown = 0;
     this.boxes.begin();
+    this.telephones.begin();
     for (let desk = 0; desk < this.pods * DESKS_PER_POD; desk++) {
       const pod = Math.floor(desk / DESKS_PER_POD);
       // Desks drop in one after another when a department opens.
@@ -130,8 +251,9 @@ export class Office {
       const fall = (1 - t) * (1 - t) * 5;
       const s = seat(desk);
       for (const f of this.furniture) {
+        if (f.wall && this.site.open) continue;
         const m = place(s.x + f.pivot.x, fall + f.pivot.y, s.z + f.pivot.z);
-        if (f.tinted) f.batch.push(m, PANEL[pod]);
+        if (f.tinted) f.batch.push(m, this.panels[pod]);
         else f.batch.push(m);
       }
       const look = looks[desk]?.screen ?? "off";
@@ -144,9 +266,15 @@ export class Office {
       // Her own things go in the box with her.
       if (this.vacated.has(desk)) this.boxes.push(place(s.x + 0.05, 0.63, s.z + 0.76, 0.35));
       else if (this.moved[desk]! > 0) {
-        const kind = (desk * 5 + (desk >> 2) * 3 + (desk >> 3)) % DESK_EXTRAS.length;
         const grown = 1 - (1 - this.moved[desk]!) ** 3;
-        this.extras[kind]!.push(place(s.x + 0.2 + (desk % 3) * 0.02, fall + 0.63, s.z + 1.02, -0.25 + ((desk * 3) % 5) * 0.12, grown));
+        this.extras[thingsOn(desk)]!.push(place(s.x + 0.2 + (desk % 3) * 0.02, fall + 0.63, s.z + 1.02, -0.25 + ((desk * 3) % 5) * 0.12, grown));
+      }
+      // Somebody else's, on top of the monitor.
+      const kept = looks[desk]?.keeps;
+      if (kept !== undefined) this.extras[thingsOn(kept)]!.push(place(s.x - 0.47, fall + 1.105, s.z + 0.83, 0.5, 0.92));
+      if (this.site.calls) {
+        const shake = looks[desk]?.ringing ? Math.sin(this.time * 55) * 0.05 : 0;
+        this.telephones.push(place(s.x + 0.56, fall + 0.715, s.z + 0.8, -0.2 + shake, 1, 0, shake));
       }
     }
     for (const f of this.furniture) f.batch.end();
@@ -156,6 +284,7 @@ export class Office {
     this.screens.instanceMatrix.needsUpdate = true;
     this.screens.instanceColor!.needsUpdate = true;
     this.boxes.end();
+    this.telephones.end();
   }
 
   // ---- Assets -------------------------------------------------------------
@@ -278,36 +407,23 @@ export class Office {
     const tiles = paint.floorTiles();
     tiles.repeat.set(w / 9.6, d / 9.6);
     const slab = flat("#aeb3b3");
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), [
-      slab, slab, new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.42 }), slab, slab, slab,
-    ]);
+    this.floor = new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.42 });
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), [slab, slab, this.floor, slab, slab, slab]);
     floor.position.set(cx, -0.15, cz);
     floor.receiveShadow = true;
     this.root.add(floor);
 
-    // Glass towards the street and the city, solid behind the front desk.
-    const north = ["glass", "glass", "feature", "feature", "feature", "glass", "glass", "wall", "wall", "elevator"] as const;
-    const west = ["glass", "glass", "wall", "glass", "glass", "glass"] as const;
-    const panels = {
+    this.shell = {
       wall: this.kit.batch("wall", 16),
       glass: this.kit.batch("wall_window", 16),
       feature: this.kit.batch("wall_feature", 4),
       elevator: this.kit.batch("elevator", 1),
       post: this.kit.batch("post", 3),
     };
-    for (const batch of Object.values(panels)) batch.begin();
-    const northX = (i: number) => PLAN.west + 1.6 + i * 2.94;
-    north.forEach((kind, i) => panels[kind].push(place(northX(i), 0, PLAN.north - 0.1, 0, 0.98)));
-    west.forEach((kind, i) => panels[kind].push(place(PLAN.west - 0.1, 0, PLAN.north + 1.5 + i * 2.94, Math.PI / 2, 0.98)));
-    for (const [x, z] of [[PLAN.west - 0.1, PLAN.north - 0.1], [PLAN.east + 0.2, PLAN.north - 0.1], [PLAN.west - 0.1, PLAN.south + 0.15]] as const) {
-      panels.post.push(place(x, 0, z));
-    }
-    for (const batch of Object.values(panels)) {
-      batch.end();
-      this.root.add(batch);
-    }
+    this.root.add(...Object.values(this.shell));
     const plate = picture(paint.nameplate(), 5.6, 1.05, northX(3), 2.92, PLAN.north + 0.02);
-    (plate.material as THREE.MeshStandardMaterial).transparent = true;
+    this.plate = plate.material as THREE.MeshStandardMaterial;
+    this.plate.transparent = true;
     this.root.add(plate);
 
     // On the blank stretch by the elevator, over where the machines will go.
@@ -341,8 +457,9 @@ export class Office {
       area.position.set(c.x, 0, c.z);
       const rug = new THREE.Mesh(
         new THREE.PlaneGeometry(TILE_W - 0.5, TILE_D - 0.35),
-        new THREE.MeshStandardMaterial({ map: paint.carpet(POD_COLORS[pod]!.carpet), roughness: 1 }),
+        new THREE.MeshStandardMaterial({ roughness: 1 }),
       );
+      this.rugs.push(rug.material);
       rug.rotation.x = -Math.PI / 2;
       rug.position.y = 0.012;
       rug.receiveShadow = true;
@@ -437,6 +554,13 @@ export class Office {
 const STEAM = paint.halo();
 const DESK_EXTRAS = ["desk_cactus", "desk_photo", "desk_lamp", "desk_binders"] as const;
 
+/** What she brought from home goes by the desk she was given. */
+function thingsOn(desk: number): number {
+  return (desk * 5 + (desk >> 2) * 3 + (desk >> 3)) % DESK_EXTRAS.length;
+}
+
+const northX = (i: number): number => PLAN.west + 1.6 + i * 2.94;
+
 const SCREEN_TURN = THREE.MathUtils.degToRad(62);
 
 /** One picture on every monitor, a quarter of the sheet each. */
@@ -460,8 +584,6 @@ function programs(): THREE.InstancedMesh {
   mesh.setColorAt(0, SCREEN_ON);
   return mesh;
 }
-
-const PANEL = POD_COLORS.map((p) => new THREE.Color(p.panel));
 
 function flat(color: string): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.95 });

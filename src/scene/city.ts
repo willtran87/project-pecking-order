@@ -6,6 +6,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { place, type Kit } from "./kit.ts";
 import { BLOCK, FAR_KERB_Z, KERB_Z, LANE_Z, ROAD_Y, SIDE_STREET } from "./layout.ts";
 import * as paint from "./paint.ts";
+import type { Look, Tower } from "./places.ts";
 
 /** One window bay and one storey, in world units. Towers are whole numbers of both. */
 const BAY = 2.4;
@@ -13,16 +14,6 @@ const STOREY = 4;
 /** Kerb to the middle of a parked car. */
 const PARKED = 1.5;
 
-/** Centre, then size in bays and storeys, then which facade. */
-type Tower = readonly [x: number, z: number, wide: number, deep: number, tall: number, style: 0 | 1 | 2];
-
-// The player's camera looks north-west, so nothing tall may stand south or east
-// of the office except in the film, when the camera is down at street level.
-const TOWERS: readonly Tower[] = [
-  [-38, -32, 6, 6, 7, 2], [-12.6, -31, 6, 5, 5, 0], [3.2, -32, 7, 6, 8, 1], [15.8, -31, 3, 5, 6, 2], [39.5, -32, 7, 6, 9, 0],
-  [-38, -5, 6, 7, 6, 1], [-38, 7.1, 6, 3, 8, 0], [38, -6, 6, 6, 4, 0],
-  [-53, -32, 6, 6, 13, 0], [-54, -5, 7, 6, 11, 2], [-15, -52, 4, 6, 14, 1], [4, -54, 7, 6, 12, 0], [38, -52, 7, 6, 15, 2], [57, -32, 7, 6, 12, 1],
-];
 const FILM_TOWERS: readonly Tower[] = [
   [-39, 36, 6, 6, 9, 1], [-22, 35, 6, 5, 6, 0], [-5, 36, 7, 6, 8, 2], [13, 35, 7, 5, 6, 1], [31, 36, 6, 6, 10, 0], [48, 36, 7, 6, 8, 2],
   [-58, 36, 7, 6, 12, 2], [-60, 6, 6, 4, 9, 1], [-80, 5, 6, 4, 14, 0], [-80, 37, 6, 6, 10, 1],
@@ -34,17 +25,62 @@ export class City {
   readonly root = new THREE.Group();
   /** The south side of the street, where the player's camera would be standing. */
   private film = new THREE.Group();
+  /** What stands round each office, built the first time you are there. */
+  private around = new Map<Look, THREE.Group>();
+  private kit: Kit;
+  private slabs = new THREE.MeshStandardMaterial({ map: paint.paving(), roughness: 0.95 });
+  /** The blocks across the street, which may be grass. */
+  private across = this.slabs.clone();
+  private grass: THREE.Texture | null = null;
   private facades = [0, 1, 2].map((style) => {
     const { map, lights } = paint.facade(style);
     return new THREE.MeshStandardMaterial({ map, emissiveMap: lights, emissive: "#ffffff", emissiveIntensity: 0, roughness: style === 0 ? 0.35 : 0.8 });
   });
 
   constructor(kit: Kit) {
+    this.kit = kit;
     this.pave();
     this.furnish(kit);
-    this.raise(TOWERS, this.root, kit);
     this.raise(FILM_TOWERS, this.film, kit);
     this.root.add(this.film);
+  }
+
+  /** The neighbourhood of a different office. */
+  dress(look: Look): void {
+    let here = this.around.get(look);
+    if (!here) {
+      here = new THREE.Group();
+      this.raise(look.towers, here, this.kit);
+      this.around.set(look, here);
+      this.root.add(here);
+      const { west, east, north } = BLOCK;
+      if (look.trees) {
+        const trees = this.kit.batch("tree", 40);
+        trees.begin();
+        for (let i = 0; i < 34; i++) {
+          // Rows along the far kerbs, a little uneven, as trees are.
+          const back = i % 3 !== 0;
+          const x = back ? -44 + i * 2.9 : i % 2 ? west - 12.5 - (i % 5) : east + 12.5 + (i % 5);
+          const z = back ? north - 11.5 - (i % 4) * 1.7 : -12 + i * 0.75;
+          if (back && x > west - 9 && x < west + 1) continue;
+          if (back && x > east - 1 && x < east + 9) continue;
+          trees.push(place(x, -0.012, z, i * 1.7, 0.95 + (i % 4) * 0.12));
+        }
+        trees.end();
+        here.add(trees);
+      }
+      if (look.cars) {
+        const lot = this.kit.batch("car", 24);
+        lot.begin();
+        for (let i = 0; i < 24; i++) lot.push(place(-16 + (i % 12) * 3.1, -0.012, north - 12.4 - Math.floor(i / 12) * 5.6, Math.PI / 2), SEDANS[(i * 7 + 2) % SEDANS.length]);
+        lot.end();
+        here.add(lot);
+      }
+    }
+    for (const [other, group] of this.around) group.visible = other === look;
+    for (const m of this.facades) m.color.set(look.facades);
+    if (look.ground === "lawn") this.across.map = this.grass ??= paint.lawn();
+    else this.across.map = this.slabs.map;
   }
 
   update(lamps: number, filming: boolean): void {
@@ -59,9 +95,8 @@ export class City {
     ground.receiveShadow = true;
     this.root.add(ground);
 
-    const slabs = new THREE.MeshStandardMaterial({ map: paint.paving(), roughness: 0.95 });
     const kerb = new THREE.MeshStandardMaterial({ color: "#c3c7c5", roughness: 0.9 });
-    const block = (x0: number, x1: number, z0: number, z1: number, into: THREE.Object3D = this.root) => {
+    const block = (x0: number, x1: number, z0: number, z1: number, slabs = this.across) => {
       const w = x1 - x0;
       const d = z1 - z0;
       const edge = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), kerb);
@@ -73,16 +108,16 @@ export class City {
       walk.rotation.x = -Math.PI / 2;
       walk.position.set((x0 + x1) / 2, -0.012, (z0 + z1) / 2);
       edge.receiveShadow = walk.receiveShadow = true;
-      into.add(edge, walk);
+      this.root.add(edge, walk);
     };
     const { west, east, north } = BLOCK;
-    block(west, east, north, KERB_Z);
+    block(west, east, north, KERB_Z, this.slabs);
     for (const [z0, z1] of [[north, KERB_Z], [-80, north - SIDE_STREET]] as const) {
       block(-110, west - SIDE_STREET, z0, z1);
       block(east + SIDE_STREET, 110, z0, z1);
     }
     block(west, east, -80, north - SIDE_STREET);
-    block(-130, 130, FAR_KERB_Z, 60);
+    block(-130, 130, FAR_KERB_Z, 60, this.slabs);
 
     // Lane line down the middle, dashes in ours, and a crossing at each corner.
     const white = new THREE.MeshStandardMaterial({ color: "#d9dcd8", roughness: 1 });

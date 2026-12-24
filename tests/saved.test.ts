@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { DAY_SECONDS } from "../src/sim/balance.ts";
-import { Game, SAVE_VERSION, type GameState } from "../src/sim/game.ts";
+import type { PolicyId } from "../src/sim/company.ts";
+import { Game, SAVE_VERSION, type GameState, type Hen } from "../src/sim/game.ts";
 import { readState, UPGRADES } from "../src/sim/saved.ts";
 
 const KEY = "pecking-order.idle";
@@ -67,9 +68,13 @@ for (const { name, text } of saves) {
     assert.ok(typeof office === "object", String(office));
     const after = office.game.state;
     assert.equal(after.version, SAVE_VERSION);
-    for (const key of ["day", "clock", "eggs", "pods", "streak", "overtime", "hens", "roosters", "assets", "visit", "totals", "departed"] as const) {
+    for (const key of ["day", "clock", "eggs", "pods", "streak", "overtime", "roosters", "assets", "totals", "departed"] as const) {
       assert.deepEqual(after[key], before[key], key);
     }
+    // Hens have learned to have more about them since. What they had, they still have.
+    const plain = (hens: readonly Hen[]) => hens.map((h) => Object.assign({ trait: null, keeps: null, from: 0 }, h));
+    assert.deepEqual(after.hens, plain(before.hens));
+    assert.deepEqual(after.visit, before.visit && { ...before.visit, taken: plain(before.visit.taken) });
     assert.deepEqual(after.days, before.days ?? []);
     playOn(office.game, DAY_SECONDS * 3);
     assert.ok(office.game.state.day >= before.day + 2 && Number.isFinite(office.game.state.eggs));
@@ -81,6 +86,36 @@ test("Every older version has a way up and a real save to prove it", () => {
     assert.ok(UPGRADES[v], `no step from version ${v}`);
     assert.ok(saves.some((s) => s.name.startsWith(`v${v}-`)), `no save from version ${v}`);
   }
+});
+
+/** Head office with one of everything there is to write down. */
+function busy(): Game {
+  const g = played(8);
+  g.state.pods = 4;
+  g.state.eggs = 1e12;
+  while (g.hire());
+  const s = structuredClone(g.state);
+  s.company = {
+    office: 5, shares: 60, policies: ["door", "faith"] satisfies PolicyId[], origin: 5,
+    past: [{ office: 0, days: 40, laid: 2e7, lost: 45, shares: 2, brought: ["Mabel", "Dot", "Pip"] }],
+  };
+  s.hens[1]!.trait = "liked";
+  s.hens[2]!.keeps = "Dot";
+  s.hens[3]!.rank = 9;
+  s.quiet = [1];
+  s.slow[2] = 7;
+  s.calls = [{ hen: s.hens[5]!.id, left: 4 }];
+  s.noon = { held: 100, taken: 1, met: false };
+  const office = new Game(s);
+  office.appoint(office.state.hens[7]!.id);
+  office.handOverDays(true);
+  office.state.managed = true;
+  return office;
+}
+
+test("Everything about a late office is written down", () => {
+  const { state } = busy();
+  assert.deepEqual(readState(JSON.parse(JSON.stringify(state))), state);
 });
 
 test("Writing an office down and reading it back changes nothing", () => {
@@ -95,7 +130,11 @@ test("Writing an office down and reading it back changes nothing", () => {
 });
 
 test("A damaged save is refused or still works, and never breaks the game", () => {
-  const good = JSON.parse(saves.find((s) => s.name === "v1-choosing.json")!.text).state as GameState;
+  for (const good of [JSON.parse(saves.find((s) => s.name === "v1-choosing.json")!.text).state as GameState, busy().state]) spoilAll(good);
+  for (const text of ["", "not json", "null", "5", '"x"', "[]", "{}", '{"state":null}']) assert.equal(store.read(text), "unreadable", text);
+});
+
+function spoilAll(good: GameState): void {
   const junk = [undefined, null, "x", -7, 1e300, 0.5, true, [], {}];
   let refused = 0;
   let mended = 0;
@@ -127,8 +166,7 @@ test("A damaged save is refused or still works, and never breaks the game", () =
   const twins = structuredClone(good);
   twins.hens[1]!.desk = twins.hens[0]!.desk;
   assert.equal(readState(twins), "unreadable");
-  for (const text of ["", "not json", "null", "5", '"x"', "[]", "{}", '{"state":null}']) assert.equal(store.read(text), "unreadable", text);
-});
+}
 
 test("An office is kept from one visit to the next", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1e12 });

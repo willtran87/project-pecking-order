@@ -21,7 +21,7 @@
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body class="film">
-    <main><canvas id="stage" role="img" aria-label="Your office. Tap a hen to hurry an egg, drag to look around."></canvas></main>
+    <main><canvas id="stage" role="img" aria-label="Your office. Tap a hen to hurry an egg, hold to open her file, drag to look around."></canvas></main>
 
     <header class="workday" aria-hidden="true">
       <ol class="hours"></ol>
@@ -38,7 +38,9 @@
 
     <div class="floor">
       <button type="button" class="chip wake" hidden></button>
+      <button type="button" class="chip seat" hidden></button>
       <button type="button" class="chip call" hidden>Answer the phone</button>
+      <button type="button" class="chip ring" hidden></button>
       <button type="button" class="chip gold" hidden>Grab the golden egg</button>
     </div>
 

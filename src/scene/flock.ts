@@ -3,18 +3,30 @@
 
 import * as THREE from "three";
 import { DESKS_PER_POD, MAX_PODS } from "../sim/balance.ts";
+import type { TraitId } from "../sim/traits.ts";
 import type { Batch, Kit } from "./kit.ts";
-import { TILE_W, podCenter, seat, wayOut } from "./layout.ts";
+import { TILE_W, podCenter, seat, wayAcross, wayOut } from "./layout.ts";
 
-export const HEN_COLORS = ["#ffd84f", "#fbf6ea", "#c06e3e", "#93a9b6", "#45424c", "#bda6d0"] as const;
+/** By rank. The last is the blue of the farmer's own overalls. */
+export const HEN_COLORS = [
+  "#ffd84f", "#fbf6ea", "#c06e3e", "#93a9b6", "#45424c", "#bda6d0", "#9cc3ad", "#e2aaa2", "#3f828a", "#7a5487", "#5b7dab",
+] as const;
 const COLORS = HEN_COLORS.map((c) => new THREE.Color(c));
 const ROOSTER = new THREE.Color("#93401f");
-const SIZE = [0.78, 0.96, 1.0, 1.04, 1.08, 1.14] as const;
-const COMB = [0, 0.75, 0.95, 1.1, 1.25, 1.35] as const;
-const HAT = ["acc_lanyard", "acc_visor", "acc_glasses", "acc_headset", "acc_tie", "acc_tophat"] as const;
-const ON_BODY = new Set<string>(["acc_lanyard", "acc_tie", "acc_clipboard", "rooster_tail"]);
-const CASTS = new Set(["hen_body", "hen_head", "rooster_tail", "acc_tophat"]);
-const MAX_BIRDS = MAX_PODS * (DESKS_PER_POD + 1) + DESKS_PER_POD;
+const SIZE = [0.78, 0.96, 1.0, 1.04, 1.08, 1.14, 1.15, 1.16, 1.18, 1.18, 1.2] as const;
+const COMB = [0, 0.75, 0.95, 1.1, 1.25, 1.35, 1.35, 1.35, 1.35, 1.5, 1.35] as const;
+/** What each rank wears. Also what the pictures in the shop are of. */
+export const WEARS: readonly (readonly string[])[] = [
+  ["acc_lanyard"], ["acc_visor"], ["acc_glasses"], ["acc_headset"], ["acc_tie"], ["acc_tophat"],
+  ["acc_bowler", "acc_pearls"], ["acc_tophat", "acc_stole"], ["acc_stovepipe", "acc_chain"], ["acc_glasses", "acc_chain", "acc_wingback"], ["acc_strawhat"],
+];
+/** Under a hat there is no room for a comb. */
+const HATS = new Set(["acc_tophat", "acc_bowler", "acc_stovepipe", "acc_strawhat"]);
+export const hatted = (rank: number): boolean => WEARS[rank]!.some((name) => HATS.has(name));
+const HATTED = WEARS.map((_, rank) => hatted(rank));
+const ON_BODY = new Set<string>(["acc_lanyard", "acc_tie", "acc_pearls", "acc_stole", "acc_chain", "acc_wingback", "acc_clipboard", "rooster_tail"]);
+const CASTS = new Set(["hen_body", "hen_head", "rooster_tail", "acc_wingback", ...HATS]);
+const MAX_BIRDS = MAX_PODS * (DESKS_PER_POD + 1) + DESKS_PER_POD + 1;
 
 type Mode = "walk" | "sit" | "patrol" | "truck";
 
@@ -22,6 +34,8 @@ export interface Bird {
   id: number;
   rooster: boolean;
   rank: number;
+  desk: number;
+  trait: TraitId | null;
   mode: Mode;
   pos: THREE.Vector3;
   yaw: number;
@@ -30,6 +44,8 @@ export interface Bird {
   wait: number;
   arrive: (() => void) | null;
   asleep: boolean;
+  /** Somebody she liked has gone, and she is not up to it before noon. */
+  quiet: boolean;
   nod: number;
   turn: number;
   phase: number;
@@ -60,12 +76,14 @@ export class Flock {
   dread = 0;
   /** The hens the player has picked for him, while there is still time to change it. */
   marked: ReadonlySet<number> | null = null;
+  /** There is a manager's desk by the door to walk round. */
+  guarded = false;
   private batches = new Map<string, Batch>();
   private pivots = new Map<string, THREE.Vector3>();
   private time = 0;
 
   constructor(kit: Kit) {
-    const names = ["hen_body", "hen_head", "hen_face", "hen_comb", "hen_wing_l", "hen_wing_r", "hen_leg_l", "hen_leg_r", "rooster_tail", "acc_clipboard", ...HAT];
+    const names = ["hen_body", "hen_head", "hen_face", "hen_comb", "hen_wing_l", "hen_wing_r", "hen_leg_l", "hen_leg_r", "rooster_tail", "acc_clipboard", ...new Set(WEARS.flat())];
     for (const name of names) {
       // Only the big shapes cast shadows; nobody can see a wattle's.
       const batch = kit.batch(name, MAX_BIRDS, { cast: CASTS.has(name) });
@@ -75,12 +93,14 @@ export class Flock {
     }
   }
 
-  add(id: number, rank: number, desk: number, walkIn: boolean): Bird {
+  add(id: number, rank: number, desk: number, walkIn: boolean, trait: TraitId | null = null): Bird {
     const at = seat(desk);
     const bird = this.create(id, rank, false);
+    bird.desk = desk;
+    bird.trait = trait;
     if (walkIn) {
       bird.mode = "walk";
-      bird.path = wayOut(desk).reverse();
+      bird.path = wayOut(desk, this.guarded).reverse();
       bird.pos.copy(bird.path.shift()!);
       bird.speed = 6.5;
       bird.arrive = () => this.sit(bird, desk);
@@ -102,11 +122,24 @@ export class Flock {
 
   private create(id: number, rank: number, rooster: boolean): Bird {
     const bird: Bird = {
-      id, rooster, rank, mode: "sit", pos: new THREE.Vector3(), yaw: 0, path: [], speed: 5, wait: 0, arrive: null,
-      asleep: false, nod: 0, turn: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1, cue: null,
+      id, rooster, rank, desk: 0, trait: null, mode: "sit", pos: new THREE.Vector3(), yaw: 0, path: [], speed: 5, wait: 0, arrive: null,
+      asleep: false, quiet: false, nod: 0, turn: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1, cue: null,
     };
     this.birds.set(id, bird);
     return bird;
+  }
+
+  /** To another desk, on foot. */
+  reseat(id: number, desk: number): void {
+    const bird = this.birds.get(id);
+    if (!bird || bird.desk === desk) return;
+    bird.path = bird.mode === "sit" ? wayAcross(bird.desk, desk) : wayOut(desk, true).reverse().slice(1);
+    bird.desk = desk;
+    bird.mode = "walk";
+    bird.asleep = false;
+    bird.speed = 7;
+    bird.wait = 0;
+    bird.arrive = () => this.sit(bird, desk);
   }
 
   private sit(bird: Bird, desk: number): void {
@@ -134,7 +167,7 @@ export class Flock {
    */
   march(line: readonly { bird: Bird; desk: number }[], truck: THREE.Vector3[], seconds: number, gap: number, aboard: (bird: Bird, i: number) => void): void {
     const walks = line.map(({ bird, desk }) => {
-      const path = [...wayOut(desk).slice(bird.mode === "sit" ? 1 : 3), ...truck];
+      const path = [...wayOut(desk, this.guarded).slice(bird.mode === "sit" ? 1 : 3), ...truck];
       const length = path.reduce((sum, p, i) => sum + p.distanceTo(i ? path[i - 1]! : bird.pos), 0);
       return { bird, path, length };
     });
@@ -244,6 +277,10 @@ export class Flock {
     const moving = (bird.mode === "walk" || bird.mode === "patrol") && bird.wait <= 0;
     const stride = t * (bird.mode === "patrol" ? 9 : 17);
     const size = (bird.rooster ? 1.28 : SIZE[bird.rank]!) * bird.grow;
+    /** Which way she sits, how far she leans, and how much of a fuss she makes. */
+    let aside = 0;
+    let lean = 0;
+    let fuss = 0;
 
     // Decide what the head is doing.
     let nod = 0.05;
@@ -269,6 +306,61 @@ export class Flock {
         turn = beat < 0.85 ? -0.55 : 0.5;
         nod = 0.02;
       }
+      // What she is like shows in how she sits, from right across the room.
+      if (bird.quiet && !uneasy) {
+        nod = 0.34 + Math.sin(t * 0.8) * 0.05;
+        turn = Math.sin(t * 0.33) * 0.3;
+      } else if (bird.cue !== "work" && !uneasy) {
+        const now = Math.sin(t * 0.9);
+        switch (bird.trait) {
+          case "learner":
+            // Never looks up from it.
+            nod = 0.5 + 0.38 * Math.max(0, Math.sin(t * 24));
+            turn = 0;
+            break;
+          case "stubborn":
+            aside = 0.75;
+            nod = 0.3 + 0.12 * Math.max(0, Math.sin(t * 6));
+            turn = 0;
+            break;
+          case "company":
+            // A word with everybody, both sides.
+            turn = now > 0 ? 1.05 : -1.05;
+            nod = 0.04 + Math.sin(t * 7) * 0.12;
+            lean = now * 0.10;
+            break;
+          case "loud":
+            if (now > 0.25) {
+              nod = -0.55 + Math.sin(t * 19) * 0.14;
+              turn = Math.sin(t * 2.1) * 0.8;
+              fuss = 0.75;
+            }
+            break;
+          case "light":
+            // Bolt upright, looking about.
+            nod = -0.14;
+            turn = Math.sin(t * 1.9) > 0.2 ? 0.9 : Math.sin(t * 1.3) > 0 ? -0.9 : 0;
+            break;
+          case "favourite":
+            // One eye on the door.
+            turn = 0.75;
+            nod = -0.05 + Math.sin(t * 2) * 0.04;
+            lean = -0.07;
+            break;
+          case "hard":
+            lean = Math.sin(t * 5.2) * 0.13;
+            aside = Math.sin(t * 0.7) * 0.6;
+            break;
+          case "liked":
+            // Waves to somebody.
+            if (now > 0.55) {
+              fuss = 0.4;
+              turn = 0.6;
+              nod = -0.05;
+            }
+            break;
+        }
+      }
     } else if (moving) {
       // Chickens keep the head still while the body catches up.
       nod = 0.05 + Math.sin(stride) * 0.12;
@@ -288,7 +380,7 @@ export class Flock {
     const roll = moving ? Math.sin(stride) * 0.09 : 0;
     root.compose(
       v.set(bird.pos.x + (tremble ? Math.sin(t * 47) * tremble : 0), this.seatHeight(bird) + bird.hop + lift, bird.pos.z),
-      q.setFromEuler(e.set(0, bird.yaw, roll, "YXZ")),
+      q.setFromEuler(e.set(0, bird.yaw + aside, roll + lean, "YXZ")),
       s.set(size * wide, size * tall, size * wide),
     );
 
@@ -305,14 +397,15 @@ export class Flock {
     if (comb > 0) {
       const p = this.pivots.get("hen_comb")!;
       local.compose(v.copy(p).sub(neck), q.identity(), s.setScalar(comb));
-      // Under a hat there is no room for one.
-      if (bird.rooster || bird.rank < 5) this.batches.get("hen_comb")!.push(out.multiplyMatrices(head, local));
+      if (bird.rooster || !HATTED[bird.rank]) this.batches.get("hen_comb")!.push(out.multiplyMatrices(head, local));
     }
 
     const flap = bird.flap > 0 ? Math.abs(Math.sin(t * 26)) * Math.min(1, bird.flap) * 1.1 : 0;
-    const typing = bird.mode === "sit" && !bird.asleep ? Math.max(0, Math.sin(t * 15 + 1)) * 0.08 : 0;
+    // One wing up for a wave, both for a speech.
+    const wave = fuss * (0.6 + 0.4 * Math.sin(t * 16));
+    const typing = bird.mode === "sit" && !bird.asleep && !bird.quiet ? Math.max(0, Math.sin(t * 15 + 1)) * 0.08 : 0;
     for (const [name, side] of [["hen_wing_l", 1], ["hen_wing_r", -1]] as const) {
-      local.compose(this.pivots.get(name)!, q.setFromEuler(e.set(0, 0, side * (flap + typing))), s.setScalar(1));
+      local.compose(this.pivots.get(name)!, q.setFromEuler(e.set(0, 0, side * (flap + typing + (side > 0 || bird.trait === "loud" ? wave : 0)))), s.setScalar(1));
       this.batches.get(name)!.push(out.multiplyMatrices(root, local), color);
     }
     if (bird.mode !== "sit") {
@@ -328,8 +421,11 @@ export class Flock {
       local.makeTranslation(this.pivots.get("acc_clipboard")!);
       this.batches.get("acc_clipboard")!.push(out.multiplyMatrices(root, local));
     } else {
-      const extra = HAT[bird.rank]!;
-      this.batches.get(extra)!.push(ON_BODY.has(extra) ? root : head);
+      for (const extra of WEARS[bird.rank]!) {
+        // The Chair's chair stays at the desk.
+        if (extra === "acc_wingback" && bird.mode !== "sit") continue;
+        this.batches.get(extra)!.push(ON_BODY.has(extra) ? root : head);
+      }
     }
   }
 }

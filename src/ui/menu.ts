@@ -1,16 +1,28 @@
 // Every menu in the game is one lobby directory: white letters pressed into
 // black felt, with what you get on the right. An egg marks the line you are on.
 
+import { PICTURES } from "./pictures.ts";
+
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
 export interface Line {
   label: string;
+  /** A second line under it, smaller. */
+  note?: string;
+  /** A small picture in front, by its name in `PICTURES`. */
+  thumb?: string;
   /** The right-hand column. Read again whenever something changes. */
   value?: () => string;
   run?: () => void;
   /** A level from 0 to 1 instead of a button. */
   level?: { get: () => number; set: (value: number) => void };
   danger?: boolean;
+  /** Listed, but not to be had right now. */
+  off?: boolean | (() => boolean);
+  /** One of several to choose from, and whether it is chosen. */
+  on?: () => boolean;
+  /** Stays in sight at the bottom of a long list. */
+  stick?: boolean;
 }
 
 export interface Page {
@@ -24,7 +36,12 @@ export interface Page {
   keep?: string;
   /** What Escape does on the first page. */
   leave?: () => void;
+  /** The same thing in words, as the last line of the first page. */
+  out?: string;
 }
+
+/** A function is asked again every time the page comes up, for boards about something that changes. */
+export type Board = Page | (() => Page);
 
 export type Place = "title" | "pause";
 
@@ -36,8 +53,8 @@ export class Menu {
   private words = $(".menu .say");
   private list = $(".menu .entries");
   private board = $(".menu .board");
-  private pages: { page: Page; at: number }[] = [];
-  private values: { node: HTMLElement; read: () => string }[] = [];
+  private pages: { board: Board; page: Page; at: number }[] = [];
+  private values: (() => void)[] = [];
   private returnTo: HTMLElement | null = null;
 
   constructor() {
@@ -52,6 +69,7 @@ export class Menu {
       all[(now + step + all.length) % all.length]?.focus();
     });
     new ResizeObserver(() => this.mark()).observe(this.list);
+    this.list.addEventListener("scroll", () => this.mark(), { passive: true });
   }
 
   get open(): boolean {
@@ -59,14 +77,14 @@ export class Menu {
   }
 
   /** Start from this page. The game behind cannot be reached until it closes. */
-  show(place: Place, page: Page): void {
+  show(place: Place, board: Board): void {
     if (!this.open || !this.pages.length) this.returnTo = document.activeElement as HTMLElement | null;
     this.root.hidden = false;
     this.root.dataset.at = place;
     if (place === "title") this.root.setAttribute("aria-describedby", "menu-about");
     else this.root.removeAttribute("aria-describedby");
     this.shut(true);
-    this.pages = [{ page, at: 0 }];
+    this.pages = [entry(board)];
     this.draw();
   }
 
@@ -78,23 +96,34 @@ export class Menu {
     this.returnTo = null;
   }
 
-  go(page: Page): void {
+  go(board: Board): void {
     const here = this.pages.at(-1);
     if (here) here.at = Math.max(0, this.stops.indexOf(document.activeElement as HTMLElement));
-    this.pages.push({ page, at: 0 });
+    this.pages.push(entry(board));
     this.draw();
   }
 
   back(): void {
     if (this.pages.length > 1) {
       this.pages.pop();
+      const now = this.pages.at(-1)!;
+      this.pages[this.pages.length - 1] = { ...entry(now.board), at: now.at };
       this.draw();
     } else this.pages[0]?.page.leave?.();
   }
 
   /** Something changed: read the right-hand column again. */
   refresh(): void {
-    for (const { node, read } of this.values) node.textContent = read();
+    for (const read of this.values) read();
+  }
+
+  /** So much changed that the page has to be written again. */
+  redraw(): void {
+    const now = this.pages.at(-1);
+    if (!now) return;
+    const at = Math.max(0, this.stops.indexOf(document.activeElement as HTMLElement));
+    this.pages[this.pages.length - 1] = { ...entry(now.board), at };
+    this.draw(false);
   }
 
   /** With no office behind it, because it did not load or cannot be opened. */
@@ -113,7 +142,7 @@ export class Menu {
     }
   }
 
-  private draw(): void {
+  private draw(fresh = true): void {
     const { page, at } = this.pages.at(-1)!;
     this.values = [];
     this.head.textContent = page.head ?? "";
@@ -126,6 +155,10 @@ export class Menu {
     const back = { label: page.keep ?? "Back", run: () => this.back() };
     if (page.keep) lines.unshift(back);
     else if (this.pages.length > 1) lines.push(back);
+    else if (page.out) lines.push({ label: page.out, run: () => this.back() });
+    // Whatever stays in sight has to be last to do it.
+    lines.sort((a, b) => Number(a.stick ?? false) - Number(b.stick ?? false));
+    this.list.classList.toggle("long", lines.some((l) => l.thumb));
     for (const line of lines) nodes.push(line.level ? this.slider(line, line.level) : this.button(line));
     this.list.replaceChildren(...nodes);
     this.refresh();
@@ -133,8 +166,10 @@ export class Menu {
     // The board is changed letter by letter, but quickly.
     this.board.classList.remove("changed");
     void this.board.offsetWidth;
-    this.board.classList.add("changed");
-    this.stops[at]?.focus({ preventScroll: true });
+    this.board.classList.toggle("changed", fresh);
+    const stop = this.stops[Math.min(at, this.stops.length - 1)];
+    stop?.focus({ preventScroll: true });
+    if (at > 0) stop?.scrollIntoView({ block: "nearest" });
     this.mark();
   }
 
@@ -143,9 +178,20 @@ export class Menu {
     node.type = "button";
     node.className = "entry";
     if (line.danger) node.classList.add("danger");
-    node.append(this.text(line.label));
+    if (line.stick) node.classList.add("stick");
+    if (line.thumb) {
+      const img = document.createElement("img");
+      img.src = PICTURES.get(line.thumb) ?? "";
+      img.alt = "";
+      node.append(img);
+    }
+    node.append(this.text(line.label, line.note));
     if (line.value) node.append(this.room(line.value));
+    const off = () => (typeof line.off === "function" ? line.off() : line.off === true);
+    if (line.off !== undefined) this.values.push(() => node.setAttribute("aria-disabled", String(off())));
+    if (line.on) this.values.push(() => node.setAttribute("aria-pressed", String(line.on!())));
     node.addEventListener("click", () => {
+      if (off()) return;
       this.felt("press");
       line.run?.();
       this.refresh();
@@ -185,16 +231,22 @@ export class Menu {
     return row;
   }
 
-  private text(words: string): HTMLElement {
+  private text(words: string, note?: string): HTMLElement {
     const node = document.createElement("span");
+    node.className = "words";
     node.textContent = words;
+    if (note) {
+      const small = document.createElement("small");
+      small.textContent = note;
+      node.append(small);
+    }
     return node;
   }
 
   private room(read: () => string): HTMLElement {
     const node = document.createElement("span");
     node.className = "room";
-    this.values.push({ node, read });
+    this.values.push(() => (node.textContent = read()));
     return node;
   }
 
@@ -203,4 +255,8 @@ export class Menu {
     this.list.classList.toggle("marked", !!row);
     if (row) this.list.style.setProperty("--at", `${row.offsetTop + row.offsetHeight / 2}px`);
   }
+}
+
+function entry(board: Board): { board: Board; page: Page; at: number } {
+  return { board, page: typeof board === "function" ? board() : board, at: 0 };
 }

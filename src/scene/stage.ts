@@ -15,16 +15,27 @@ interface Light {
   haze: string;
   from: [number, number, number];
   lamps: number;
+  /** How far the last of the daylight has given way to light from the windows. */
+  dusk: number;
 }
 
 // 0 = 9:00, 1 = 5:00, 1.25 = while the farmer is here.
 const DAY: Light[] = [
-  { at: 0.0, sun: "#ffd3a0", power: 3.7, sky: "#bcd8ee", ground: "#8b8f98", fill: 0.95, haze: "#cfe0ea", from: [0.85, 0.6, 0.42], lamps: 0.15 },
-  { at: 0.35, sun: "#ffefd6", power: 4.1, sky: "#c3dff5", ground: "#9a9da3", fill: 1.05, haze: "#c4ddee", from: [0.55, 0.92, 0.5], lamps: 0 },
-  { at: 0.68, sun: "#ffd18a", power: 3.9, sky: "#cfd8e2", ground: "#8f8a88", fill: 0.95, haze: "#e0dac8", from: [-0.5, 0.66, 0.6], lamps: 0.15 },
-  { at: 0.9, sun: "#ff9148", power: 3.5, sky: "#c49ba6", ground: "#695c66", fill: 0.85, haze: "#e0a07a", from: [-0.72, 0.38, 0.6], lamps: 0.7 },
-  { at: 1.0, sun: "#ff5f30", power: 2.8, sky: "#96688f", ground: "#6e5a68", fill: 1.0, haze: "#ad5f62", from: [-0.78, 0.27, 0.58], lamps: 1 },
-  { at: 1.25, sun: "#b9b0dc", power: 1.35, sky: "#7d84b2", ground: "#75698a", fill: 1.45, haze: "#2e3560", from: [-0.6, 0.55, 0.6], lamps: 1.25 },
+  { at: 0.0, sun: "#ffd3a0", power: 3.7, sky: "#bcd8ee", ground: "#8b8f98", fill: 0.95, haze: "#cfe0ea", from: [0.85, 0.6, 0.42], lamps: 0.15, dusk: 0 },
+  { at: 0.35, sun: "#ffefd6", power: 4.1, sky: "#c3dff5", ground: "#9a9da3", fill: 1.05, haze: "#c4ddee", from: [0.55, 0.92, 0.5], lamps: 0, dusk: 0 },
+  { at: 0.68, sun: "#ffd18a", power: 3.9, sky: "#cfd8e2", ground: "#8f8a88", fill: 0.95, haze: "#e0dac8", from: [-0.5, 0.66, 0.6], lamps: 0.15, dusk: 0 },
+  { at: 0.9, sun: "#ff9148", power: 3.5, sky: "#c49ba6", ground: "#695c66", fill: 0.85, haze: "#e0a07a", from: [-0.72, 0.38, 0.6], lamps: 0.7, dusk: 0 },
+  { at: 1.0, sun: "#ff5f30", power: 2.8, sky: "#96688f", ground: "#6e5a68", fill: 1.0, haze: "#ad5f62", from: [-0.78, 0.27, 0.58], lamps: 1, dusk: 0.07 },
+  { at: 1.25, sun: "#b9b0dc", power: 1.35, sky: "#7d84b2", ground: "#75698a", fill: 1.45, haze: "#2e3560", from: [-0.6, 0.55, 0.6], lamps: 1.25, dusk: 1 },
+];
+
+// 0 = 9:00 at night, 1 = 5:00 in the morning. The sun comes up on the farmer.
+const NIGHT_SHIFT: Light[] = [
+  { at: 0.0, sun: "#a9b4e6", power: 1.35, sky: "#6f7db8", ground: "#625c80", fill: 1.35, haze: "#2a3263", from: [0.7, 0.6, 0.5], lamps: 1.2, dusk: 1 },
+  { at: 0.375, sun: "#9fb0e8", power: 1.2, sky: "#6371ab", ground: "#5a5577", fill: 1.3, haze: "#1f274f", from: [0.2, 0.92, 0.5], lamps: 1.25, dusk: 1 },
+  { at: 0.8, sun: "#a3aee0", power: 1.2, sky: "#6876b0", ground: "#5e597a", fill: 1.3, haze: "#262e5b", from: [-0.5, 0.62, 0.6], lamps: 1.2, dusk: 1 },
+  { at: 1.0, sun: "#d2a9cf", power: 1.5, sky: "#8488bd", ground: "#6d6485", fill: 1.35, haze: "#5a5388", from: [0.86, 0.3, 0.4], lamps: 1.05, dusk: 0.9 },
+  { at: 1.25, sun: "#ffb27e", power: 2.7, sky: "#b7a3c6", ground: "#83717f", fill: 1.15, haze: "#d59a8c", from: [0.88, 0.34, 0.36], lamps: 0.6, dusk: 0.4 },
 ];
 
 /** A film camera. Unlike the player's view it can be anywhere, looking anywhere. */
@@ -55,6 +66,8 @@ const AIM = new THREE.Vector3();
 const NIGHT = new THREE.Color().setRGB(0.42, 0.4, 0.5);
 
 const FOV = 25;
+/** Milliseconds before a tap is a question. */
+const HOLD = 480;
 const NEAR = 1;
 const EXPOSURE = 0.92;
 const AZIMUTH = THREE.MathUtils.degToRad(36);
@@ -77,6 +90,7 @@ export class Stage {
   private sky = new THREE.HemisphereLight("#fff", "#888", 1);
   private fog = new THREE.Fog("#ccdde6", 60, 150);
   private hour = 0;
+  private sky24 = DAY;
 
   private home = { x: 0, z: 6, distance: 34 };
   private look = new THREE.Vector3(0, 0, 6);
@@ -94,6 +108,7 @@ export class Stage {
   /** The canvas has been emptied or reframed since it was last drawn. */
   stale = true;
   private onTap: (x: number, y: number) => void = () => {};
+  private onAsk: (x: number, y: number) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
@@ -187,6 +202,16 @@ export class Stage {
   /** Jump the sun to an hour instead of easing it there. */
   setHour(hour: number): void {
     this.hour = hour;
+  }
+
+  /** Whether the working day here is a night. */
+  setNight(on: boolean): void {
+    this.sky24 = on ? NIGHT_SHIFT : DAY;
+  }
+
+  /** Asked about: the right button, or held down. */
+  set askedAbout(fn: (x: number, y: number) => void) {
+    this.onAsk = fn;
   }
 
   set tapped(fn: (x: number, y: number) => void) {
@@ -326,10 +351,11 @@ export class Stage {
   }
 
   private applyLight(hour: number): void {
+    const day = this.sky24;
     let i = 0;
-    while (i < DAY.length - 2 && hour > DAY[i + 1]!.at) i++;
-    const a = DAY[i]!;
-    const b = DAY[i + 1]!;
+    while (i < day.length - 2 && hour > day[i + 1]!.at) i++;
+    const a = day[i]!;
+    const b = day[i + 1]!;
     const t = THREE.MathUtils.clamp((hour - a.at) / (b.at - a.at), 0, 1);
     const mix = (x: number, y: number) => x + (y - x) * t;
     const blend = (x: string, y: string) => A.set(x).lerp(B.set(y), t);
@@ -351,15 +377,28 @@ export class Stage {
       .add(this.sun.target.position);
     this.lamps = mix(a.lamps, b.lamps);
     // By night the light comes from every window, so nothing sits in black.
-    this.lens.dusk.setRGB(0.1, 0.13, 0.2).lerp(NIGHT, THREE.MathUtils.smoothstep(hour, 0.95, 1.25));
+    this.lens.dusk.setRGB(0.1, 0.13, 0.2).lerp(NIGHT, mix(a.dusk, b.dusk));
   }
 
   private bindPointer(canvas: HTMLCanvasElement): void {
     const active = new Map<number, { x: number; y: number }>();
     let moved = 0;
     let pinch = 0;
+    /** A finger or a button that stays down, or the right button, asks about something instead of doing it. */
+    let asking = 0;
+    let asked = false;
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
       canvas.setPointerCapture(e.pointerId);
+      clearTimeout(asking);
+      asked = false;
+      if (e.button === 0 && active.size === 0) {
+        asking = window.setTimeout(() => {
+          if (moved > 6 || active.size !== 1) return;
+          asked = true;
+          this.onAsk(e.clientX, e.clientY);
+        }, HOLD);
+      }
       active.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (active.size === 1) moved = 0;
       pinch = 0;
@@ -389,7 +428,10 @@ export class Stage {
     });
     const release = (e: PointerEvent) => {
       const known = active.delete(e.pointerId);
-      if (known && active.size === 0 && moved <= 6 && e.type === "pointerup") this.onTap(e.clientX, e.clientY);
+      clearTimeout(asking);
+      if (!known || active.size > 0 || moved > 6 || asked || e.type !== "pointerup") return;
+      if (e.button === 2) this.onAsk(e.clientX, e.clientY);
+      else this.onTap(e.clientX, e.clientY);
     };
     canvas.addEventListener("pointerup", release);
     canvas.addEventListener("pointercancel", release);

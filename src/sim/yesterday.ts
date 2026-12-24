@@ -34,6 +34,9 @@ export function yesterday(): Game {
     pokeWait: 0,
     laid: 0,
     days: desk === MABEL ? 0 : 40,
+    trait: null,
+    keeps: null,
+    from: 0,
   }));
   return g;
 }
