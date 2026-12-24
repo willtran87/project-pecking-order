@@ -19,7 +19,8 @@ import { MABEL, yesterday } from "./sim/yesterday.ts";
 import { Curtain } from "./ui/curtain.ts";
 import { Hud, clockTime } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
-import { pausePage, titlePage, type Desk } from "./ui/pages.ts";
+import { choose, download } from "./ui/files.ts";
+import { badFilePage, elsewherePage, newerPage, pausePage, replacePage, titlePage, type Desk } from "./ui/pages.ts";
 import { loadPictures } from "./ui/pictures.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
@@ -27,11 +28,17 @@ const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
 async function boot(): Promise<void> {
   // Development only: ?coldopen plays the opening again and leaves the save alone.
   const rehearsal = import.meta.env.DEV && new URLSearchParams(location.search).has("coldopen");
-  const saved = rehearsal ? null : store.load();
-  let game = saved?.game ?? new Game(undefined, Date.now());
-  const straightIn = saved !== null && store.resuming();
-  const curtain = new Curtain();
+  const found = rehearsal ? null : store.load();
   const menu = new Menu();
+  if (found === "newer") return menu.alone(newerPage(() => location.reload()));
+  const saved = found === "unreadable" ? null : found;
+  let game = saved?.office.game ?? new Game(undefined, Date.now());
+  /** Something to tell the player on the title screen, until they have been in. */
+  let news = "";
+  if (found === "unreadable") news = "Your saved office could not be read. If you have it in a file, you can open that instead.";
+  if (saved?.fromBackup) news = "Your last save was damaged. This is the copy from the day before.";
+  const straightIn = store.resuming() && saved !== null && !news;
+  const curtain = new Curtain();
   const sound = new Sound(store.isMuted());
   const settings = store.loadSettings();
   sound.volume(settings.music, settings.effects);
@@ -52,13 +59,14 @@ async function boot(): Promise<void> {
   let playing = false;
   let paused = false;
   // Day 1 holds at 9:00 until the player taps Mabel, even across a reload.
-  let waiting = game.state.day === 1 && game.state.clock === DAY_SECONDS;
+  const unopened = (g: Game) => g.state.day === 1 && g.state.clock === DAY_SECONDS;
+  let waiting = unopened(game);
   /** There is an office to go back to. */
   let open = saved !== null;
   /** The last day the target was met before 5:00. */
   let metOn = 0;
   /** When the player last left it. The flock works on, slowly, until they are back. */
-  let leftAt = Date.now() - (saved?.away ?? 0) * 1000;
+  let leftAt = saved?.office.at ?? Date.now();
 
   const hud = new Hud(game, {
     buy: (offer) => {
@@ -94,10 +102,12 @@ async function boot(): Promise<void> {
     watch: () => void curtain.change(() => roll(new Game(undefined, Date.now()), () => void curtain.change(home))),
     resume: () => pause(false),
     goHome: () => {
-      if (!leaving) store.save(game);
+      if (!keep()) return;
       leftAt = Date.now();
       void curtain.change(home);
     },
+    saveFile: () => download(`pecking-order-day-${game.state.day}.json`, store.write(game, playing ? Date.now() : leftAt)),
+    openFile: () => void openFile(),
     apply: () => {
       sound.volume(settings.music, settings.effects);
       store.saveSettings(settings);
@@ -126,18 +136,20 @@ async function boot(): Promise<void> {
   function home(): void {
     playing = paused = stage.veiled = false;
     sound.hush(false);
-    hover = news = null;
+    hover = fresh = null;
     curtain.cut();
     curtain.dismissMabel();
     curtain.controls(false);
     // Before the first office there is only yesterday's.
     if (open) front.show(game);
     else front.show(yesterday(), 0.74);
-    menu.show("title", titlePage(desk));
+    menu.show("title", titlePage(desk, news));
   }
 
   /** Into the office, where the player left it. */
   function enter(sweep: number): void {
+    if (!leaving && !store.isOurs()) return stepAside();
+    news = "";
     menu.close();
     front.leave(sweep);
     hud.setGame(game);
@@ -147,10 +159,14 @@ async function boot(): Promise<void> {
     metOn = met() ? game.state.day : 0;
     if (waiting) holdForMabel();
     else welcomeBack((Date.now() - leftAt) / 1000);
+    // At once, so that any other tab with this office knows it is here now.
+    keep();
   }
 
   /** A new office, which starts with how the last one ended. */
   function openOffice(): void {
+    if (!leaving && !store.isOurs()) return stepAside();
+    news = "";
     if (!rehearsal) store.clear();
     game = new Game(undefined, Date.now());
     // The one the film watches her lay.
@@ -160,6 +176,42 @@ async function boot(): Promise<void> {
       open = true;
       enter(0);
     });
+  }
+
+  async function openFile(): Promise<void> {
+    const text = await choose();
+    if (text === null || leaving) return;
+    const office = store.read(text);
+    if (typeof office === "string") return menu.go(badFilePage(office));
+    const move = () => void curtain.change(() => {
+      if (!store.isOurs()) return stepAside();
+      store.clear();
+      moveIn(office);
+    });
+    const { day, hens } = office.game.state;
+    if (open) menu.go(replacePage(desk, { day, hens: hens.length }, move));
+    else move();
+  }
+
+  /** An office from a file, or from another tab, takes the place of the one here. */
+  function moveIn(office: store.Office): void {
+    game = office.game;
+    leftAt = office.at;
+    waiting = unopened(game);
+    open = true;
+    news = "";
+    store.save(game);
+    home();
+  }
+
+  /** Take the office back from the other tab, as that one left it. */
+  function carryOn(): void {
+    const found = store.load();
+    // Something is wrong with it, and starting the page again explains what.
+    if (!found || typeof found === "string") return location.reload();
+    leaving = false;
+    moveIn(found.office);
+    enter(0);
   }
 
   function roll(today: Game, after: () => void): void {
@@ -218,7 +270,7 @@ async function boot(): Promise<void> {
 
   let hover: number | null = null;
   /** Whoever has just been hired or promoted, with her name over her for a moment. */
-  let news: { id: number; words: string; left: number } | null = null;
+  let fresh: { id: number; words: string; left: number } | null = null;
   stage.tapped = (x, y) => {
     if (!playing) return;
     const target = world.pick(x, y);
@@ -270,7 +322,38 @@ async function boot(): Promise<void> {
 
   // ---- Coming and going ---------------------------------------------------
 
+  /** Nothing is saved from here any more. */
   let leaving = rehearsal;
+  let warned = false;
+
+  /** Save the office. False if it is no longer this tab's to save. */
+  function keep(): boolean {
+    if (leaving) return true;
+    const how = store.save(game);
+    if (how === "elsewhere") stepAside();
+    if (how === "failed" && !warned) {
+      warned = true;
+      hud.toast("This browser is not saving your office. Pause and use Save file to keep it.");
+    }
+    return how !== "elsewhere";
+  }
+
+  /** Another tab has the office. Saving from here would undo whatever was done there. */
+  function stepAside(): void {
+    if (leaving) return;
+    leaving = true;
+    if (playing) {
+      paused = stage.veiled = true;
+      sound.hush(true);
+    }
+    menu.show(playing ? "pause" : "title", elsewherePage(() => void curtain.change(carryOn)));
+  }
+  /** During the film there is nothing to save, and `enter` looks again at the end of it. */
+  function lookAround(): void {
+    if (!film && !leaving && !store.isOurs()) stepAside();
+  }
+  addEventListener("storage", lookAround);
+
   /** When the office last moved. */
   let seen = Date.now();
   function welcomeBack(seconds: number): void {
@@ -289,21 +372,22 @@ async function boot(): Promise<void> {
   }
   document.addEventListener("visibilitychange", () => {
     sound.sleep(document.hidden);
-    if (!document.hidden) catchUp();
-    else if (!leaving && playing) store.save(game);
+    if (document.hidden) {
+      if (playing) keep();
+    } else {
+      lookAround();
+      catchUp();
+    }
   });
   // The browser took the graphics card away and gave it back. The floors and signs
   // were drawn on canvases that went with it, so open the office again from the save.
   canvas.addEventListener("webglcontextrestored", () => {
-    if (!leaving && playing) {
-      store.save(game);
-      store.resumeNext();
-    }
+    if (playing && !leaving && keep()) store.resumeNext();
     leaving = true;
     location.reload();
   });
   addEventListener("pagehide", () => {
-    if (!leaving && playing) store.save(game);
+    if (playing) keep();
   });
 
   // ---- The loop -----------------------------------------------------------
@@ -334,9 +418,9 @@ async function boot(): Promise<void> {
       world.on(e);
       hud.on(e);
       sound.on(e, short);
-      if (e.type === "hire") news = { id: e.hen, words: "New today", left: 2.4 };
-      if (e.type === "promote") news = { id: e.hen, words: "Just promoted", left: 2 };
-      if (e.type === "visit") news = null;
+      if (e.type === "hire") fresh = { id: e.hen, words: "New today", left: 2.4 };
+      if (e.type === "promote") fresh = { id: e.hen, words: "Just promoted", left: 2 };
+      if (e.type === "visit") fresh = null;
     }
     game.events.length = 0;
     // Once a day, when the tank first holds what he wants.
@@ -362,15 +446,15 @@ async function boot(): Promise<void> {
         s.day,
       );
     }
-    if (news && (news.left -= dt) <= 0) news = null;
-    const about = hud.pointed ?? hover ?? news?.id;
+    if (fresh && (fresh.left -= dt) <= 0) fresh = null;
+    const about = hud.pointed ?? hover ?? fresh?.id;
     const hen = about === undefined ? undefined : game.hen(about);
-    const words = news?.id === about ? news?.words : hen && game.state.visit ? `Covers ${eggs(game.covers(hen))}` : "";
+    const words = fresh?.id === about ? fresh?.words : hen && game.state.visit ? `Covers ${eggs(game.covers(hen))}` : "";
     hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null, words);
     if (waiting) curtain.overMabel(world.tagPosition(MABEL));
-    if (playing && !leaving && (saveWait -= dt) <= 0) {
+    if ((saveWait -= dt) <= 0) {
       saveWait = 5;
-      store.save(game);
+      keep();
     }
   }
 
@@ -399,5 +483,5 @@ async function boot(): Promise<void> {
 
 boot().catch((error: unknown) => {
   console.error(error);
-  new Menu().failed(() => location.reload());
+  new Menu().alone({ lines: [{ label: "The office did not load. Try again", run: () => location.reload() }] });
 });

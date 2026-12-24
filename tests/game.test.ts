@@ -287,9 +287,3 @@ test("each day is written down as it stood at 5:00, and old ones make room", () 
   assert.equal(g.state.days.length, B.DAYS_KEPT);
   assert.equal(g.state.days.at(-1)!.day, 19);
 });
-
-test("an office saved before the days were written down still opens", () => {
-  const { days: _, ...old } = Game.fresh(1);
-  const g = new Game(old as ReturnType<typeof Game.fresh>);
-  assert.deepEqual(g.state.days, []);
-});
