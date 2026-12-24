@@ -2,15 +2,16 @@
 
 import * as THREE from "three";
 import { ASSETS, DESKS_PER_POD, MAX_PODS, type AssetId } from "../sim/balance.ts";
-import { FINISH, place, type Batch, type Kit } from "./kit.ts";
+import { FINISH, glazing, place, type Batch, type Kit } from "./kit.ts";
 import {
   ASSET_SPOTS, DOOR, HOPPER, HOPPER_LINE, PLAN, POD_COLORS, TILE_D, TILE_W, podCenter, seat,
 } from "./layout.ts";
 import * as paint from "./paint.ts";
 
-const SCREEN_ON = new THREE.Color("#a5ecff");
-const SCREEN_NAP = new THREE.Color("#2f5f78");
-const SCREEN_OFF = new THREE.Color("#1a2226");
+const SCREEN_ON = new THREE.Color(1.15, 1.18, 1.2);
+const SCREEN_NAP = new THREE.Color("#33586b");
+const SCREEN_OFF = new THREE.Color("#10181c");
+const BEZEL = new THREE.Color("#23343d");
 const MAX_DESKS = MAX_PODS * DESKS_PER_POD;
 
 interface Pop {
@@ -26,7 +27,9 @@ export class Office {
   readonly root = new THREE.Group();
   private kit: Kit;
   private furniture: { batch: Batch; pivot: THREE.Vector3; tinted: boolean }[] = [];
-  private screens: Batch;
+  private bezels: Batch;
+  private extras: Batch[];
+  private screens: THREE.InstancedMesh;
   private boxes: Batch;
   private podLamps: THREE.PointLight[] = [];
   private podFloors: THREE.Group[] = [];
@@ -39,6 +42,8 @@ export class Office {
   private reels: THREE.Object3D[] = [];
   private lights: THREE.Object3D | null = null;
   private handset: THREE.Object3D | null = null;
+  private hands: THREE.Object3D[] = [];
+  private steam: THREE.Sprite[] = [];
   private star: THREE.Mesh | null = null;
   private starName = "";
   private time = 0;
@@ -66,9 +71,11 @@ export class Office {
       this.furniture.push({ batch, pivot: kit.part(name).pivot, tinted: name === "partition" });
       this.root.add(batch);
     }
-    this.screens = kit.batch("screen", MAX_DESKS, { cast: false });
+    this.bezels = kit.batch("screen", MAX_DESKS, { cast: false });
+    this.screens = programs();
     this.boxes = kit.batch("belongings", MAX_DESKS);
-    this.root.add(this.screens, this.boxes);
+    this.extras = DESK_EXTRAS.map((name) => kit.batch(name, MAX_DESKS));
+    this.root.add(this.bezels, this.screens, this.boxes, ...this.extras);
   }
 
   // ---- Departments --------------------------------------------------------
@@ -89,7 +96,9 @@ export class Office {
 
   private layDesks(looks: DeskLook[]): void {
     for (const f of this.furniture) f.batch.begin();
-    this.screens.begin();
+    this.bezels.begin();
+    for (const extra of this.extras) extra.begin();
+    let shown = 0;
     this.boxes.begin();
     for (let desk = 0; desk < this.pods * DESKS_PER_POD; desk++) {
       const pod = Math.floor(desk / DESKS_PER_POD);
@@ -106,11 +115,23 @@ export class Office {
       const look = looks[desk]?.screen ?? "off";
       const c = look === "on" ? SCREEN_ON : look === "nap" ? SCREEN_NAP : SCREEN_OFF;
       const p = this.kit.part("screen").pivot;
-      this.screens.push(place(s.x + p.x, fall + p.y, s.z + p.z), c);
+      this.bezels.push(place(s.x + p.x, fall + p.y, s.z + p.z), BEZEL);
+      // In front of the glass, turned as far as the monitor is.
+      this.screens.setMatrixAt(shown, place(s.x - 0.262, fall + 0.905, s.z + 0.945, SCREEN_TURN));
+      this.screens.setColorAt(shown++, c);
+      // Her own things go in the box with her.
       if (this.vacated.has(desk)) this.boxes.push(place(s.x + 0.05, 0.63, s.z + 0.76, 0.35));
+      else if (looks[desk]) {
+        const kind = (desk * 5 + (desk >> 3) * 3) % 7;
+        this.extras[kind]?.push(place(s.x + 0.2 + (desk % 3) * 0.02, fall + 0.63, s.z + 1.02, -0.25 + ((desk * 3) % 5) * 0.12));
+      }
     }
     for (const f of this.furniture) f.batch.end();
-    this.screens.end();
+    this.bezels.end();
+    for (const extra of this.extras) extra.end();
+    this.screens.count = shown;
+    this.screens.instanceMatrix.needsUpdate = true;
+    this.screens.instanceColor!.needsUpdate = true;
     this.boxes.end();
   }
 
@@ -121,6 +142,13 @@ export class Office {
     const spot = ASSET_SPOTS[id];
     const group = this.kit.make(`asset_${id}`);
     group.position.set(spot.x, 0, spot.z);
+    if (id === "coffee") {
+      for (let i = 0; i < 4; i++) {
+        const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: STEAM, color: "#f4f8fa", transparent: true, depthWrite: false }));
+        this.steam.push(puff);
+        group.add(puff);
+      }
+    }
     if (id === "poster") group.add(picture(paint.posterArt(), 1.42, 1.76, 0, 1.75, 0.062));
     if (id === "wall") {
       this.star = picture(paint.starArt("You?", "#fbf6ea"), 0.72, 0.9, 0, 1.56, 0.075);
@@ -166,6 +194,14 @@ export class Office {
     mat.needsUpdate = true;
   }
 
+  /** 0 = 9:00, 1 = 5:00. After that the clock waits with everybody else. */
+  setClock(hour: number): void {
+    const t = 9 + Math.min(1, Math.max(0, hour)) * 8;
+    const [short, long] = this.hands;
+    short!.rotation.z = -(t / 12) * Math.PI * 2;
+    long!.rotation.z = -t * Math.PI * 2;
+  }
+
   setDue(line: string, amount: string): void {
     this.dueSign.write(line, amount);
   }
@@ -190,6 +226,12 @@ export class Office {
     this.pops = this.pops.filter((p) => p.t < 1);
     for (const [i, reel] of this.reels.entries()) reel.rotation.z = -this.time * (2 + (i % 3));
     if (this.lights) this.lights.visible = Math.sin(this.time * 9) + Math.sin(this.time * 5.3) > -0.9;
+    for (const [i, puff] of this.steam.entries()) {
+      const t = (this.time * 0.34 + i / this.steam.length) % 1;
+      puff.position.set(-0.6 + Math.sin(this.time * 0.9 + i * 2) * 0.05 * (1 + t), 1.75 + t * 0.8, 0);
+      puff.scale.setScalar(0.22 + t * 0.42);
+      puff.material.opacity = Math.sin(t * Math.PI) * 0.34;
+    }
     if (this.handset) {
       const shake = ringing ? Math.sin(this.time * 60) * (Math.sin(this.time * 7) > -0.2 ? 1 : 0) : 0;
       this.handset.rotation.z = shake * 0.08;
@@ -208,7 +250,7 @@ export class Office {
     tiles.repeat.set(w / 9.6, d / 9.6);
     const slab = flat("#aeb3b3");
     const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), [
-      slab, slab, new THREE.MeshStandardMaterial({ map: tiles, roughness: 1 }), slab, slab, slab,
+      slab, slab, new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.42 }), slab, slab, slab,
     ]);
     floor.position.set(cx, -0.15, cz);
     floor.receiveShadow = true;
@@ -238,6 +280,17 @@ export class Office {
     const plate = picture(paint.nameplate(), 5.6, 1.05, northX(3), 2.92, PLAN.north + 0.02);
     (plate.material as THREE.MeshStandardMaterial).transparent = true;
     this.root.add(plate);
+
+    // On the blank stretch by the elevator, over where the machines will go.
+    const clock = this.kit.make("clock", false);
+    clock.position.set(northX(7) + 1.47, 2.82, PLAN.north + 0.06);
+    this.hands = [this.kit.make("clock_hour", false), this.kit.make("clock_minute", false)];
+    clock.add(...this.hands);
+    const prints = this.kit.make("prints", false);
+    prints.position.set(PLAN.west + 0.02, 2.2, PLAN.north + 1.5 + 2 * 2.94);
+    prints.rotation.y = Math.PI / 2;
+    this.root.add(clock, prints);
+    this.setClock(0);
 
     const letBoard = new paint.Sign(512, 256, (c, sw, sh, [a, b]) => {
       c.fillStyle = "#f4f5f1";
@@ -326,7 +379,7 @@ export class Office {
     line.position.y = HOPPER.floor + (HOPPER.top - HOPPER.floor) * HOPPER_LINE;
     const glass = new THREE.Mesh(
       new THREE.CylinderGeometry(1.3, 1.3, HOPPER.top - HOPPER.floor, 40, 1, true),
-      new THREE.MeshStandardMaterial({ color: "#cfeaf0", transparent: true, opacity: 0.13, roughness: 0.08, side: THREE.DoubleSide, depthWrite: false }),
+      glazing({ color: "#d6eff5", roughness: 0.05, side: THREE.DoubleSide, envMapIntensity: 2.4 }, 0.07, 0.75, 2.6),
     );
     glass.position.y = (HOPPER.top + HOPPER.floor) / 2;
     hopper.add(line, glass);
@@ -352,13 +405,40 @@ export class Office {
   }
 }
 
+const STEAM = paint.halo();
+const DESK_EXTRAS = ["desk_cactus", "desk_photo", "desk_lamp", "desk_binders"] as const;
+
+const SCREEN_TURN = THREE.MathUtils.degToRad(62);
+
+/** One picture on every monitor, a quarter of the sheet each. */
+function programs(): THREE.InstancedMesh {
+  const plane = new THREE.PlaneGeometry(0.345, 0.255);
+  const cells = new Float32Array(MAX_DESKS * 2);
+  for (let i = 0; i < MAX_DESKS; i++) {
+    const n = (i * 7 + (i >> 2)) % 4;
+    cells[i * 2] = (n % 2) / 2;
+    cells[i * 2 + 1] = (n >> 1) / 2;
+  }
+  plane.setAttribute("cell", new THREE.InstancedBufferAttribute(cells, 2));
+  const material = new THREE.MeshBasicMaterial({ map: paint.screens() });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 cell;")
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvMapUv = uv * 0.5 + cell;");
+  };
+  const mesh = new THREE.InstancedMesh(plane, material, MAX_DESKS);
+  mesh.frustumCulled = false;
+  mesh.setColorAt(0, SCREEN_ON);
+  return mesh;
+}
+
 const PANEL = POD_COLORS.map((p) => new THREE.Color(p.panel));
 
 function flat(color: string): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
 }
 
-function picture(map: THREE.Texture, w: number, h: number, x: number, y: number, z: number): THREE.Mesh {
+export function picture(map: THREE.Texture, w: number, h: number, x: number, y: number, z: number): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.8 }));
   mesh.position.set(x, y, z);
   mesh.receiveShadow = true;

@@ -54,6 +54,7 @@ WOOD_DARK = "#7B5130"
 STRAW = "#E2BD62"
 STRAW_DARK = "#BE9340"
 GLASS = "#A9CBD6"
+FRAME = "#3F525D"
 LEAF = "#5C8A3C"
 LEAF_DARK = "#3F6A30"
 RED = "#D8402F"
@@ -209,6 +210,31 @@ def workstation():
         d.box((0.23, 0.30, 0.012), (0.57, -0.80, 0.668 + i * 0.014), tone, bevel=0.003, rot=(0, 0, rot))
     d.cyl(0.045, 0.085, (0.33, -0.90, 0.672), TEAL, seg=14, slot="gloss")
     d.done()
+
+    # What people bring from home. One or none to a desk: see DESK_EXTRAS in the game.
+    k = Shape("desk_cactus")
+    k.cyl(0.062, 0.09, (0, 0, 0.045), "#C27A5A", r2=0.078, seg=14, bevel=0.01)
+    k.ball(0.066, (0, 0, 0.13), LEAF, scale=(1, 1, 1.25), seg=12)
+    k.ball(0.032, (0.058, 0, 0.17), LEAF_DARK, scale=(1, 1, 1.4), seg=8)
+    k.ball(0.018, (0, 0, 0.215), "#E88CA0", seg=8)
+    k.done(hard=False)
+    k = Shape("desk_photo")
+    k.box((0.19, 0.022, 0.15), (0, 0, 0.08), GOLD, bevel=0.008, rot=(-14, 0, 0), slot="gloss")
+    k.box((0.15, 0.012, 0.11), (0, -0.012, 0.082), "#BFE0EA", bevel=0.002, rot=(-14, 0, 0))
+    k.ball(0.030, (-0.012, -0.018, 0.075), WHITE, scale=(1, 0.3, 1), seg=10)
+    k.ball(0.020, (0.012, -0.020, 0.108), WHITE, scale=(1, 0.3, 1), seg=10)
+    k.done()
+    k = Shape("desk_lamp")
+    k.cyl(0.085, 0.022, (0, 0, 0.011), PETROL, seg=18, bevel=0.006, slot="gloss")
+    k.tube([(0, 0, 0.02), (0.02, 0.05, 0.20), (0.0, -0.02, 0.36)], 0.011, STEEL, sides=6, slot="gloss")
+    k.cyl(0.095, 0.10, (0, -0.06, 0.355), PETROL, r2=0.045, seg=18, bevel=0.006, rot=(-22, 0, 0), slot="gloss")
+    k.cyl(0.078, 0.012, (0, -0.079, 0.309), "#FFE9B8", seg=16, bevel=0, rot=(-22, 0, 0), slot="glow")
+    k.done()
+    k = Shape("desk_binders")
+    for i, (tone, h, lean) in enumerate(((TEAL, 0.24, 0), ("#C9A24C", 0.22, 0), (SLATE, 0.24, 0), (BONE, 0.23, 9))):
+        k.box((0.055, 0.19, h), (-0.09 + i * 0.062, 0, h / 2), tone, bevel=0.006, rot=(0, lean, 0))
+        k.box((0.034, 0.006, 0.05), (-0.09 + i * 0.062, -0.097, h * 0.62), WHITE, bevel=0, rot=(0, lean, 0))
+    k.done()
 
     # Turned to face the hen and the camera at once.
     yaw = 62
@@ -478,15 +504,21 @@ def building():
     s = shell("wall")
     for x in (-0.75, 0.75):
         plaster(s, x, 1.49)
+        s.box((1.47, 0.03, 1.02), (x, -0.07, 0.62), "#8FA3AC", bevel=0.01)  # scuff panel
+    s.box((3.0, 0.07, 0.06), (0, -0.075, 1.15), STEEL, bevel=0.012, slot="gloss")
     skirting(s, 0, 3.0)
     s.done()
 
     s = shell("wall_window")
     s.box((3.0, 0.03, 3.42), (0, 0.02, 1.78), GLASS, bevel=0, slot="glass")
     for x in (-1.46, -0.5, 0.5, 1.46):
-        s.box((0.08, 0.20, 3.46), (x, 0, 1.80), STEEL, bevel=0.015)
-    for z, h in ((0.07, 0.14), (0.95, 0.07), (3.02, 0.07)):
-        s.box((3.0, 0.18, h), (0, 0, z), STEEL, bevel=0.012)
+        s.box((0.07, 0.20, 3.46), (x, 0, 1.80), FRAME, bevel=0.012, slot="gloss")
+    for z, h in ((0.07, 0.14), (0.95, 0.06), (3.02, 0.06)):
+        s.box((3.0, 0.18, h), (0, 0, z), FRAME, bevel=0.01, slot="gloss")
+    s.box((2.94, 0.34, 0.05), (0, -0.14, 0.52), PUTTY, bevel=0.012)  # the heater, and its shelf
+    s.box((2.80, 0.24, 0.36), (0, -0.13, 0.30), BONE, bevel=0.015)
+    for i in range(18):
+        s.box((0.03, 0.02, 0.26), (-1.28 + i * 0.151, -0.255, 0.30), PUTTY_DARK, bevel=0)
     # vertical blinds, drawn back
     s.box((2.9, 0.12, 0.10), (0, -0.14, 3.46), BONE, bevel=0.012)
     for i in range(7):
@@ -520,6 +552,33 @@ def building():
     s.cyl(0.03, 0.03, (1.24, -0.095, 1.27), YOLK, seg=12, rot=(90, 0, 0), bevel=0, slot="glow")
     s.done()
 
+    s = Shape("clock")  # on the wall, facing the office. The game turns the hands
+    s.cyl(0.46, 0.09, (0, 0, 0), INK, seg=40, bevel=0.025, rot=(90, 0, 0), slot="gloss")
+    s.cyl(0.40, 0.02, (0, -0.045, 0), BONE, seg=40, bevel=0, rot=(90, 0, 0))
+    for i in range(12):
+        a = math.radians(i * 30)
+        s.box((0.028 if i % 3 else 0.045, 0.012, 0.05 if i % 3 else 0.09), (math.sin(a) * 0.335, -0.058, math.cos(a) * 0.335), DALE_RED if i == 5 else INK, bevel=0, rot=(0, i * 30, 0))
+    s.done()
+    s = Shape("clock_hour")
+    s.box((0.045, 0.014, 0.23), (0, -0.066, 0.085), INK, bevel=0.004)
+    s.done()
+    s = Shape("clock_minute")
+    s.box((0.030, 0.014, 0.34), (0, -0.080, 0.13), INK, bevel=0.004)
+    s.cyl(0.035, 0.03, (0, -0.075, 0), YOLK, seg=14, bevel=0.004, rot=(90, 0, 0), slot="gloss")
+    s.done()
+
+    s = Shape("prints")  # three certificates, hung by somebody with a ruler
+    for i, tone in enumerate((TEAL, YOLK, FOAM)):
+        x = (i - 1) * 0.78
+        s.box((0.62, 0.05, 0.80), (x, 0, 0), INK, bevel=0.012, slot="gloss")
+        s.box((0.54, 0.012, 0.72), (x, -0.026, 0), BONE, bevel=0)
+        for k in range(5):  # the company mark
+            half = (0.09, 0.14, 0.165, 0.15, 0.10)[k]
+            s.box((half * 2, 0.012, 0.034), (x, -0.032, 0.20 - k * 0.062), tone, bevel=0)
+        s.box((0.34, 0.012, 0.022), (x, -0.032, -0.20), SLATE, bevel=0)
+        s.box((0.24, 0.012, 0.022), (x, -0.032, -0.26), PUTTY_DARK, bevel=0)
+    s.done()
+
     s = Shape("post")
     s.box((0.40, 0.40, 3.74), (0, 0, 1.87), "#C3C9CA", bevel=0.03)
     s.box((0.46, 0.46, 0.20), (0, 0, 0.10), INK_SOFT, bevel=0.02)
@@ -546,8 +605,8 @@ def building():
 
     s = Shape("files")  # two archive boxes, waiting for a department
     for x, turn in ((-0.33, 2), (0.34, -3)):
-        s.box((0.60, 0.76, 0.52), (x, 0, 0.26), "#D9D5C9", bevel=0.012, rot=(0, 0, turn))
-        s.box((0.64, 0.80, 0.15), (x, 0, 0.59), "#E9E6DC", bevel=0.014, rot=(0, 0, turn))
+        s.box((0.60, 0.76, 0.52), (x, 0, 0.26), "#8CA3AF", bevel=0.012, rot=(0, 0, turn))
+        s.box((0.64, 0.80, 0.15), (x, 0, 0.59), "#E6E9E6", bevel=0.014, rot=(0, 0, turn))
         s.box((0.34, 0.012, 0.20), (x, -0.387, 0.25), WHITE, bevel=0.003, rot=(0, 0, turn))
         s.box((0.26, 0.014, 0.03), (x, -0.392, 0.29), INK_SOFT, bevel=0, rot=(0, 0, turn))
         s.box((0.18, 0.014, 0.03), (x - 0.03, -0.392, 0.22), INK_SOFT, bevel=0, rot=(0, 0, turn))
@@ -595,7 +654,7 @@ def lobby():
     s.done()
 
     s = Shape("egg")
-    s.ball(0.13, (0, 0, 0), WHITE, scale=(0.80, 0.80, 1.06), seg=14, slot="gloss",
+    s.ball(0.13, (0, 0, 0), WHITE, scale=(0.80, 0.80, 1.06), seg=14,
            shade=lambda co: 1.0 if co.z > 0 else 0.97)
     s.done(hard=False)
 

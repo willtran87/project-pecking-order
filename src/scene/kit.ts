@@ -1,13 +1,39 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+/** Glass is clearest face on and closes up towards its edges. */
+export function glazing(look: THREE.MeshStandardMaterialParameters, clear: number, edge: number, falloff: number): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, ...look });
+  const f = (n: number) => n.toFixed(3);
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+      diffuseColor.a = mix(${f(clear)}, ${f(edge)}, pow(1.0 - abs(dot(normal, normalize(vViewPosition))), ${f(falloff)}));`,
+    );
+    softGlint(shader);
+  };
+  m.customProgramCacheKey = () => `glass ${clear} ${edge} ${falloff}`;
+  return m;
+}
+
+/** Keeps a lamp hanging right over something shiny from burning a hole in the picture. */
+function softGlint(shader: { fragmentShader: string }): void {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <lights_fragment_end>",
+    `#include <lights_fragment_end>
+    reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.7));`,
+  );
+}
+
 /** The four finishes named in blender/shapes.py. */
 export const FINISH = {
   paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }),
-  gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.02 }),
+  gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.04, envMapIntensity: 1.5 }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
-  glass: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.24, roughness: 0.08, depthWrite: false }),
+  glass: glazing({ vertexColors: true, roughness: 0.06, envMapIntensity: 2.2 }, 0.12, 0.6, 2.2),
 } as const;
+FINISH.gloss.onBeforeCompile = softGlint;
 
 interface Piece {
   geometry: THREE.BufferGeometry;
