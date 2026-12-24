@@ -29,6 +29,8 @@ interface Shot {
   hour: number;
   wide: Framing;
   tall: Framing;
+  /** Take the tubes off the set: the camera is standing where they run. */
+  struck?: boolean;
   start?: () => void;
   each?: (dt: number) => void;
 }
@@ -46,6 +48,7 @@ const DARK = 0.07;
 const LIT = 0.92;
 const STILL_TO_LAY = ["Still to lay by 5:00", eggs(SHORT_BY)] as const;
 const ROAD_HAZE = [30, 120] as const;
+const HERS = new Vector3();
 
 export class ColdOpen {
   private stage: Stage;
@@ -98,6 +101,7 @@ export class ColdOpen {
     this.screen.title(false);
     this.screen.label("", null);
     this.world.film = null;
+    this.world.tubes.root.visible = true;
     this.world.reset(this.today);
     this.stage.setCut(null);
     this.stage.setHour(0);
@@ -130,6 +134,7 @@ export class ColdOpen {
     this.before = -1;
     this.words = "";
     this.light(shot.hour);
+    this.world.tubes.root.visible = !shot.struck;
     shot.start?.();
   }
 
@@ -261,7 +266,7 @@ export class ColdOpen {
       {
         seconds: 2.5,
         hour: 0.78,
-        wide: { from: [-0.9, 1.35, 16.6], to: [-5.2, 2.25, 11.0], fov: 30 },
+        wide: { from: [-0.9, 1.35, 16.6], to: [-5.1, 2.85, 11.0], fov: 36 },
         tall: { from: [-2.2, 1.2, 18.3], to: [-5.0, 2.6, 11.0], fov: 60 },
         start: () => {
           s().eggs = 3_779;
@@ -269,7 +274,11 @@ export class ColdOpen {
         },
         each: (dt) => {
           this.typing(dt, 8, 0.014);
-          if (this.at(0.35)) world.eggs.fly(new Vector3(-1.6, 5.4, 8.4), world.eggs.mouth, { seconds: 0.75, height: 1.1 });
+          // Up the side of the tank, over the top, and in.
+          if (this.at(0.12)) {
+            world.eggs.send(HERS, world.tubes.entry(0), { skip: 7 });
+            sound.puff();
+          }
           if (this.at(1.1)) {
             s().eggs = 3_780;
             sound.tick(8);
@@ -314,8 +323,8 @@ export class ColdOpen {
       {
         seconds: 3,
         hour: 1.06,
-        wide: { from: [9.6, 3.6, 21.6], to: [-1.8, 1.45, 10.6], fov: 27 },
-        tall: { from: [6.6, 8.4, 24.6], to: [-1.3, 1.0, 10.6], fov: 52 },
+        wide: { from: [11.5, 7.6, 24.5], to: [-1.2, 1.0, 9.6], fov: 28 },
+        tall: { from: [6.6, 11.5, 26.0], to: [-1.7, 0.8, 9.8], fov: 50 },
         start: () => {
           s().clock = 0.001;
           for (const hen of regulars) this.look(hen, -0.12, 0.05 + (hen % 3) * 0.08);
@@ -339,7 +348,7 @@ export class ColdOpen {
         seconds: 3.5,
         hour: 1.25,
         wide: { from: [-6.3, 1.15, 17.3], to: [-4.25, 2.05, 11.6], fov: 31 },
-        tall: { from: [-5.4, 1.15, 18.3], to: [-4.05, 2.3, 11.6], fov: 62 },
+        tall: { from: [-5.2, 1.15, 18.3], to: [-3.75, 2.1, 11.6], fov: 60 },
         start: () => {
           farmer.put(-2.75, 12.5, toHopper(-2.75, 12.5));
           farmer.cue = { x: -2.75, z: 12.5, face: toHopper(-2.75, 12.5), act: "count" };
@@ -365,8 +374,8 @@ export class ColdOpen {
       {
         seconds: 2,
         hour: 1.25,
-        wide: { from: [-2.6, 1.0, 7.9], to: [0.75, 2.0, 10.6], fov: 40 },
-        tall: { from: [-2.9, 0.9, 7.3], to: [0.72, 1.85, 10.6], fov: 52 },
+        wide: { from: [-1.9, 0.75, 8.3], to: [0.8, 1.7, 10.5], fov: 40 },
+        tall: { from: [-2.3, 0.75, 7.7], to: [0.72, 1.6, 10.6], fov: 52 },
         start: () => {
           const face = -2.2;
           farmer.put(CHOOSE_SPOT.x, CHOOSE_SPOT.z, face);
@@ -385,7 +394,8 @@ export class ColdOpen {
       {
         seconds: 6.5,
         hour: 1.25,
-        wide: { from: [-5.1, 1.75, 3.9], to: [-0.9, 0.95, 9.4], fov: 38 },
+        struck: true,
+        wide: { from: [-5.0, 1.7, 4.1], to: [-0.9, 0.95, 9.4], fov: 35 },
         tall: { from: [-5.0, 2.9, 1.9], to: [-1.35, 0.95, 9.2], fov: 60 },
         start: () => sound.on({ type: "visit", stage: "load" }, true),
         each: (dt) => {
@@ -399,8 +409,9 @@ export class ColdOpen {
       {
         seconds: 3.5,
         hour: 1.25,
-        wide: { from: [-4.1, 1.62, 3.3], to: [-2.75, 1.72, 8.2], fov: 40, push: 0.06 },
-        tall: { from: [-3.9, 1.7, 2.6], to: [-2.75, 1.65, 8.2], fov: 50, push: 0.05 },
+        struck: true,
+        wide: { from: [-3.85, 1.34, 3.9], to: [-2.75, 1.55, 8.2], fov: 38, push: 0.06 },
+        tall: { from: [-3.8, 1.5, 3.1], to: [-2.75, 1.5, 8.2], fov: 48, push: 0.05 },
         start: () => {
           this.above = 0.5;
           this.look(MABEL, -0.5, 0.2);
@@ -422,8 +433,8 @@ export class ColdOpen {
       {
         seconds: 3,
         hour: 1.25,
-        wide: { from: [-3.6, 1.5, 16.2], to: [9.5, 1.5, 14.3], fov: 27, fog: ROAD_HAZE },
-        tall: { from: [-2.6, 1.6, 15.7], to: [9.5, 1.7, 14.4], fov: 40, fog: ROAD_HAZE },
+        wide: { from: [-3.6, 1.9, 16.4], to: [9.5, 1.9, 14.4], fov: 27, fog: ROAD_HAZE },
+        tall: { from: [-3.2, 1.9, 15.9], to: [9.5, 2.0, 14.5], fov: 40, fog: ROAD_HAZE },
         start: () => {
           farmer.cue = null;
           s().visit!.stage = "leave";

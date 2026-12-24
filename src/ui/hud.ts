@@ -250,7 +250,7 @@ export class Hud {
 
     this.panel.append(el("h2", "", "Gone with Dale"));
     if (s.departed.length === 0) {
-      this.panel.append(el("p", "empty", "Nobody yet. Keep the hopper full at 5:00."));
+      this.panel.append(el("p", "empty", "Nobody yet. Meet the target by 5:00."));
     } else {
       const list = el("ul", "gone");
       for (const d of s.departed) {

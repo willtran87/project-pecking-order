@@ -5,12 +5,17 @@ import * as THREE from "three";
 import { Batch, place, type Kit } from "./kit.ts";
 import { HOPPER } from "./layout.ts";
 import { halo, letter } from "./paint.ts";
+import type { Entry } from "./tubes.ts";
 
 const SHELL = new THREE.Color("#fff6e4");
 const BROWN = new THREE.Color("#e2b48a");
 const GOLD = new THREE.Color("#ffc02e");
 const PILE = 330;
 const EGG_SIZE = 1.62;
+/** A squeeze, but they fit. */
+const TUBE_EGG = 1.3;
+const TUBE_SPEED = 13;
+const MAX_RIDES = 110;
 
 interface Flight {
   from: THREE.Vector3;
@@ -23,10 +28,27 @@ interface Flight {
   spin: number;
 }
 
+/** An egg on its way to the tank by tube: a hop to the intake, the ride, the drop. */
+interface Ride {
+  from: THREE.Vector3;
+  entry: Entry;
+  color: THREE.Color;
+  /** 0..1 through the hop, then 0..1 through the drop. */
+  t: number;
+  hop: number;
+  stage: "hop" | "ride" | "drop";
+  along: number;
+  speed: number;
+  seconds: number;
+  aside: number;
+}
+
 /** Every loose egg in the game shares one batch. */
 export class Eggs {
   readonly batch: Batch;
   private flights: Flight[] = [];
+  private rides: Ride[] = [];
+  private sent = 0;
   private pile: { m: THREE.Matrix4; color: THREE.Color }[] = [];
   private shown = 0;
   private cargo: THREE.Matrix4[] = [];
@@ -62,7 +84,7 @@ export class Eggs {
     }
     this.pile.length = Math.min(this.pile.length, PILE);
     for (let i = 0; i < 40; i++) {
-      this.cargo.push(place(-2.45 + (i % 8) * 0.25, 1.2 + Math.floor(i / 24) * 0.22, -0.62 + (Math.floor(i / 8) % 3) * 0.62, i, EGG_SIZE, Math.sin(i * 3) * 1.2).clone());
+      this.cargo.push(place(-3.2 + (i % 8) * 0.33, 1.53 + Math.floor(i / 24) * 0.22, -0.8 + (Math.floor(i / 8) % 3) * 0.8, i, EGG_SIZE, Math.sin(i * 3) * 1.2).clone());
     }
   }
 
@@ -81,9 +103,34 @@ export class Eggs {
     });
   }
 
+  /** Off to the tank. `skip` starts it that far from the end, already moving. */
+  send(from: THREE.Vector3, entry: Entry, options: { golden?: boolean; skip?: number } = {}): void {
+    if (this.rides.length >= MAX_RIDES) return;
+    this.sent++;
+    const { skip } = options;
+    this.rides.push({
+      from: from.clone(),
+      entry,
+      color: options.golden ? GOLD : this.sent % 5 === 0 ? BROWN : SHELL,
+      t: 0,
+      hop: 0.26 + from.distanceTo(entry.mouth) * 0.11,
+      stage: skip === undefined ? "hop" : "ride",
+      along: skip === undefined ? entry.start : entry.path.length - skip,
+      speed: skip === undefined ? 3 : TUBE_SPEED,
+      seconds: 0,
+      aside: Math.sin(this.sent * 2.4),
+    });
+  }
+
+  /** How many are in the tubes or on their way in. */
+  get riding(): number {
+    return this.rides.length;
+  }
+
   /** Nothing in the air and nothing on the truck. */
   clear(): void {
     this.flights = [];
+    this.rides = [];
     this.loaded = 0;
     this.golden = null;
   }
@@ -112,6 +159,8 @@ export class Eggs {
     }
     this.flights = this.flights.filter((f) => f.t < 1);
 
+    this.ride(dt);
+
     if (this.golden) {
       const bounce = Math.abs(Math.sin(this.time * 4));
       this.batch.push(place(this.golden.x, 0.36 + bounce * 0.3, this.golden.z, this.time * 2, 3, 0.2, Math.sin(this.time * 4) * 0.2), GOLD);
@@ -124,9 +173,47 @@ export class Eggs {
     }
     this.batch.end();
   }
+
+  private ride(dt: number): void {
+    for (const r of this.rides) {
+      const { path, start, mouth } = r.entry;
+      if (r.stage === "hop") {
+        r.t = Math.min(1, r.t + dt / r.hop);
+        const p = POINT.lerpVectors(r.from, mouth, r.t);
+        p.y += Math.sin(r.t * Math.PI) * (0.35 + r.hop * 0.9);
+        const size = Math.min(1, r.t * 8 + 0.2) * THREE.MathUtils.lerp(EGG_SIZE, TUBE_EGG, r.t * r.t);
+        this.batch.push(place(p.x, p.y, p.z, r.aside * 3, size, (1 - r.t) * 5), r.color);
+        if (r.t === 1) r.stage = "ride";
+      } else if (r.stage === "ride") {
+        r.speed += (TUBE_SPEED - r.speed) * Math.min(1, dt * 5);
+        r.along += r.speed * dt;
+        const p = path.at(r.along, POINT, AHEAD);
+        // Still dropping in from the mouth of the intake.
+        p.y += (mouth.y - p.y) * Math.max(0, 1 - (r.along - start) / 0.4);
+        this.batch.push(place(p.x, p.y, p.z, Math.atan2(AHEAD.x, AHEAD.z), TUBE_EGG, Math.acos(THREE.MathUtils.clamp(AHEAD.y, -1, 1))), r.color);
+        if (r.along >= path.length) {
+          r.stage = "drop";
+          r.t = 0;
+          r.seconds = Math.sqrt((2 * Math.max(0.1, path.at(path.length, POINT).y - this.level)) / 26);
+        }
+      } else {
+        r.t = Math.min(1, r.t + dt / r.seconds);
+        const p = path.at(path.length, POINT);
+        p.y = THREE.MathUtils.lerp(p.y, this.level, r.t * r.t);
+        this.batch.push(place(p.x + r.aside * 0.55 * r.t, p.y, p.z + Math.cos(r.aside * 9) * 0.55 * r.t, r.aside * 3, THREE.MathUtils.lerp(TUBE_EGG, EGG_SIZE, r.t), r.t * 4), r.color);
+      }
+    }
+    this.rides = this.rides.filter((r) => r.stage !== "drop" || r.t < 1);
+  }
+
+  /** The top of the pile in the tank. */
+  private get level(): number {
+    return HOPPER.floor + 0.2 + (this.shown / this.pile.length) * (HOPPER.top - HOPPER.floor - 0.2);
+  }
 }
 
 const POINT = new THREE.Vector3();
+const AHEAD = new THREE.Vector3();
 const CARGO = new THREE.Matrix4();
 
 interface Bit {

@@ -1,17 +1,16 @@
-/* Avocado enamel, harvest gold and one racing stripe: a 1974 kitchen that got
-   promoted to an office. */
+/* Company letterhead, about 1990: petrol, paper and a barred yellow rule. Yolk
+   means eggs. Red means Dale, or trouble, which is the same thing. */
 
 :root {
-  --avocado: #4a5629;
-  --avocado-deep: #37411d;
-  --avocado-pale: #65743a;
-  --cream: #fbf2d8;
-  --cream-dim: #dcd6b4;
-  --gold: #f4b62e;
-  --orange: #e2743a;
+  --petrol: #274e5d;
+  --petrol-deep: #1c3b48;
+  --petrol-pale: #4b7687;
+  --paper: #f4f5f1;
+  --paper-dim: #bfd0d6;
+  --yolk: #f7b92e;
   --red: #c53c29;
-  --ink: #232d26;
-  --good: #cfe58a;
+  --ink: #16242c;
+  --good: #a5e3c4;
   --bad: #ffc1a3;
   --shop: 372px;
   --road: 46px;
@@ -31,8 +30,8 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #cddcc8;
-  color: var(--cream);
+  background: #ccdde6;
+  color: var(--paper);
   font: 500 16px/1.35 "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -44,7 +43,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--yolk);
   outline-offset: 2px;
 }
 
@@ -88,16 +87,16 @@ h2,
   cursor: pointer;
 }
 
-/* ---- The workday: a road from 9 to 5 with a truck on it ---- */
+/* ---- The workday: a street from 9 to 5 with a truck on it ---- */
 
 .workday {
   position: fixed;
   inset: 0 var(--shop) auto 0;
   height: var(--road);
   padding: 0 34px;
-  background: #b08e62;
-  border-bottom: 4px solid #87683f;
-  color: var(--ink);
+  background: #434c53;
+  border-bottom: 4px solid #aab2b4;
+  color: var(--paper);
   pointer-events: none;
 }
 
@@ -117,7 +116,7 @@ h2,
 }
 
 .hours li:last-child {
-  color: var(--cream);
+  color: var(--paper);
   position: relative;
 }
 
@@ -138,7 +137,7 @@ h2,
   content: "";
   position: absolute;
   inset: auto -34px 5px;
-  border-bottom: 2px dashed #87683f;
+  border-bottom: 2px dashed #e3c565;
 }
 
 .truck {
@@ -163,17 +162,17 @@ h2,
   min-width: 318px;
   max-width: 390px;
   padding: 12px 16px 14px;
-  background: var(--avocado);
+  background: var(--petrol);
   border-radius: 6px 6px 18px 6px;
   pointer-events: none;
 }
 
 .when {
-  color: var(--cream-dim);
+  color: var(--paper-dim);
 }
 
 .when strong {
-  color: var(--cream);
+  color: var(--paper);
   font-weight: 600;
 }
 
@@ -198,7 +197,7 @@ h2,
   height: 14px;
   margin: 6px 0 8px;
   overflow: hidden;
-  background: var(--avocado-deep);
+  background: var(--petrol-deep);
   border-radius: 7px;
 }
 
@@ -209,11 +208,11 @@ h2,
 }
 
 .gauge .fill {
-  background: var(--gold);
+  background: var(--yolk);
 }
 
 .gauge .forecast {
-  background: repeating-linear-gradient(115deg, var(--avocado-pale) 0 5px, transparent 5px 10px);
+  background: repeating-linear-gradient(115deg, var(--petrol-pale) 0 5px, transparent 5px 10px);
 }
 
 .gauge .fill {
@@ -226,7 +225,7 @@ h2,
 
 .overtime {
   margin-top: 4px;
-  color: var(--cream-dim);
+  color: var(--paper-dim);
   font-size: 15px;
 }
 
@@ -275,7 +274,7 @@ h2,
 }
 
 .chip.gold {
-  background: var(--gold);
+  background: var(--yolk);
   color: var(--ink);
 }
 
@@ -287,13 +286,19 @@ h2,
   width: var(--shop);
   display: flex;
   flex-direction: column;
-  background: var(--avocado);
+  background: var(--petrol);
 }
 
 .stripes {
   flex: none;
   height: 18px;
-  background: linear-gradient(var(--gold) 33.3%, var(--orange) 33.3% 66.6%, var(--red) 66.6%);
+  /* Four bars, thinning out. The same rule as the egg on the office wall. */
+  background: linear-gradient(
+    var(--yolk) 34%, transparent 34% 44%,
+    var(--yolk) 44% 64%, transparent 64% 74%,
+    var(--yolk) 74% 85%, transparent 85% 94%,
+    var(--yolk) 94%
+  );
 }
 
 .tabs {
@@ -309,14 +314,14 @@ h2,
   border: 0;
   border-radius: 10px 10px 0 0;
   background: transparent;
-  color: var(--cream-dim);
+  color: var(--paper-dim);
   font-weight: 600;
   font-size: 17px;
 }
 
 .tabs button[aria-selected="true"] {
-  background: var(--avocado-deep);
-  color: var(--cream);
+  background: var(--petrol-deep);
+  color: var(--paper);
 }
 
 .panel {
@@ -324,8 +329,8 @@ h2,
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 10px 12px 20px;
-  background: var(--avocado-deep);
-  scrollbar-color: var(--avocado-pale) transparent;
+  background: var(--petrol-deep);
+  scrollbar-color: var(--petrol-pale) transparent;
 }
 
 .row {
@@ -338,14 +343,14 @@ h2,
   padding: 8px 10px 8px 6px;
   border: 0;
   border-radius: 6px 6px 16px 6px;
-  background: var(--avocado);
+  background: var(--petrol);
   text-align: left;
   user-select: none;
   touch-action: pan-y;
 }
 
 .row:not([aria-disabled="true"]):hover {
-  background: #566431;
+  background: #315f70;
 }
 
 .row:not([aria-disabled="true"]):active {
@@ -377,13 +382,13 @@ h2,
 
 .row .owned {
   flex: none;
-  color: var(--cream-dim);
+  color: var(--paper-dim);
   font-weight: 500;
   font-size: 15px;
 }
 
 .row .detail {
-  color: var(--cream-dim);
+  color: var(--paper-dim);
   font-size: 15px;
   line-height: 1.25;
 }
@@ -406,13 +411,13 @@ h2,
   min-width: 66px;
   padding: 7px 10px;
   border-radius: 16px;
-  background: linear-gradient(90deg, var(--avocado-pale) calc(var(--have) * 100%), #2c3516 0);
+  background: linear-gradient(90deg, var(--petrol-pale) calc(var(--have) * 100%), #142e39 0);
   font-weight: 600;
   text-align: center;
 }
 
 .row:not([aria-disabled="true"]) .price {
-  background: var(--gold);
+  background: var(--yolk);
   color: var(--ink);
 }
 
@@ -430,7 +435,7 @@ h2,
   display: flex;
   justify-content: space-between;
   padding: 8px 4px;
-  border-bottom: 1px solid var(--avocado);
+  border-bottom: 1px solid var(--petrol);
 }
 
 .facts dd {
@@ -444,7 +449,7 @@ h2,
 
 .empty {
   margin: 0 4px;
-  color: var(--cream-dim);
+  color: var(--paper-dim);
 }
 
 .gone li {
@@ -455,7 +460,7 @@ h2,
 }
 
 .gone li span:last-child {
-  color: var(--cream-dim);
+  color: var(--paper-dim);
 }
 
 .tools {
@@ -468,7 +473,7 @@ h2,
 .plain {
   min-height: 44px;
   padding: 8px 14px;
-  border: 2px solid var(--avocado-pale);
+  border: 2px solid var(--petrol-pale);
   border-radius: 8px;
   background: none;
 }
@@ -484,7 +489,7 @@ h2,
   position: fixed;
   left: calc((100% - var(--shop)) / 2);
   translate: -50% 0;
-  background: var(--cream);
+  background: var(--paper);
   color: var(--ink);
   color-scheme: light;
 }
@@ -503,7 +508,7 @@ h2,
 
 .visit.note.missed {
   background: var(--red);
-  color: var(--cream);
+  color: var(--paper);
 }
 
 .visit.choose {
@@ -538,7 +543,7 @@ h2,
 }
 
 .preset:hover {
-  background: #efe2bc;
+  background: #dde7ea;
 }
 
 .line {
@@ -549,7 +554,7 @@ h2,
   grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 4px 12px;
   padding: 3px;
-  scrollbar-color: var(--avocado-pale) transparent;
+  scrollbar-color: var(--petrol-pale) transparent;
 }
 
 .line label {
@@ -564,7 +569,7 @@ h2,
 }
 
 .line label:has(:checked) {
-  background: #f3c9b4;
+  background: #f5cfc5;
 }
 
 .line label:has(:focus-visible) {
@@ -624,14 +629,14 @@ h2,
   border: 0;
   border-radius: 24px;
   background: var(--red);
-  color: var(--cream);
+  color: var(--paper);
   font-weight: 600;
   font-size: 18px;
 }
 
 .go:disabled,
 .open:disabled {
-  background: #a39d84;
+  background: #7d8b92;
   cursor: default;
 }
 
@@ -639,13 +644,13 @@ h2,
   flex: none;
   height: 8px;
   margin: 0 -20px;
-  background: #e3d7b0;
+  background: #d3dcdf;
 }
 
 .patience span {
   display: block;
   height: 100%;
-  background: var(--orange);
+  background: var(--red);
   transform-origin: left;
 }
 
@@ -707,12 +712,17 @@ h2,
   inset: 0;
   display: grid;
   place-items: center;
-  background: #0b0e08;
+  background: #070b0e;
   transition: background-color 0.8s;
 }
 
 .gate.lit {
   background: transparent;
+}
+
+.gate .open:enabled {
+  background: var(--yolk);
+  color: var(--ink);
 }
 
 .gate .open {
@@ -740,7 +750,7 @@ h2,
   padding: 8px 18px;
   border: 0;
   border-radius: 22px;
-  background: rgb(35 45 38 / 0.72);
+  background: rgb(22 36 44 / 0.72);
   font-weight: 600;
 }
 
@@ -754,7 +764,7 @@ h2,
   inset: 0;
   display: grid;
   place-content: center;
-  background: var(--avocado);
+  background: var(--petrol);
   text-align: center;
 }
 
@@ -811,7 +821,7 @@ h2,
   padding: 8px 18px;
   border: 0;
   border-radius: 22px 22px 22px 6px;
-  background: var(--gold);
+  background: var(--yolk);
   color: var(--ink);
   font-weight: 600;
   font-size: 18px;

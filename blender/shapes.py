@@ -1,9 +1,10 @@
 """Small modelling vocabulary for build_kit.py.
 
-Everything is vertex-coloured. Three material slots cover the whole game:
+Everything is vertex-coloured. Four material slots cover the whole game:
   paint  matte, coloured by vertex colour
   gloss  the same but shinier (beaks, enamel, chrome)
   glow   lit from inside (screens, headlights); the game sets the brightness
+  glass  clear; the game decides how clear
 
 Blender is Z-up and models face -Y, which three.js sees as Y-up and facing +Z.
 """
@@ -14,7 +15,7 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-SLOTS = ("paint", "gloss", "glow")
+SLOTS = ("paint", "gloss", "glow", "glass")
 
 
 def linear(hex_color):
@@ -40,13 +41,17 @@ def make_materials():
         if name == "glow":
             mat.node_tree.links.new(attr.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = 1.0
+        if name == "glass":
+            bsdf.inputs["Alpha"].default_value = 0.3
 
 
 class Shape:
     """Collects primitives into one mesh object."""
 
-    def __init__(self, name, origin=(0, 0, 0)):
+    def __init__(self, name, origin=(0, 0, 0), size=1.0):
+        """`size` enlarges the finished object, pivot included, about the world origin."""
         self.name = name
+        self.size = size
         self.origin = Vector(origin)
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.float_color.new("Color")
@@ -181,7 +186,7 @@ class Shape:
 
     def done(self, hard=True):
         """Finish: origin moved to the pivot, soft bevels via weighted normals."""
-        self.bm.transform(Matrix.Translation(-self.origin))
+        self.bm.transform(Matrix.Scale(self.size, 4) @ Matrix.Translation(-self.origin))
         mesh = bpy.data.meshes.new(self.name)
         used = sorted({f.material_index for f in self.bm.faces})
         for f in self.bm.faces:
@@ -193,7 +198,7 @@ class Shape:
         mesh.color_attributes.active_color_index = 0
         mesh.color_attributes.render_color_index = 0
         obj = bpy.data.objects.new(self.name, mesh)
-        obj.location = self.origin
+        obj.location = self.origin * self.size
         bpy.context.collection.objects.link(obj)
         if hard:
             wn = obj.modifiers.new("weighted", "WEIGHTED_NORMAL")

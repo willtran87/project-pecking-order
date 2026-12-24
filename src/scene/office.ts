@@ -1,16 +1,16 @@
-// The barn, its departments and everything bought for it, plus the farm outside.
+// The office floor, its departments and everything bought for it.
 
 import * as THREE from "three";
 import { ASSETS, DESKS_PER_POD, MAX_PODS, type AssetId } from "../sim/balance.ts";
 import { FINISH, place, type Batch, type Kit } from "./kit.ts";
 import {
-  ASSET_SPOTS, BARN, HOPPER, HOPPER_LINE, POD_COLORS, ROAD_Z, TILE_D, TILE_W, podCenter, seat,
+  ASSET_SPOTS, DOOR, HOPPER, HOPPER_LINE, PLAN, POD_COLORS, TILE_D, TILE_W, podCenter, seat,
 } from "./layout.ts";
 import * as paint from "./paint.ts";
 
-const SCREEN_ON = new THREE.Color("#8dffc0");
-const SCREEN_NAP = new THREE.Color("#2f6d55");
-const SCREEN_OFF = new THREE.Color("#1c2420");
+const SCREEN_ON = new THREE.Color("#a5ecff");
+const SCREEN_NAP = new THREE.Color("#2f5f78");
+const SCREEN_OFF = new THREE.Color("#1a2226");
 const MAX_DESKS = MAX_PODS * DESKS_PER_POD;
 
 interface Pop {
@@ -59,9 +59,8 @@ export class Office {
 
   constructor(kit: Kit) {
     this.kit = kit;
-    this.buildFarm();
-    this.buildBarn();
-    this.buildDock();
+    this.buildShell();
+    this.buildForecourt();
     for (const name of ["desk", "monitor", "chair", "nest", "partition", "partition_trim"]) {
       const batch = kit.batch(name, MAX_DESKS, { cast: name === "desk" || name === "monitor" || name === "partition" });
       this.furniture.push({ batch, pivot: kit.part(name).pivot, tinted: name === "partition" });
@@ -200,50 +199,57 @@ export class Office {
 
   // ---- Building it --------------------------------------------------------
 
-  private buildBarn(): void {
-    const w = BARN.east - BARN.west + 0.6;
-    const d = BARN.south - BARN.north + 0.3;
-    const cx = (BARN.east + BARN.west) / 2;
-    const cz = (BARN.south + BARN.north) / 2;
-    const boards = paint.planks();
-    boards.repeat.set(w / 6, d / 6);
+  private buildShell(): void {
+    const w = PLAN.east - PLAN.west + 0.6;
+    const d = PLAN.south - PLAN.north + 0.3;
+    const cx = (PLAN.east + PLAN.west) / 2;
+    const cz = (PLAN.south + PLAN.north) / 2;
+    const tiles = paint.floorTiles();
+    tiles.repeat.set(w / 9.6, d / 9.6);
+    const slab = flat("#aeb3b3");
     const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), [
-      flat("#6f4c30"), flat("#6f4c30"), new THREE.MeshStandardMaterial({ map: boards, roughness: 0.9 }), flat("#6f4c30"), flat("#7b5130"), flat("#6f4c30"),
+      slab, slab, new THREE.MeshStandardMaterial({ map: tiles, roughness: 1 }), slab, slab, slab,
     ]);
     floor.position.set(cx, -0.15, cz);
     floor.receiveShadow = true;
     this.root.add(floor);
 
-    const wall = this.kit.batch("wall", 24);
-    const pane = this.kit.batch("wall_window", 24);
-    const post = this.kit.batch("post", 12);
-    wall.begin();
-    pane.begin();
-    post.begin();
-    for (let i = 0; i < 10; i++) {
-      (i % 3 === 1 ? pane : wall).push(place(BARN.west + 0.2 + 1.4 + i * 2.94, 0, BARN.north - 0.1, 0, 0.98));
+    // Glass towards the street and the city, solid behind the front desk.
+    const north = ["glass", "glass", "feature", "feature", "feature", "glass", "glass", "wall", "wall", "elevator"] as const;
+    const west = ["glass", "glass", "wall", "glass", "glass", "glass"] as const;
+    const panels = {
+      wall: this.kit.batch("wall", 16),
+      glass: this.kit.batch("wall_window", 16),
+      feature: this.kit.batch("wall_feature", 4),
+      elevator: this.kit.batch("elevator", 1),
+      post: this.kit.batch("post", 3),
+    };
+    for (const batch of Object.values(panels)) batch.begin();
+    const northX = (i: number) => PLAN.west + 1.6 + i * 2.94;
+    north.forEach((kind, i) => panels[kind].push(place(northX(i), 0, PLAN.north - 0.1, 0, 0.98)));
+    west.forEach((kind, i) => panels[kind].push(place(PLAN.west - 0.1, 0, PLAN.north + 1.5 + i * 2.94, Math.PI / 2, 0.98)));
+    for (const [x, z] of [[PLAN.west - 0.1, PLAN.north - 0.1], [PLAN.east + 0.2, PLAN.north - 0.1], [PLAN.west - 0.1, PLAN.south + 0.15]] as const) {
+      panels.post.push(place(x, 0, z));
     }
-    for (let i = 0; i < 6; i++) {
-      (i % 2 === 1 ? pane : wall).push(place(BARN.west - 0.1, 0, BARN.north + 1.5 + i * 2.94, Math.PI / 2, 0.98));
+    for (const batch of Object.values(panels)) {
+      batch.end();
+      this.root.add(batch);
     }
-    for (const [x, z] of [[BARN.west - 0.1, BARN.north - 0.1], [BARN.east + 0.1, BARN.north - 0.1], [BARN.west - 0.1, BARN.south + 0.05]] as const) {
-      post.push(place(x, 0, z));
-    }
-    wall.end();
-    pane.end();
-    post.end();
-    this.root.add(wall, pane, post);
+    const plate = picture(paint.nameplate(), 5.6, 1.05, northX(3), 2.92, PLAN.north + 0.02);
+    (plate.material as THREE.MeshStandardMaterial).transparent = true;
+    this.root.add(plate);
 
     const letBoard = new paint.Sign(512, 256, (c, sw, sh, [a, b]) => {
-      c.fillStyle = "#f7f0de";
+      c.fillStyle = "#f4f5f1";
       c.fillRect(0, 0, sw, sh);
-      c.fillStyle = "#a9382b";
+      c.fillStyle = "#274e5d";
+      c.fillRect(0, sh - 26, sw, 26);
       c.textAlign = "center";
       c.font = "104px Caprasimo";
-      c.fillText(a!, sw / 2, 128);
+      c.fillText(a!, sw / 2, 118);
       c.fillStyle = "#26323d";
       c.font = "500 44px 'Barlow Semi Condensed'";
-      c.fillText(b!, sw / 2, 200);
+      c.fillText(b!, sw / 2, 188);
     });
     letBoard.write("To let", "Suit eight hens");
 
@@ -268,18 +274,18 @@ export class Office {
       this.podFloors.push(area);
       this.root.add(area);
 
-      const light = new THREE.PointLight("#ffc879", 0, 10, 1.6);
+      const light = new THREE.PointLight("#ffe9c9", 0, 10, 1.6);
       light.position.set(c.x, 2.9, c.z + 0.2);
       this.podLamps.push(light);
       this.root.add(light);
 
       const empty = new THREE.Group();
       empty.position.set(c.x, 0, c.z);
-      for (const [x, z, yaw, y] of [[-2.9, -1.5, 0.2, 0], [-1.6, -1.9, -0.1, 0], [-2.3, -1.7, 0.4, 0.7], [2.8, 1.1, 1.2, 0]] as const) {
-        const bale = this.kit.make("hay");
-        bale.position.set(x, y, z);
-        bale.rotation.y = yaw;
-        empty.add(bale);
+      for (const [x, z, yaw, y] of [[-2.9, -1.5, 0.1, 0], [-1.45, -1.75, -0.06, 0], [-2.3, -1.62, 0.16, 0.68], [2.8, 1.1, 1.2, 0]] as const) {
+        const boxes = this.kit.make("files");
+        boxes.position.set(x, y, z);
+        boxes.rotation.y = yaw;
+        empty.add(boxes);
       }
       const board = new THREE.Group();
       board.name = "board";
@@ -304,7 +310,7 @@ export class Office {
       this.tapes.set(a.id, mark);
       this.root.add(mark);
     }
-    for (const [x, z] of [[-13.9, 7.6], [14.0, 7.6], [14.0, -8.1]] as const) {
+    for (const [x, z] of [[-14.0, 7.8], [14.1, 7.8]] as const) {
       const plant = this.kit.make("plant");
       plant.position.set(x, 0, z);
       plant.scale.setScalar(1.25);
@@ -312,7 +318,8 @@ export class Office {
     }
   }
 
-  private buildDock(): void {
+  /** The stone out front, where the egg tank stands and Dale does his sums. */
+  private buildForecourt(): void {
     const hopper = this.kit.make("hopper");
     hopper.position.set(HOPPER.x, 0, HOPPER.z);
     const line = this.kit.make("hopper_line");
@@ -325,64 +332,23 @@ export class Office {
     hopper.add(line, glass);
     this.root.add(hopper, this.levelGroup);
 
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.12, 4.2), flat("#a9a391"));
+    const edge = flat("#b4b9b8");
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.12, 4.2), [
+      edge, edge, new THREE.MeshStandardMaterial({ map: paint.terrazzo(), roughness: 0.45 }), edge, edge, edge,
+    ]);
     pad.position.set(-3.6, -0.02, 10.75);
     pad.receiveShadow = true;
-    this.root.add(pad);
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.2), new THREE.MeshStandardMaterial({ map: paint.doormat(), roughness: 1 }));
+    mat.rotation.x = -Math.PI / 2;
+    mat.position.set(DOOR.x, 0.05, DOOR.z - 0.2);
+    mat.receiveShadow = true;
+    this.root.add(pad, mat);
 
     const sign = this.kit.make("sign");
     sign.position.set(HOPPER.x + 2.35, 0, HOPPER.z + 0.1);
     sign.rotation.y = 0.5;
     sign.add(picture(this.dueSign.texture, 1.8, 0.86, 0, 1.55, 0.05));
     this.root.add(sign);
-  }
-
-  private buildFarm(): void {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), new THREE.MeshStandardMaterial({ map: paint.grass(), roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.1;
-    ground.receiveShadow = true;
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(220, 4.6), new THREE.MeshStandardMaterial({ map: paint.dirt(), roughness: 1 }));
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, -0.075, ROAD_Z + 0.2);
-    road.receiveShadow = true;
-    this.root.add(ground, road);
-
-    const corn = this.kit.batch("corn", 700, { cast: false });
-    corn.begin();
-    let n = 0;
-    const row = (x: number, z: number) => {
-      n++;
-      corn.push(place(x + Math.sin(n * 12.9) * 0.15, -0.1, z + Math.sin(n * 7.3) * 0.12, n * 2.4, 1 + 0.18 * Math.sin(n * 3.1)));
-    };
-    for (let z = 22; z < 27; z += 1.6) for (let x = -40; x < 30; x += 1.05) row(x, z);
-    for (let x = -34; x < -20; x += 1.5) for (let z = -22; z < 8; z += 1.1) row(x, z);
-    corn.end();
-    this.root.add(corn);
-
-    const fence = this.kit.batch("fence", 80);
-    fence.begin();
-    for (let x = -66; x < 66; x += 3) fence.push(place(x + 1.5, -0.1, 18.6));
-    for (let x = -64; x < -19; x += 3) fence.push(place(x + 1.5, -0.1, 11.2));
-    for (let x = 20; x < 64; x += 3) fence.push(place(x + 1.5, -0.1, 11.2));
-    fence.end();
-    this.root.add(fence);
-
-    for (const [x, z, s, r] of [
-      [20, 4, 1.2, 0], [23, -3, 1.5, 1], [19.5, -10, 1.1, 2], [27, 7, 1.0, 3], [-20, 13.0, 0.9, 1], [12, -15, 1.4, 4],
-      [3, -17, 1.2, 2], [-8, -16, 1.5, 0], [30, -14, 1.6, 1], [35, 0, 1.4, 2], [16, 20.6, 0.9, 3], [-26, 20.4, 0.9, 5],
-    ] as const) {
-      const tree = this.kit.make("tree");
-      tree.position.set(x, -0.1, z);
-      tree.rotation.y = r;
-      tree.scale.setScalar(s);
-      this.root.add(tree);
-    }
-    for (const [x, z] of [[-18.6, -9.5], [-18.9, -13.2]] as const) {
-      const silo = this.kit.make("silo");
-      silo.position.set(x, -0.1, z);
-      this.root.add(silo);
-    }
   }
 }
 
