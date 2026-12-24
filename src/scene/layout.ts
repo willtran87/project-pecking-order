@@ -24,12 +24,12 @@ const PODS: readonly [number, number][] = [
 ];
 
 export const POD_COLORS = [
-  { panel: "#5F9AA0", carpet: "#3B6068" },
-  { panel: "#B08799", carpet: "#6A4F5E" },
-  { panel: "#7391BC", carpet: "#445878" },
-  { panel: "#8DA384", carpet: "#51654F" },
-  { panel: "#C2A878", carpet: "#6F6350" },
-  { panel: "#8F84A6", carpet: "#564E69" },
+  { panel: "#57A0A6", carpet: "#2F6771" },
+  { panel: "#BD8399", carpet: "#7C4F64" },
+  { panel: "#6E93CB", carpet: "#3D5A8C" },
+  { panel: "#8BAA7C", carpet: "#4F6E4B" },
+  { panel: "#CDAE77", carpet: "#7F6B49" },
+  { panel: "#9384B6", carpet: "#5C4F7D" },
 ] as const;
 
 export function podCenter(pod: number): { x: number; z: number } {

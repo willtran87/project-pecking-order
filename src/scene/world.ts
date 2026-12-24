@@ -10,7 +10,8 @@ import { Farmer, TRUCK_SEEN } from "./farmer.ts";
 import { Flock, HEN_COLORS, type Bird } from "./flock.ts";
 import { FINISH, type Kit } from "./kit.ts";
 import { DOOR, HOPPER, HOPPER_LINE, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
-import { Office, setGlow, type DeskLook } from "./office.ts";
+import { Office, picture, setGlow, type DeskLook } from "./office.ts";
+import { posterArt, starArt } from "./paint.ts";
 import type { Stage } from "./stage.ts";
 import { Tubes } from "./tubes.ts";
 
@@ -233,6 +234,7 @@ export class World {
 
     const hour = this.film ? this.film.hour : s.visit ? (s.visit.stage === "arrive" ? 1.06 : 1.25) : 1 - s.clock / DAY_SECONDS;
     this.stage.update(dt, hour);
+    this.office.setClock(hour);
     setGlow(0.75 + this.stage.lamps * 0.5);
     this.city.update(this.stage.lamps, this.film !== null);
 
@@ -302,7 +304,7 @@ export class World {
 
   /** Small pictures of the stock for the shop, rendered from the same models. */
   static thumbnails(kit: Kit, assets: readonly string[]): Map<string, string> {
-    const size = 112;
+    const size = 176;
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(size, size, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -320,8 +322,8 @@ export class World {
       const r = box.getSize(new THREE.Vector3()).length() / 2;
       camera.position.set(c.x + 6, c.y + 5, c.z + 9);
       camera.lookAt(c);
-      camera.left = camera.bottom = -r * 0.94;
-      camera.right = camera.top = r * 0.94;
+      camera.left = camera.bottom = -r * 0.84;
+      camera.right = camera.top = r * 0.84;
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
       out.set(key, renderer.domElement.toDataURL());
@@ -358,6 +360,8 @@ export class World {
     for (const id of assets) {
       const group = new THREE.Group();
       group.add(kit.make(`asset_${id}`, false));
+      if (id === "poster") group.add(picture(posterArt(), 1.42, 1.76, 0, 1.75, 0.062));
+      if (id === "wall") group.add(picture(starArt("You?", "#fbf6ea"), 0.72, 0.9, 0, 1.56, 0.075));
       if (id === "phone") group.add(kit.make("phone_base", false), kit.make("phone_handset", false));
       if (id === "mainframe") group.add(kit.make("mainframe_lights", false));
       shoot(id, group);

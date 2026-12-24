@@ -37,6 +37,10 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **The tubes show the work.** Every egg goes from its hen to the tank by pneumatic tube, and a new department brings its own branch. They are standard issue, not an upgrade. They run low along the partitions and cross above the aisles, so from the office camera no hen's head is ever behind one. With all six departments open, three hens of 48 sit partly behind the clear glass of the main. `scene/tubes.ts` has the routes. The farmer does not use them: his eggs are thrown on the truck.
 - **The egg tank is the gauge.** The red ring is today's target. The code calls it the hopper.
 - **Nothing tall stands south or east of the office.** The player's camera is up there. `scene/city.ts` keeps those buildings for the cold open only.
+- **Colour belongs to the departments.** Each has its own strong carpet and partitions. The floor, walls and furniture between them stay pale and quiet so the hens stand out.
+- **Things touch the ground, and the city is out of focus.** `scene/lens.ts` adds contact shadows, soft focus and glow after the scene is drawn. It cost about 2 ms a frame at 1600 by 900 on an RTX 3090. `scene/pace.ts` drops it on machines that cannot keep up, and puts it back if that did not help.
+- **Desks are lived in.** An occupied desk has a program on its screen and something personal: a cactus, a photo, a lamp, binders. An empty one is dark and bare. The wall clock tells the game's time.
+- **In the shop, what you can afford comes forward.** Its row is lighter and its price is a yolk button with an egg on it. An egg on a tab means there is something in there you can buy now.
 
 ## Sound
 
