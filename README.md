@@ -20,7 +20,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development server |
-| `npm test` | Tests for the rules |
+| `npm test` | Tests for the rules and the music |
 | `npm run balance` | Plays 60 days as five kinds of player and prints how each fares |
 | `npm run build` | Type-check, then build to `site/` |
 | `npm run models` | Rebuild every model from `blender/build_kit.py` (needs Blender 5) |
@@ -43,6 +43,7 @@ Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake 
 |---|---|
 | [src/sim/](src/sim) | The rules, with no rendering. [balance.ts](src/sim/balance.ts) holds every number |
 | [src/scene/](src/scene) | The 3D office. Reads the rules' state and events, never changes them |
+| [src/music/](src/music) | The band. [tunes.ts](src/music/tunes.ts) is the sheet music, [voices.ts](src/music/voices.ts) the instruments |
 | [src/ui/](src/ui) | The HUD, in plain DOM and CSS |
 | [blender/](blender) | Model source. [build_kit.py](blender/build_kit.py) generates `public/models/kit.glb` and `pecking-order.blend` |
 | [DESIGN.md](DESIGN.md) | What the game is trying to be, and what is not built yet |

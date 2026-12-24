@@ -38,6 +38,19 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **The egg tank is the gauge.** The red ring is today's target. The code calls it the hopper.
 - **Nothing tall stands south or east of the office.** The player's camera is up there. `scene/city.ts` keeps those buildings for the cold open only.
 
+## Sound
+
+The company has its music piped in, and it is what an office had in 1990: electric piano, fretless bass, bossa nova guitar, vibraphone, flute, and strings that are plainly not strings. Pleasant, competent, and played by nobody.
+
+- **The office is the band.** With three hens it is a trio and somebody on the tune. Hi-hats, guitar, vibraphone fills and a second melody join as the desks fill, each at its own head count (`PARTS` in `music/arrange.ts`).
+- **Every day has its own tune.** There are four, each about as long as a working day: Please Hold, Casual Friday, Carpet Tile and Out of Office.
+- **The farmer brings his own music.** Harmonica, banjo and a boot on the floor, which nobody else in the building has. While the target is not covered they creep in over the company's tune, a clock starts, and the company's tune goes behind a wall. If you have enough eggs you hear none of that until he arrives.
+- **He has one tune in two moods.** Major if you paid, minor if you are short.
+- **At 5:00 the tape machine is switched off,** so the company's tune winds down in pitch. The next one starts from the top in the morning.
+- **Music stays under the effects.** A cluck or the till always has to be heard over a full band.
+
+Nothing is recorded. `music/voices.ts` works out every instrument when the page opens, and `music/tunes.ts` is the sheet music, written to be read and changed. `tests/music.test.ts` checks the score, since a wrong note in a text file is easy to miss.
+
 ## Voice
 
 Plain and slightly too calm. The company never says anything bad has happened. The farmer has no name: he is just "the farmer".
