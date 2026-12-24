@@ -3,6 +3,7 @@
 import { Band, type Levels } from "./music/band.ts";
 import type { Learned, Rehearsed } from "./music/rehearse.ts";
 import type { GameEvent } from "./sim/game.ts";
+import type { TraitId } from "./sim/traits.ts";
 
 export class Sound {
   muted: boolean;
@@ -106,14 +107,15 @@ export class Sound {
     if (this.band && this.rehearsed && this.wanted) this.band.mix(this.wanted.levels, this.wanted.ease);
   }
 
-  on(e: GameEvent, short: boolean): void {
+  /** `trait` is hers, if the event is about a hen. */
+  on(e: GameEvent, short: boolean, trait: TraitId | null = null): void {
     if (!this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     switch (e.type) {
       case "lay":
         if (e.poked) {
           this.puff();
-          return this.cluck();
+          return this.voice(trait);
         }
         // A full office would be a drum roll, so thin it out.
         if (now - this.lastLay < 0.09) return;
@@ -141,6 +143,26 @@ export class Sound {
       case "phoneAnswered":
         this.tone(300, 0.05, 0.12, "square", now);
         return;
+      case "call":
+        for (let i = 0; i < 6; i++) this.tone(i % 2 ? 1560 : 1960, 0.04, 0.032, "square", now + i * 0.045);
+        return;
+      case "callTaken":
+        this.tone(340, 0.04, 0.1, "square", now);
+        this.cluck(1.3, now + 0.06);
+        return;
+      case "callMissed":
+        [392, 330].forEach((f, i) => this.tone(f, 0.16, 0.05, "triangle", now + i * 0.14));
+        return;
+      case "seat":
+        for (let i = 0; i < 5; i++) this.tone(210 + Math.random() * 110, 0.02, 0.05, "triangle", now + i * 0.11, 0.6, 900);
+        return;
+      case "manager":
+        [2093, 4186].forEach((f, i) => this.tone(f, 0.9, i ? 0.018 : 0.06, "sine", now));
+        return;
+      case "truck":
+        [311, 392].forEach((f) => this.tone(f, 0.22, 0.09, "sawtooth", now + 3.6, 1, 900));
+        [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 0.07, "triangle", now + i * 0.12));
+        return;
       case "newDay":
         return this.crow();
       case "visit":
@@ -150,6 +172,9 @@ export class Sound {
         if (e.stage === "count") for (let i = 0; i < 12; i++) this.tone(500 + i * 30, 0.04, 0.05, "sine", now + i * 0.12);
         if (e.stage === "choose") [220, 207, 196, 147].forEach((f, i) => this.tone(f, i === 3 ? 0.9 : 0.28, 0.12, "sawtooth", now + i * 0.3, 1, 700));
         if (e.stage === "load") for (let i = 0; i < 5; i++) this.cluck(0.8 + Math.random() * 0.5, now + i * 0.6);
+        // A clock that nobody is waiting for any more.
+        if (e.stage === "nobody") for (let i = 0; i < 5; i++) this.tone(392, 1.1, 0.05, "sine", now + i * 0.8);
+        if (e.stage === "wait") [220, 196].forEach((f, i) => this.tone(f, 0.6, 0.08, "sawtooth", now + i * 0.5, 1, 600));
         if (e.stage === "leave") {
           this.thud(now + 1);
           if (!short) [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, 0.07, "triangle", now + i * 0.1));
@@ -283,6 +308,33 @@ export class Sound {
     const f = (560 + Math.random() * 160) * pitch;
     this.tone(f, 0.05, 0.09, "sawtooth", at, 0.7, 1900);
     this.tone(f * 1.25, 0.11, 0.1, "sawtooth", at + 0.085, 0.55, 2200);
+  }
+
+  /** You can hear what she is like, too. */
+  private voice(trait: TraitId | null): void {
+    const now = this.ctx!.currentTime;
+    switch (trait) {
+      case "loud":
+        for (let i = 0; i < 3; i++) this.cluck(0.82 + i * 0.12, now + i * 0.13);
+        return;
+      case "learner":
+        this.cluck(1.35);
+        return this.cluck(1.5, now + 0.1);
+      case "stubborn":
+        return this.cluck(0.68);
+      case "company":
+        this.cluck(1.05);
+        return this.cluck(1.25, now + 0.24);
+      case "light":
+        return this.cluck(1.6);
+      case "favourite":
+        this.cluck(1.1);
+        return this.tone(1240, 0.12, 0.03, "sine", now + 0.2, 1.2);
+      case "hard":
+        return this.cluck(0.8 + Math.random() * 0.7);
+      default:
+        return this.cluck();
+    }
   }
 
   private crow(): void {

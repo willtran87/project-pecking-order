@@ -12,6 +12,8 @@ Eggs buy growth, and eggs pay the farmer. Everything else exists to make that ch
 - The next target follows your output, so success never buys safety, only a bigger office.
 - A missed target costs roughly the same share of the flock as the share you were short.
 
+Moving office asks the same question once for the whole flock: of everybody here, which three?
+
 ## Rules worth knowing before changing them
 
 | Rule | Why |
@@ -22,8 +24,42 @@ Eggs buy growth, and eggs pay the farmer. Everything else exists to make that ch
 | Eggs laid while away arrive after the next visit | Otherwise closing the tab is a way to stall him |
 | Nothing can be bought during a visit | The deadline has to mean something |
 | The farmer always leaves one hen | An idle game should never lock you out |
+| Hens only ever leave in front of the player | The game is about handing over chickens, so it must never do that behind your back. If the manager is short, he waits in his chair |
+| On the manager's days he asks for at most 95% of a day's output | At 115% she was short within days, however hard she saved |
+| Days change hands in the morning | Otherwise you let her run the day for the lower target and take it back at 4:59 |
+| The manager lays nothing and cannot be taken | It has to cost something to keep somebody safe |
+| No trait depends on the time of day | "Pays for itself today" assumes hens lay steadily |
+| Shares grow with the cube root of eggs laid | With the square root, each office went by faster than the last |
+| He asks for less in later offices | Each new rank takes twice as long to pay for itself as the one before |
 
-`npm run balance` checks these against five players. Careful play should miss almost nothing, greedy play should lose hens constantly but survive, and never buying should be safe for about ten days and then squeeze. Everything is bought by about day 80, so run `npm run balance -- 160` as well to see what happens after that.
+`npm run balance` checks these against six players. Careful play should miss almost nothing, greedy play should lose hens constantly but survive, and never buying should be safe for about ten days and then squeeze. A manager is never short, and leaving an office early or late should finish all six within a fifth of each other.
+
+## Six offices
+
+![The night shift: 48 hens at their desks under strip lights](media/night.jpg)
+
+| Office | What is different | New at the top |
+|---|---|---|
+| 1. Downtown | Nothing. This is the game as it always was | Vice president |
+| 2. Business park | He comes at noon and at 5:00, for half each time | Senior vice president |
+| 3. Call centre | Desk phones ring. Take the call for eggs, or that department works at half speed for 15 seconds | Executive vice president |
+| 4. Open plan | No partitions, so whatever reaches a department reaches the whole floor | President |
+| 5. Night shift | 9:00 at night to 5:00 in the morning. Hens doze twice as often | Chair |
+| 6. Head office | All of it at once, and his truck is for sale | Owner |
+
+- **Same floor, different building.** Every office has the same plan and 48 desks. `scene/places.ts` holds what changes: floor, carpets, walls, street, trees and light. Add an office there and in `sim/company.ts`.
+- **On moving day the ones you keep stay in their seats** while everybody else files past them. Nothing is said about it.
+- **It ends with the truck.** He says it is not for sale. Once it is yours nobody comes at 5:00, and he has left his hat on the chair. The office stays open, with nothing due.
+
+## Hens with traits
+
+![A hen's personnel file: her rank, trait, desk, neighbours and what she has laid](media/file.jpg)
+
+About one hen in three has a trait, and keeps it for good. Each one has to change a decision: who goes up (fast learner, set in her ways), where she sits (good company, loud, light sleeper) or who goes (his favourite, hard to place, well liked). "Lays 5% more" would not.
+
+- **Props mean rank, so a trait shows in how she sits.** The loud one throws her head back and flaps, the light sleeper sits bolt upright and keeps looking round. Her name tag has one word, her file has the rest, and she sounds a little different.
+- **Loss leaves a mark.** When a hen goes, the one beside her keeps something of hers, on top of her own screen. Nobody mentions it.
+- **A quiet department is one that has lost somebody well liked.** Its screens are dark until noon.
 
 ## Look
 
@@ -38,7 +74,7 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **Yolk yellow is eggs**, and so money. The company's own mark is an egg in bars.
 - **Sunlight is the clock.** Morning light at 9:00, long red shadows at 5:00, then strip lights, headlights and lit windows across the city while the farmer is there.
 - **The truck is the deadline.** It drives along the top of the screen all day, then along the real street for the last 26 seconds. Nothing else in the street moves.
-- **Rank reads at a glance.** Colour, size, comb and one prop each: lanyard, eyeshade, glasses, headset, tie, top hat.
+- **Rank reads at a glance.** Colour, size, comb and one prop each: lanyard, eyeshade, glasses, headset, tie, top hat. The later ranks have a bowler and pearls, a fur collar, a stovepipe hat and a chain, then a chair with wings. The last rank, Owner, wears a straw hat. It is the only time anything of the farmer's is on somebody else, and it is on purpose.
 - **The tubes show the work.** Every egg goes from its hen to the tank by pneumatic tube, and a new department brings its own branch. They are standard issue, not an upgrade. They run low along the partitions and cross above the aisles, so from the office camera no hen's head is ever behind one. With all six departments open, three hens of 48 sit partly behind the clear glass of the main. `scene/tubes.ts` has the routes. The farmer does not use them: his eggs are thrown on the truck.
 - **The egg tank is the gauge.** The red ring is today's target. The code calls it the hopper.
 - **Nothing tall stands south or east of the office.** The player's camera is up there. `scene/city.ts` keeps those buildings for the cold open only.
@@ -113,10 +149,7 @@ New players, and anyone who opens a new office, first watch 50 seconds of somebo
 
 ## Not built yet
 
-[PLAN.md](PLAN.md) says how the first three could work, and in what order.
-
-- A reason to start again: a prestige layer once all 48 desks are full
-- Content past roughly three hours of careful play
-- Hens with traits, so that who you hand over matters beyond rank
+- Anything learned from real players. [PLAYTEST.md](PLAYTEST.md) is ready, and nobody has played the longer game yet
 - The farmer changing over time, or anyone else visiting (the fox from the old game is an obvious candidate)
 - Testing on real phones and with a screen reader
+- The rest of the list at the end of [PLAN.md](PLAN.md)

@@ -1,16 +1,17 @@
 // Turns game state and events into the 3D office. Nothing here changes the game.
 
 import * as THREE from "three";
-import { DAY_SECONDS, DESKS_PER_POD, VISIT, type AssetId } from "../sim/balance.ts";
-import type { Game, GameEvent, Hen } from "../sim/game.ts";
+import { DAY_SECONDS, DESKS_PER_POD, NOON, VISIT, type AssetId } from "../sim/balance.ts";
+import { MANAGER_DESK, podOf, type Game, type GameEvent, type Hen } from "../sim/game.ts";
 import { eggs as eggText } from "../sim/offers.ts";
 import { City } from "./city.ts";
 import { Bits, Eggs } from "./effects.ts";
-import { Farmer, TRUCK_SEEN } from "./farmer.ts";
+import { BIGGER, Farmer, TRUCK_SEEN } from "./farmer.ts";
 import { Flock, HEN_COLORS, type Bird } from "./flock.ts";
 import type { Kit } from "./kit.ts";
 import { DOOR, HOPPER, HOPPER_LINE, PLAN, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
 import { Office, setGlow, type DeskLook } from "./office.ts";
+import { LOOKS } from "./places.ts";
 import type { Stage } from "./stage.ts";
 import { Tubes } from "./tubes.ts";
 
@@ -35,6 +36,9 @@ export class World {
   private bits = new Bits();
   private stage: Stage;
   private game: Game;
+  /** The desk under the pointer, while the player is choosing one. */
+  aim: number | null = null;
+  private spot = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.5, 2.1), new THREE.MeshBasicMaterial({ color: "#ffc53d", transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }));
   private later: { at: number; run: () => void }[] = [];
   private riders: { bird: Bird; x: number; y: number; z: number }[] = [];
   private time = 0;
@@ -50,7 +54,8 @@ export class World {
     this.eggs = new Eggs(kit);
     this.tubes = new Tubes(kit);
     this.farmer = new Farmer(kit);
-    stage.scene.add(this.city.root, this.office.root, this.flock.root, this.eggs.batch, this.tubes.root, this.bits.root, this.farmer.root);
+    this.spot.visible = false;
+    stage.scene.add(this.spot, this.city.root, this.office.root, this.flock.root, this.eggs.batch, this.tubes.root, this.bits.root, this.farmer.root);
     this.reset(game);
   }
 
@@ -62,15 +67,27 @@ export class World {
     this.riders = [];
     this.later = [];
     this.eggs.clear();
-    this.farmer.cue = null;
+    this.farmer.reset(s.truck);
     this.stage.setShot(null);
+    this.stage.setNight(game.place.night === true);
+    this.city.dress(LOOKS[s.company.office]!);
     this.office.clear();
+    this.office.dress({ office: s.company.office, branch: s.company.past.length ? game.place.name : "", open: game.place.open === true, calls: game.place.calls === true });
+    this.aim = null;
+    this.seatManager();
+    this.office.leaveHat(s.truck);
     this.office.setPods(s.pods, false);
     this.tubes.setPods(s.pods, false);
     for (const id of Object.keys(s.assets)) this.office.addAsset(id as keyof typeof s.assets, false);
-    for (const hen of s.hens) this.flock.add(hen.id, hen.rank, hen.desk, false).asleep = hen.nap > 0;
+    for (const hen of s.manager ? [...s.hens, s.manager] : s.hens) this.flock.add(hen.id, hen.rank, hen.desk, false, hen.trait).asleep = hen.nap > 0;
     s.roosters.forEach((has, pod) => has && this.flock.addRooster(pod));
     this.frame();
+  }
+
+  private seatManager(): void {
+    const { manager } = this.game.state;
+    this.flock.guarded = manager !== null;
+    this.office.setManager(manager?.name ?? null);
   }
 
   private frame(): void {
@@ -99,7 +116,7 @@ export class World {
         const hen = this.game.hen(e.hen);
         if (!hen) return;
         this.office.vacated.delete(hen.desk);
-        this.flock.add(hen.id, hen.rank, hen.desk, true);
+        this.flock.add(hen.id, hen.rank, hen.desk, true, hen.trait);
         this.bits.burst(new THREE.Vector3(DOOR.x, 0.6, DOOR.z), HEN_COLORS[0], 7);
         return;
       }
@@ -112,6 +129,35 @@ export class World {
         this.bits.burst(this.flock.headOf(bird), HEN_COLORS[hen.rank]!, 9);
         return;
       }
+      case "seat":
+        for (const id of e.hens) {
+          const hen = this.game.hen(id);
+          if (!hen) continue;
+          this.office.vacated.delete(hen.desk);
+          this.flock.reseat(id, hen.desk);
+        }
+        return;
+      case "manager": {
+        this.seatManager();
+        this.flock.reseat(e.hen, MANAGER_DESK);
+        const before = e.before === null ? undefined : this.game.hen(e.before);
+        if (before) this.flock.reseat(before.id, before.desk);
+        this.bits.burst(new THREE.Vector3(seat(MANAGER_DESK).x, 0.9, seat(MANAGER_DESK).z + 0.7), "#ffd166", 14);
+        return;
+      }
+      case "callTaken": {
+        const bird = this.flock.birds.get(e.hen);
+        if (bird) this.bits.burst(this.flock.headOf(bird), "#ffd166", 6);
+        return;
+      }
+      case "truck":
+        this.office.leaveHat(true);
+        this.stage.setShot({ x: -1, z: 10.5, distance: 34 });
+        this.after(5.5, () => !this.game.state.visit && this.stage.setShot(null));
+        return;
+      case "afternoon":
+        this.backToWork();
+        return;
       case "nap":
       case "wake": {
         const bird = this.flock.birds.get(e.hen);
@@ -160,10 +206,7 @@ export class World {
       case "visit":
         return this.onVisit(e.stage);
       case "newDay":
-        for (const id of [...this.flock.birds.keys()]) if (id >= 0 && !this.game.hen(id)) this.flock.birds.delete(id);
-        this.riders = [];
-        this.eggs.loaded = 0;
-        this.stage.setShot(null);
+        this.backToWork();
         if (e.overtime > 0) {
           // The night shift's work, left at the desks.
           for (let i = 0; i < 26; i++) {
@@ -174,6 +217,14 @@ export class World {
         }
         return;
     }
+  }
+
+  /** He has gone, and so has everybody who went with him. */
+  private backToWork(): void {
+    for (const id of [...this.flock.birds.keys()]) if (id >= 0 && !this.game.hen(id)) this.flock.birds.delete(id);
+    this.riders = [];
+    this.eggs.loaded = 0;
+    this.stage.setShot(null);
   }
 
   /** Show the player something in the office, then give them their own view back. */
@@ -188,10 +239,10 @@ export class World {
   private onVisit(stage: string): void {
     const v = this.game.state.visit;
     if (!v) return;
-    if (stage === "arrive") {
+    if (stage === "arrive" || stage === "wait" || stage === "nobody") {
       this.eggs.golden = null;
       for (const bird of this.flock.birds.values()) bird.asleep = false;
-      this.stage.setShot({ x: -2.2, z: 9.4, distance: 32 });
+      this.stage.setShot(stage === "wait" ? { x: 1.2, z: 8.2, distance: 21 } : { x: -2.2, z: 9.4, distance: 32 });
     }
     if (stage === "count") {
       const n = Math.min(30, Math.ceil((v.paid / v.quota) * 30));
@@ -244,15 +295,20 @@ export class World {
   private marchOut(taken: Hen[], seconds: number): void {
     const gap = Math.min(0.4, (seconds * 0.45) / Math.max(1, taken.length));
     const line: { bird: Bird; desk: number }[] = [];
+    const moving = this.game.state.moving !== null;
+    const big = moving ? BIGGER : 1;
+    // He has to have driven off by the end of moving day, and not a moment later.
+    if (moving) seconds -= 3.4;
     for (const { id, desk } of taken) {
       const bird = this.flock.birds.get(id);
       if (!bird) continue;
       this.office.vacated.add(desk);
       line.push({ bird, desk });
     }
-    const truck = [new THREE.Vector3(TRUCK_REAR.x - 0.9, 0, 12.4), new THREE.Vector3(TRUCK_REAR.x, 0, TRUCK_REAR.z)];
+    const rear = TRUCK_PARK_X - (TRUCK_PARK_X - TRUCK_REAR.x) * big;
+    const truck = [new THREE.Vector3(rear - 0.9, 0, 12.4), new THREE.Vector3(rear, 0, TRUCK_REAR.z)];
     this.flock.march(line, truck, seconds - 0.7, gap, (bird, i) => {
-      const slot = { x: -1.1 - (i % 5) * 0.52, y: 1.41 + Math.floor(i / 15) * 0.55, z: ((Math.floor(i / 5) % 3) - 1) * 0.72 };
+      const slot = { x: (-1.1 - (i % 5) * 0.52) * big, y: 1.41 * big + Math.floor(i / 15) * 0.55, z: ((Math.floor(i / 5) % 3) - 1) * 0.72 * big };
       this.riders.push({ bird, ...slot });
       bird.yaw = -Math.PI / 2 + Math.sin(i * 4) * 0.8;
       bird.hopV = 2.4;
@@ -268,7 +324,8 @@ export class World {
   get hour(): number {
     if (this.film) return this.film.hour;
     const { visit, clock } = this.game.state;
-    return visit ? (visit.stage === "arrive" ? 1.06 : 1.25) : 1 - clock / DAY_SECONDS;
+    // At noon he is in and out in broad daylight.
+    return visit && clock === 0 ? (visit.stage === "arrive" ? 1.06 : 1.25) : 1 - clock / DAY_SECONDS;
   }
 
   /** The target is in the tank: a little fuss over it. */
@@ -282,9 +339,9 @@ export class World {
   update(dt: number): void {
     this.time += dt;
     const s = this.game.state;
-    const due = this.later.filter((l) => l.at <= this.time);
+    const ready = this.later.filter((l) => l.at <= this.time);
     this.later = this.later.filter((l) => l.at > this.time);
-    for (const l of due) l.run();
+    for (const l of ready) l.run();
 
     const hour = this.hour;
     this.stage.update(dt, hour);
@@ -293,19 +350,37 @@ export class World {
     this.city.update(this.stage.lamps, this.film !== null);
 
     const looks: DeskLook[] = [];
-    for (const hen of s.hens) looks[hen.desk] = { screen: s.visit ? "off" : hen.nap > 0 ? "nap" : "on", settled: hen.dawnRank >= 0 };
+    const morning = !s.visit && s.clock > NOON;
+    for (const hen of s.hens) {
+      const pod = podOf(hen);
+      const quiet = morning && s.quiet.includes(pod);
+      const bird = this.flock.birds.get(hen.id);
+      if (bird) bird.quiet = quiet;
+      looks[hen.desk] = {
+        // Nothing gets done in a quiet department, and less in one that let a call go.
+        screen: s.visit || quiet ? "off" : hen.nap > 0 || s.slow[pod]! > 0 ? "nap" : "on",
+        settled: hen.dawnRank >= 0,
+        // Whoever it was sat beside her.
+        keeps: hen.keeps === null ? undefined : hen.desk ^ 1,
+        ringing: s.calls.some((c) => c.hen === hen.id),
+      };
+    }
     this.office.update(dt, looks, this.stage.lamps, s.phone > 0);
-    const left = s.quota - Math.floor(s.eggs);
+    const due = this.game.due;
+    const at = due.noon ? "noon" : "5:00";
+    const left = due.amount - Math.floor(s.eggs);
     if (this.film?.sign) this.office.setDue(...this.film.sign);
+    else if (s.truck) this.office.setDue("Due at 5:00", "Nothing");
+    else if (s.visit?.stage === "gone" || s.moving) this.office.setDue("Moving today", "All out");
     else if (s.visit) this.office.setDue(s.visit.shortfall > 0 ? "Short by" : "Paid in full", s.visit.shortfall > 0 ? eggText(s.visit.shortfall) : eggText(s.visit.quota));
-    else this.office.setDue(left > 0 ? "Still to lay by 5:00" : "Ready for 5:00", left > 0 ? eggText(left) : "All in");
+    else this.office.setDue(left > 0 ? `Still to lay by ${at}` : `Ready for ${at}`, left > 0 ? eggText(left) : "All in");
     if (this.game.has("wall")) {
       const best = s.hens.reduce((a, b) => (b.laid > a.laid ? b : a));
       this.office.setStar(best.name, HEN_COLORS[best.rank]!);
     }
 
-    const near = s.visit ? (s.visit.shortfall > 0 && s.visit.stage !== "leave" ? 1 : 0) : THREE.MathUtils.clamp(1 - s.clock / TRUCK_SEEN, 0, 1);
-    const short = s.visit ? 1 : this.game.projected < s.quota ? 1 : 0;
+    const near = s.visit ? (s.visit.shortfall > 0 && s.visit.stage !== "leave" ? 1 : 0) : s.truck ? 0 : THREE.MathUtils.clamp(1 - due.left / TRUCK_SEEN, 0, 1);
+    const short = s.visit ? 1 : this.game.projected < due.amount ? 1 : 0;
     this.flock.dread += (near * short - this.flock.dread) * Math.min(1, dt * 2);
 
     // The film leaves this out: it has no player to choose.
@@ -313,13 +388,13 @@ export class World {
     this.flock.marked = choosing ? new Set(s.visit!.picked) : null;
     const his = choosing ? s.visit!.picked : !this.film && s.visit?.stage === "load" ? s.visit.taken.map((h) => h.id) : [];
 
-    this.farmer.update(dt, s.clock, s.visit, this.stage.lamps);
+    this.farmer.update(dt, { left: due.left, visit: s.visit, moving: s.moving !== null, yours: s.truck }, this.stage.lamps);
     const truck = this.farmer.truck.position;
     for (const r of this.riders) r.bird.pos.set(truck.x + r.x, truck.y + r.y, truck.z + r.z);
     this.flock.update(dt);
 
     this.tubes.update(dt);
-    this.eggs.update(dt, (s.eggs / Math.max(1, s.visit?.quota ?? s.quota)) * HOPPER_LINE, this.farmer.truck);
+    this.eggs.update(dt, (s.eggs / Math.max(1, due.amount)) * HOPPER_LINE, this.farmer.truck);
     if ((this.snoreWait -= dt) <= 0) {
       this.snoreWait = 0.75;
       for (const bird of this.flock.birds.values()) if (bird.asleep && bird.mode === "sit") this.bits.snore(this.flock.headOf(bird, TMP));
@@ -330,6 +405,14 @@ export class World {
       if (bird && bird.mode !== "truck") over.set(id, this.flock.headOf(bird).add(RING_OVER));
     }
     this.bits.hang(over, dt);
+    const ringing: THREE.Vector3[] = [];
+    for (const call of s.calls) {
+      const bird = this.flock.birds.get(call.hen);
+      if (bird) ringing.push(this.flock.headOf(bird));
+    }
+    this.bits.ring(ringing, this.time, 40 / this.stage.pixelsPerUnit);
+    this.spot.visible = this.aim !== null;
+    if (this.aim !== null) this.spot.position.set(seat(this.aim).x, 0.77, seat(this.aim).z + 0.3);
     // As easy to spot across six departments as it would be in one.
     this.bits.halo(this.eggs.golden, this.time, 47 / this.stage.pixelsPerUnit);
     this.bits.update(dt);
@@ -350,12 +433,29 @@ export class World {
         best = target;
       }
     };
-    for (const hen of s.hens) {
+    for (const hen of s.manager ? [...s.hens, s.manager] : s.hens) {
       const bird = this.flock.birds.get(hen.id);
-      if (bird) consider(this.flock.headOf(bird, TMP).setY(TMP.y - 0.1), Math.max(24, unit * 0.62), { kind: "hen", id: hen.id });
+      // A ringing telephone is urgent, so it is also easier to hit.
+      const size = s.calls.some((c) => c.hen === hen.id) ? Math.max(34, unit * 0.85) : Math.max(24, unit * 0.62);
+      if (bird) consider(this.flock.headOf(bird, TMP).setY(TMP.y - 0.1), size, { kind: "hen", id: hen.id });
     }
     if (this.eggs.golden) consider(TMP.copy(this.eggs.golden).setY(0.5), Math.max(44, unit * 0.9), { kind: "golden" });
     if (s.phone > 0) consider(this.office.assetPosition("phone", 1.1), Math.max(48, unit * 1.1), { kind: "phone" });
+    return best;
+  }
+
+  /** The desk nearest the pointer, or null if none is near. */
+  pickDesk(x: number, y: number): number | null {
+    let best: number | null = null;
+    let score = Math.max(46, this.stage.pixelsPerUnit * 1.5);
+    for (let desk = 0; desk < this.game.desks; desk++) {
+      const at = this.stage.project(TMP.set(seat(desk).x, 0.6, seat(desk).z + 0.3));
+      const d = Math.hypot(at.x - x, at.y - y);
+      if (d < score) {
+        score = d;
+        best = desk;
+      }
+    }
     return best;
   }
 

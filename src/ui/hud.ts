@@ -2,17 +2,26 @@
 // jumps under a pointer or loses keyboard focus.
 
 import * as B from "../sim/balance.ts";
-import type { DayRecord, Game, GameEvent, PayStyle, Visit } from "../sim/game.ts";
-import { eggs, offers, outlook, rate, type Offer } from "../sim/offers.ts";
+import type { DayRecord, Game, GameEvent, Hen, PayStyle, Visit } from "../sim/game.ts";
+import { dueAt, eggs, offers, outlook, rate, type Offer, type Question } from "../sim/offers.ts";
+import { traitOf } from "../sim/traits.ts";
 import { byUse, heldStill } from "./order.ts";
+import { about, count, names } from "./people.ts";
 import { PICTURES } from "./pictures.ts";
 
 export interface HudActions {
   buy(offer: Offer): void;
+  /** Open the board this row is about. */
+  ask(question: Question | "people" | "company"): void;
   /** Show something the office already has. */
   look(id: B.AssetId): void;
   wakeOne(): void;
   answerPhone(): void;
+  /** The phone on a hen's desk that has rung the longest. */
+  takeCall(): void;
+  /** Never mind about the desk. */
+  stopSeating(): void;
+  letItGo(): void;
   catchGolden(): void;
   handOver(ids: number[]): void;
   pause(): void;
@@ -93,6 +102,10 @@ export class Hud {
   private wake = $<HTMLButtonElement>(".wake");
   private call = $<HTMLButtonElement>(".call");
   private gold = $<HTMLButtonElement>(".gold");
+  private ring = $<HTMLButtonElement>(".ring");
+  private seat = $<HTMLButtonElement>(".seat");
+  /** Who the player is finding a desk for. */
+  seating: Hen | null = null;
 
   constructor(game: Game, actions: HudActions) {
     this.game = game;
@@ -115,6 +128,8 @@ export class Hud {
     this.wake.addEventListener("click", () => this.actions.wakeOne());
     this.call.addEventListener("click", () => this.actions.answerPhone());
     this.gold.addEventListener("click", () => this.actions.catchGolden());
+    this.ring.addEventListener("click", () => this.actions.takeCall());
+    this.seat.addEventListener("click", () => this.actions.stopSeating());
     $(".pause").addEventListener("click", () => this.actions.pause());
     this.sheet.addEventListener("animationend", (e) => {
       if (e.target === this.sheet) this.morning.hidden = true;
@@ -149,6 +164,9 @@ export class Hud {
     this.toastBox.classList.remove("on");
     this.seen.clear();
     this.reading = -1;
+    this.seating = null;
+    // He comes at noon as well, in some offices.
+    this.hours[B.DAY_CLOSES_AT - B.DAY_OPENS_AT - (B.DAY_CLOSES_AT - 12)]!.classList.toggle("visit-too", game.place.twice === true && !game.state.truck);
     this.show("flock");
   }
 
@@ -198,12 +216,13 @@ export class Hud {
     };
     const again = () => {
       hold = window.setTimeout(() => {
-        if (root.getAttribute("aria-disabled") === "true" || row.offer.price === null) return stop();
+        if (root.getAttribute("aria-disabled") === "true" || row.offer.price === null || row.offer.asks) return stop();
         buy();
         again();
       }, 130);
     };
     const buy = () => {
+      if (row.offer.asks) return this.game.state.visit ? undefined : this.actions.ask(row.offer.asks);
       if (row.offer.price === null) return row.offer.asset && this.actions.look(row.offer.asset);
       const before = this.game.state.eggs;
       this.actions.buy(row.offer);
@@ -222,7 +241,8 @@ export class Hud {
   private updateShop(): void {
     const all = offers(this.game);
     for (const tab of ["flock", "office"] as const) {
-      $(`#tab-${tab}`).toggleAttribute("data-news", all.some((o) => o.group === tab && this.affordable(o)));
+      // A choice that can wait for ever is not news. One that has just opened up is.
+      $(`#tab-${tab}`).toggleAttribute("data-news", all.some((o) => o.group === tab && this.affordable(o) && !this.seen.has(`${o.key} opened`)));
     }
     if (this.tab === "records") return;
     const list = all.filter((o) => o.group === this.tab);
@@ -248,9 +268,10 @@ export class Hud {
       if (this.panel.children[i] !== row.root) this.panel.insertBefore(row.root, this.panel.children[i] ?? null);
       // It gets shorter for the same reasons it sinks, and so not under a hand either.
       if (!busy || !row.root.isConnected || row.root.dataset.size === undefined) {
-        row.root.dataset.size = offer.price === null || offer.blocked ? "small" : "full";
+        row.root.dataset.size = offer.price === null || (offer.blocked && !offer.asks) ? "small" : "full";
       }
       this.fillRow(row, offer);
+      if (offer.asks && !offer.blocked) this.seen.add(`${offer.key} opened`);
     });
     for (const [key, row] of this.rows) {
       if (shown.some((o) => o.key === key)) continue;
@@ -276,10 +297,11 @@ export class Hud {
     const canBuy = this.affordable(offer);
     if (canBuy && row.root.getAttribute("aria-disabled") === "true") replay(row.root, "fresh");
     // What is here already can still be looked at.
-    row.root.setAttribute("aria-disabled", String(!canBuy && !(sold && offer.asset && !s.visit)));
+    row.root.setAttribute("aria-disabled", String(!canBuy && !(sold && offer.asset && !s.visit) && !(offer.asks && !s.visit)));
     row.root.classList.toggle("sold", sold);
-    say(row.price, sold ? (offer.asset ? "In the office" : offer.key === "lease" ? "All open" : "All hired") : eggs(offer.price!));
-    row.price.style.setProperty("--have", sold ? "0" : String(Math.min(1, s.eggs / offer.price!)));
+    row.root.classList.toggle("asks", offer.asks !== undefined);
+    say(row.price, offer.word ?? (sold ? (offer.asset ? "In the office" : offer.key === "lease" ? "All open" : offer.key === "truck" ? "Yours" : "All hired") : eggs(offer.price!)));
+    row.price.style.setProperty("--have", sold || offer.asks ? "0" : String(Math.min(1, s.eggs / offer.price!)));
 
     let note = "";
     let tone = "";
@@ -303,6 +325,15 @@ export class Hud {
   private records(): void {
     const s = this.game.state;
     if (s.days.length > 0) this.panel.append(this.daysChart(s.days));
+    const files = (label: string, value: string, ask: "people" | "company") => {
+      const button = el("button", "files");
+      button.type = "button";
+      button.append(el("span", "", label), el("span", "", value));
+      button.addEventListener("click", () => this.actions.ask(ask));
+      this.panel.append(button);
+    };
+    files("Personnel files", count(s.hens.length + (s.manager ? 1 : 0), "hen"), "people");
+    if (s.company.past.length) files("The company", `Office ${s.company.office + 1}`, "company");
     const facts = el("dl", "facts");
     const fact = (name: string, value: () => string) => {
       const div = el("div");
@@ -311,7 +342,7 @@ export class Hud {
       facts.append(div);
       this.facts.push({ out, value });
     };
-    const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+    const days = (n: number) => count(n, "day");
     fact("Eggs laid", () => eggs(s.totals.laid));
     fact("Targets met", () => `${s.totals.met} of ${s.totals.met + s.totals.missed}`);
     fact("Best streak", () => days(s.totals.bestStreak));
@@ -401,36 +432,42 @@ export class Hud {
 
   update(): void {
     const s = this.game.state;
-    const quota = s.visit?.quota ?? s.quota;
+    const due = this.game.due;
+    const quota = due.amount;
+    const calm = s.truck || s.moving !== null;
     const held = Math.floor(s.eggs);
     say(this.eggsOut, eggs(this.roll(held)));
     // Once he has been paid, what is in the tank is the player's.
-    const collected = s.visit !== null && s.visit.stage !== "arrive";
-    say(this.of, collected ? "left in the tank" : s.visit ? `of ${eggs(quota)} due now` : `of ${eggs(quota)} due at 5:00`);
+    const collected = s.visit !== null && s.visit.stage !== "arrive" && s.visit.stage !== "wait";
+    say(this.of, calm ? "in the tank" : collected ? "left in the tank" : s.visit ? `of ${eggs(quota)} due now` : `of ${eggs(quota)} due at ${dueAt(this.game)}`);
     say($(".day"), `Day ${s.day}`);
-    say($(".time"), s.visit ? "5:00" : clockTime(s.clock));
+    say($(".time"), clockTime(s.clock));
 
     const projected = Math.floor(this.game.projected);
     const spare = projected - quota;
     const towards = s.visit?.paid ?? held;
-    this.fill.style.transform = `scaleX(${Math.min(1, towards / quota)})`;
-    this.forecast.style.transform = `scaleX(${s.visit ? 0 : Math.min(1, projected / quota)})`;
+    this.gauge.hidden = calm;
+    this.fill.style.transform = `scaleX(${Math.min(1, towards / Math.max(1, quota))})`;
+    this.forecast.style.transform = `scaleX(${s.visit ? 0 : Math.min(1, projected / Math.max(1, quota))})`;
     this.gauge.setAttribute("aria-label", `${eggs(towards)} of ${eggs(quota)} eggs`);
     const box = $(".target");
-    box.dataset.mood = s.visit ? "visit" : held >= quota ? "ready" : spare >= 0 ? "pace" : "short";
-    if (s.visit) say(this.pace, settled(s.visit));
+    box.dataset.mood = calm ? "pace" : s.visit ? "visit" : held >= quota ? "ready" : spare >= 0 ? "pace" : "short";
+    if (s.moving) say(this.pace, "Moving day");
+    else if (s.truck) say(this.pace, `Nothing is due. Laying ${rate(this.game.rate)}`);
+    else if (s.visit) say(this.pace, settled(s.visit, s.letGo));
     else if (held >= quota) say(this.pace, `Ready. ${eggs(held - quota)} spare, laying ${rate(this.game.rate)}`);
     else if (spare >= 0) say(this.pace, `On pace for ${eggs(projected)}, laying ${rate(this.game.rate)}`);
     else say(this.pace, `On pace to be ${eggs(Math.max(1, -spare))} short`);
 
     const extras: string[] = [];
+    if (s.managed && s.manager && !s.moving) extras.push(`${s.manager.name} runs today`);
     // Short today, so it is over. No need to go on about it.
     if (s.streak > 0 && !s.visit?.shortfall) extras.push(`${s.streak}-day streak: hens lay ${Math.round(this.game.streakBonus * 100)}% more`);
-    if (s.overtime >= 1) extras.push(`${eggs(s.overtime)} overtime eggs arrive after the farmer's visit`);
+    if (s.overtime >= 1 && !s.moving) extras.push(`${eggs(s.overtime)} overtime eggs arrive ${s.truck || this.game.place.twice ? "after 5:00" : "after the farmer's visit"}`);
     this.overtime.hidden = extras.length === 0;
     say(this.overtime, extras.join(". "));
 
-    const done = s.visit ? 1 : 1 - s.clock / B.DAY_SECONDS;
+    const done = 1 - s.clock / B.DAY_SECONDS;
     this.truck.style.left = `${done * 100}%`;
     const now = Math.floor(done * (this.hours.length - 1));
     if (now !== this.hour) {
@@ -445,6 +482,11 @@ export class Hud {
     this.wake.hidden = asleep === 0 || s.visit !== null;
     say(this.wake, asleep === 1 ? "1 hen asleep. Wake her" : `${asleep} hens asleep. Wake one`);
     this.call.hidden = s.phone <= 0;
+    const calls = s.calls.length;
+    this.ring.hidden = calls === 0 || s.visit !== null;
+    if (calls) say(this.ring, calls === 1 ? `Take ${this.game.hen(s.calls[0]!.hen)?.name ?? "her"}'s call` : `${calls} calls waiting. Take one`);
+    this.seat.hidden = this.seating === null;
+    if (this.seating) say(this.seat, `Choose a desk for ${this.seating.name}, or cancel`);
     this.gold.hidden = s.golden <= 0;
 
     for (const fact of this.facts) say(fact.out, fact.value());
@@ -472,11 +514,25 @@ export class Hud {
       this.boxes.clear();
       if (v?.stage === "choose") this.askWho();
       if (v?.stage === "leave") this.farewell();
+      if (v?.stage === "wait") this.note("The farmer is in the chair by the door", `He is ${eggs(v.shortfall)} eggs short. He says there is no hurry.`);
+      if (v?.stage === "nobody") this.note("5:00", "Nobody came.");
+      const { moving } = this.game.state;
+      if (moving && v?.stage === "arrive") this.note("Moving day", "The farmer has borrowed a bigger truck.");
+      if (moving && v?.stage === "load") this.note(`${count(v.taken.length, "hen")} ${v.taken.length === 1 ? "goes" : "go"} with the farmer`, `${names(this.game.state.hens.map((h) => h.name))} stay with you.`);
     }
     if (v?.stage === "choose") {
       const bar = this.visit.querySelector<HTMLElement>(".patience span");
       if (bar) bar.style.transform = `scaleX(${v.left / B.VISIT.choose})`;
     }
+  }
+
+  /** A slip of paper with something on it to know, and nothing to do. */
+  private note(head: string, words: string, tone = "met"): void {
+    this.visit.className = `visit note ${tone}`;
+    this.visit.hidden = false;
+    const title = el("h2", "", head);
+    title.id = "visit-title";
+    this.visit.replaceChildren(title, el("p", "", words));
   }
 
   private askWho(): void {
@@ -507,7 +563,9 @@ export class Hud {
       img.alt = "";
       img.src = PICTURES.get(`rank-${hen.rank}`) ?? "";
       const who = el("span", "who");
-      who.append(el("b", "", hen.name), el("span", "", `${B.RANKS[hen.rank]!.name}, ${hen.days} ${hen.days === 1 ? "day" : "days"} here`));
+      who.append(el("b", "", hen.name), el("span", "", `${B.RANKS[hen.rank]!.name}, ${traitOf(hen)?.name.toLowerCase() ?? `${count(hen.days, "day")} here`}`));
+      const known = about(g, hen);
+      if (known) label.title = known;
       label.append(box, img, who, el("span", "covers", covers > 0 ? eggs(covers) : "New today, covers 0"));
       li.append(label);
       label.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && (this.pointed = hen.id));
@@ -539,6 +597,12 @@ export class Hud {
       button.addEventListener("click", () => choose(style));
       presets.append(button);
     }
+    if (g.canLetGo) {
+      const button = el("button", "preset", "Ask him to let it go");
+      button.type = "button";
+      button.addEventListener("click", () => this.actions.letItGo());
+      presets.append(button);
+    }
     this.visit.replaceChildren(title, help, presets, list, foot, patience);
 
     const refresh = () => {
@@ -567,23 +631,28 @@ export class Hud {
   }
 
   private farewell(): void {
-    const v = this.game.state.visit!;
+    const s = this.game.state;
+    const v = s.visit!;
     const met = v.shortfall === 0;
-    this.visit.className = `visit note ${met ? "met" : "missed"}`;
-    this.visit.hidden = false;
     const gone = v.taken.length;
     const news = met
-      ? "Target met"
+      ? s.clock > 0 ? "He has the first half" : "Target met"
       : gone === 0
-        ? `The farmer leaves you ${this.game.state.hens[0]!.name}`
+        ? s.hens.length > 1 ? "The farmer lets it go, this once" : `The farmer leaves you ${s.hens[0]!.name}`
         : gone === 1
           ? `${v.taken[0]!.name} has left the company`
           : `${gone} hens have left the company`;
-    const title = el("h2", "", news);
-    title.id = "visit-title";
-    const spare = Math.floor(this.game.state.eggs);
-    const next = el("p", "", `Tomorrow the farmer wants ${eggs(v.nextQuota)}.${met && spare > 0 ? ` You start with ${eggs(spare)}.` : ""}`);
-    this.visit.replaceChildren(title, next);
+    const spare = Math.floor(s.eggs);
+    // The other half is still to come, and so is most of the day.
+    const next = s.clock > 0
+      ? `He is back at 5:00 for ${eggs(this.otherHalf)}.`
+      : `Tomorrow the farmer wants ${eggs(v.nextQuota)}.${met && spare > 0 ? ` You start with ${eggs(spare)}.` : ""}`;
+    this.note(news, next, met || gone === 0 && s.hens.length > 1 ? "met" : "missed");
+  }
+
+  private get otherHalf(): number {
+    const { quota } = this.game.state;
+    return quota - Math.ceil(quota / 2);
   }
 
   // ---- Bits and pieces ----------------------------------------------------
@@ -593,7 +662,18 @@ export class Hud {
     if (e.type === "phoneAnswered") this.toast("You kept the farmer talking for 15 seconds.");
     if (e.type === "golden") this.toast("A golden egg rolled out of the nest.");
     if (e.type === "goldenCaught") this.toast(`Golden egg: ${eggs(e.amount)} eggs`);
-    if (e.type === "newDay" && e.overtime > 0) this.toast(`Payroll released ${eggs(e.overtime)} overtime eggs.`);
+    if (e.type === "newDay") {
+      const { quiet, pods } = this.game.state;
+      const news: string[] = [];
+      if (quiet.length) news.push(quiet.length === pods && pods > 1 ? "The office is quiet this morning." : `${names(quiet.map((pod) => B.DEPARTMENTS[pod]!))} ${quiet.length === 1 ? "is" : "are"} quiet this morning.`);
+      if (e.overtime > 0) news.push(`Payroll released ${eggs(e.overtime)} overtime eggs.`);
+      if (news.length) this.toast(news.join(" "));
+    }
+    if (e.type === "manager") this.toast(`${this.game.hen(e.hen)!.name} has the desk by the door.`);
+    if (e.type === "truck") {
+      this.hours.forEach((li) => li.classList.remove("visit-too"));
+      this.toast("The truck is yours. The farmer walked home.");
+    }
     if (e.type === "newDay" && this.tab === "records") this.show("records");
     if (e.type === "newDay") this.turnPage();
   }
@@ -603,9 +683,14 @@ export class Hud {
     const s = this.game.state;
     say($(".morning b"), "Day");
     say($(".morning i"), String(s.day));
-    say($(".morning small"), `${eggs(s.quota)} due at 5:00`);
+    say($(".morning small"), s.truck ? "Nothing due" : `${eggs(this.game.due.amount)} due at ${dueAt(this.game)}`);
     this.morning.hidden = false;
     replay(this.sheet, "torn");
+  }
+
+  /** Something is about to cover the middle of the picture. */
+  clearTheWay(): void {
+    this.morning.hidden = true;
   }
 
   /** The target is met, with the day still running. */
@@ -629,14 +714,17 @@ export class Hud {
     $(".floaters").append(node);
   }
 
-  nameTag(hen: { name: string; rank: number; laid: number; nap: number } | null, at: { x: number; y: number } | null, news = ""): void {
+  nameTag(hen: Hen | null, at: { x: number; y: number } | null, news = ""): void {
     const width = innerWidth - this.inset.right;
     // She may be out of the picture, or behind the shop.
     const seen = hen && at && at.x > 0 && at.x < width && at.y > 0 && at.y < innerHeight - this.inset.bottom;
     this.tag.hidden = !seen;
     if (!seen) return;
     const before = this.tag.textContent;
-    say(this.tag, `${hen.name}, ${B.RANKS[hen.rank]!.name.toLowerCase()}. ${news || (hen.nap > 0 ? "Asleep" : `${eggs(hen.laid)} laid`)}`);
+    const boss = hen.id === this.game.state.manager?.id;
+    const trait = traitOf(hen);
+    const now = news || (boss ? (this.game.state.managed ? "Runs today" : "Off the floor") : hen.nap > 0 ? "Asleep" : `${eggs(hen.laid)} laid`);
+    say(this.tag, `${hen.name}, ${boss ? "office manager" : B.RANKS[hen.rank]!.name.toLowerCase()}. ${trait && !news ? `${trait.name}. ` : ""}${now}`);
     if (this.tag.textContent !== before || !this.tagWidth) this.tagWidth = this.tag.offsetWidth;
     const half = this.tagWidth / 2 + 8;
     const x = Math.min(Math.max(at.x, half), width - half);
@@ -645,8 +733,9 @@ export class Hud {
 }
 
 /** Where things stand with the farmer. */
-function settled(v: Visit): string {
+function settled(v: Visit, letGo: boolean): string {
   if (v.shortfall === 0) return "The farmer has his eggs";
+  if (v.stage === "leave" && v.taken.length === 0 && letGo) return "The farmer lets it go";
   if (v.taken.length === 0) return `The farmer is ${eggs(v.shortfall)} short`;
   return `He takes ${v.taken.length === 1 ? v.taken[0]!.name : `${v.taken.length} hens`} instead`;
 }

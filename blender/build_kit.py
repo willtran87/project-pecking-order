@@ -43,8 +43,8 @@ CARD = "#B98A55"
 CONCRETE = "#AEB3B3"
 GOLD = "#E9A92F"
 YOLK = "#F7B921"
-DALE_RED = "#A9382B"
-DALE_RED_DARK = "#7C261F"
+HIS_RED = "#A9382B"
+HIS_RED_DARK = "#7C261F"
 INK = "#26323D"
 INK_SOFT = "#435261"
 STEEL = "#B4BCC0"
@@ -182,6 +182,61 @@ def accessories():
     top.ring(0.058, 0.010, (0.090, -0.372, 0.925), GOLD, rot=(90, 0, 18), seg=16, sides=6, slot="gloss")
     top.done()
 
+    # The ranks that come with bigger offices. None of them wears red, straw or denim until the last.
+    b = Shape("acc_bowler", NECK)
+    b.cyl(0.205, 0.020, (0, -0.185, 1.035), SLATE_DARK, seg=26, bevel=0.008)
+    b.ball(0.148, (0, -0.185, 1.055), SLATE_DARK, scale=(1, 1, 1.0), seg=22)
+    b.cyl(0.151, 0.042, (0, -0.185, 1.065), INK, seg=24, bevel=0.004)
+    b.done(hard=False)
+
+    p = Shape("acc_pearls")
+    for i in range(15):
+        t = math.pi * (0.04 + 0.92 * i / 14)
+        drop = math.sin(t)
+        p.ball(0.026, (math.cos(t) * 0.175, -0.13 - drop * 0.262, 0.685 - drop * 0.135), "#F6F1E6", seg=8, slot="gloss")
+    p.done(hard=False)
+
+    f = Shape("acc_stole")
+    f.blob([(0.082, (math.cos(t) * 0.205, -0.12 + math.sin(t) * 0.225, 0.60 + math.sin(t) * 0.035), (1, 1, 0.95)) for t in [math.tau * i / 12 for i in range(12)]]
+           + [(0.078, (s * 0.075, -0.365, 0.535), (1, 0.8, 1.1)) for s in (-1, 1)],
+           "#EFE7D8", voxel=0.028, tris=560, smooth=2, shade=lambda co: 0.86 + 0.14 * math.sin(co.x * 60) * math.sin(co.z * 70))
+    f.cyl(0.036, 0.03, (0, -0.432, 0.545), GOLD, seg=16, bevel=0.006, rot=(78, 0, 0), slot="gloss")
+    f.done(hard=False)
+
+    p = Shape("acc_stovepipe", NECK)
+    p.cyl(0.225, 0.022, (0, -0.185, 1.035), INK, seg=24, bevel=0.008)
+    p.cyl(0.135, 0.36, (0, -0.185, 1.215), INK, r2=0.142, seg=24, bevel=0.012)
+    p.cyl(0.142, 0.055, (0, -0.185, 1.075), GOLD, seg=24, bevel=0.004, slot="gloss")
+    p.done()
+
+    m = Shape("acc_chain")
+    for i in range(13):
+        t = math.pi * (0.05 + 0.90 * i / 12)
+        drop = math.sin(t)
+        m.box((0.050, 0.022, 0.036), (math.cos(t) * 0.185, -0.13 - drop * 0.268, 0.68 - drop * 0.185), GOLD, bevel=0.008, rot=(0, 0, 90 - math.degrees(t)), slot="gloss")
+    m.cyl(0.062, 0.022, (0, -0.412, 0.425), GOLD, seg=20, bevel=0.006, rot=(84, 0, 0), slot="gloss")
+    m.cyl(0.040, 0.026, (0, -0.415, 0.425), PETROL, seg=16, bevel=0.004, rot=(84, 0, 0), slot="gloss")
+    m.done(hard=False)
+
+    # The Chair has one. It comes to her desk with her.
+    w = Shape("acc_wingback")
+    w.box((0.80, 0.15, 0.98), (0, 0.44, 0.80), "#5A3A2A", bevel=0.06, segments=3, rot=(-6, 0, 0), slot="gloss")
+    for s in (-1, 1):
+        w.box((0.12, 0.34, 0.50), (s * 0.40, 0.30, 0.98), "#5A3A2A", bevel=0.05, segments=3, slot="gloss")
+        w.box((0.14, 0.56, 0.30), (s * 0.42, 0.14, 0.42), "#4C3023", bevel=0.05, segments=3, slot="gloss")
+    for x in (-0.2, 0, 0.2):
+        for z in (0.78, 1.02):
+            w.ball(0.020, (x, 0.355 + (z - 0.8) * 0.1, z), GOLD, seg=8, slot="gloss")
+    w.done()
+
+    # Hers in the end, at a hen's size. His is the same hat: see world.ts.
+    s = Shape("acc_strawhat", NECK)
+    s.cyl(0.270, 0.018, (0, -0.185, 1.035), STRAW, seg=28, bevel=0.006, rot=(5, 0, 0))
+    s.ring(0.268, 0.014, (0, -0.185, 1.035), STRAW_DARK, rot=(5, 0, 0), seg=28, sides=6)
+    s.cyl(0.140, 0.130, (0, -0.180, 1.100), STRAW, r2=0.112, seg=22, bevel=0.03)
+    s.cyl(0.144, 0.036, (0, -0.182, 1.060), HIS_RED_DARK, r2=0.136, seg=22, bevel=0.003)
+    s.done(hard=False)
+
     c = Shape("acc_clipboard", (0.25, -0.10, 0.54))
     c.box((0.24, 0.02, 0.32), (0.33, -0.27, 0.46), WOOD, bevel=0.008, rot=(-14, 0, 14))
     c.box((0.20, 0.012, 0.26), (0.327, -0.286, 0.452), WHITE, bevel=0.004, rot=(-14, 0, 14))
@@ -234,6 +289,17 @@ def workstation():
     for i, (tone, h, lean) in enumerate(((TEAL, 0.24, 0), ("#C9A24C", 0.22, 0), (SLATE, 0.24, 0), (BONE, 0.23, 9))):
         k.box((0.055, 0.19, h), (-0.09 + i * 0.062, 0, h / 2), tone, bevel=0.006, rot=(0, lean, 0))
         k.box((0.034, 0.006, 0.05), (-0.09 + i * 0.062, -0.097, h * 0.62), WHITE, bevel=0, rot=(0, lean, 0))
+    k.done()
+
+    # A telephone for every desk, where the office is all telephones.
+    k = Shape("desk_phone")
+    k.box((0.20, 0.24, 0.06), (0, 0, 0.03), PUTTY, bevel=0.015, rot=(8, 0, 0))
+    for row in range(3):
+        for col in range(3):
+            k.box((0.026, 0.026, 0.014), (0.018 + col * 0.034, -0.035 + row * 0.040, 0.066 + row * 0.005), WHITE, bevel=0.004)
+    k.box((0.055, 0.235, 0.045), (-0.062, 0, 0.088), INK_SOFT, bevel=0.016, rot=(8, 0, 0))
+    for y in (-0.09, 0.09):
+        k.box((0.062, 0.062, 0.050), (-0.062, y, 0.076 + y * 0.14), INK_SOFT, bevel=0.016)
     k.done()
 
     # Turned to face the hen and the camera at once.
@@ -429,6 +495,25 @@ def table():
     s.done()
 
 
+def manager():
+    """By the door: hers is the desk with a bell on it, and the red chair is his."""
+    b = Shape("manager_bell")
+    # Its foot goes a little way into the desk, or the bell would show underneath.
+    b.cyl(0.075, 0.052, (0, 0, -0.008), INK, seg=20, bevel=0.005)
+    b.ball(0.062, (0, 0, 0.020), GOLD, scale=(1, 1, 0.85), seg=18, slot="gloss")
+    b.cyl(0.010, 0.030, (0, 0, 0.082), GOLD, seg=8, slot="gloss")
+    b.done(hard=False)
+    p = Shape("manager_plate")
+    p.box((1.16, 0.035, 0.27), (0, 0, 0), GOLD, bevel=0.012, slot="gloss")
+    p.done()
+    c = Shape("visitor_chair")
+    c.cyl(0.40, 0.11, (0, 0, 0.50), RED, seg=24, bevel=0.04)
+    c.box((0.78, 0.11, 0.62), (0, 0.38, 0.92), RED, bevel=0.05, segments=3, rot=(-6, 0, 0))
+    c.cyl(0.045, 0.42, (0, 0, 0.24), STEEL, seg=12, slot="gloss")
+    c.cyl(0.30, 0.035, (0, 0, 0.02), STEEL_DARK, seg=22)
+    c.done()
+
+
 def golden_nest():
     s = Shape("asset_nest")
     s.box((1.10, 1.10, 0.14), (0, 0, 0.07), INK, bevel=0.03)
@@ -557,7 +642,7 @@ def building():
     s.cyl(0.40, 0.02, (0, -0.045, 0), BONE, seg=40, bevel=0, rot=(90, 0, 0))
     for i in range(12):
         a = math.radians(i * 30)
-        s.box((0.028 if i % 3 else 0.045, 0.012, 0.05 if i % 3 else 0.09), (math.sin(a) * 0.335, -0.058, math.cos(a) * 0.335), DALE_RED if i == 5 else INK, bevel=0, rot=(0, i * 30, 0))
+        s.box((0.028 if i % 3 else 0.045, 0.012, 0.05 if i % 3 else 0.09), (math.sin(a) * 0.335, -0.058, math.cos(a) * 0.335), HIS_RED if i == 5 else INK, bevel=0, rot=(0, i * 30, 0))
     s.done()
     s = Shape("clock_hour")
     s.box((0.045, 0.014, 0.23), (0, -0.066, 0.085), INK, bevel=0.004)
@@ -671,15 +756,15 @@ def truck():
     """Drives towards +X. Wheels are separate so they can turn."""
     s = Shape("truck", size=TRUCK)
     s.box((5.2, 1.50, 0.26), (0, 0, 0.66), RUBBER, bevel=0.04)
-    s.box((1.75, 1.78, 0.72), (1.72, 0, 1.12), DALE_RED, bevel=0.16, segments=4, slot="gloss")     # bonnet
-    s.box((1.55, 1.92, 0.80), (0.28, 0, 1.14), DALE_RED, bevel=0.10, segments=3, slot="gloss")     # cab
-    s.box((1.45, 1.80, 0.86), (0.18, 0, 1.92), DALE_RED, bevel=0.17, segments=4, taper=(0.86, 0.90), slot="gloss")
+    s.box((1.75, 1.78, 0.72), (1.72, 0, 1.12), HIS_RED, bevel=0.16, segments=4, slot="gloss")     # bonnet
+    s.box((1.55, 1.92, 0.80), (0.28, 0, 1.14), HIS_RED, bevel=0.10, segments=3, slot="gloss")     # cab
+    s.box((1.45, 1.80, 0.86), (0.18, 0, 1.92), HIS_RED, bevel=0.17, segments=4, taper=(0.86, 0.90), slot="gloss")
     s.box((0.08, 1.46, 0.54), (0.865, 0, 1.93), "#2C3D48", bevel=0.03, rot=(0, -7, 0), slot="gloss")
     for y in (-1, 1):
         s.box((0.92, 0.06, 0.50), (0.18, y * 0.885, 1.93), "#2C3D48", bevel=0.03, rot=(y * 3, 0, 0), slot="gloss")
         s.box((0.20, 0.05, 0.05), (-0.18, y * 0.975, 1.36), STEEL, bevel=0.012, slot="gloss")
-        s.box((1.30, 0.34, 0.24), (1.78, y * 0.92, 0.98), DALE_RED_DARK, bevel=0.10, segments=3, slot="gloss")
-        s.box((1.30, 0.30, 0.22), (-1.62, y * 0.95, 1.00), DALE_RED_DARK, bevel=0.09, segments=3, slot="gloss")
+        s.box((1.30, 0.34, 0.24), (1.78, y * 0.92, 0.98), HIS_RED_DARK, bevel=0.10, segments=3, slot="gloss")
+        s.box((1.30, 0.30, 0.22), (-1.62, y * 0.95, 1.00), HIS_RED_DARK, bevel=0.09, segments=3, slot="gloss")
         s.ball(0.10, (0.86, y * 1.10, 1.72), STEEL, scale=(0.4, 1.2, 1.4), seg=10, slot="gloss")
     s.box((0.10, 1.40, 0.46), (2.60, 0, 1.08), STEEL, bevel=0.03, slot="gloss")
     for i in range(6):
@@ -727,7 +812,7 @@ def farmer():
         (0.455, (0, 0.03, 2.32), (1.13, 0.74, 0.80)),
         (0.24, (-0.46, 0.0, 2.44), (1, 0.9, 0.9)),
         (0.24, (0.46, 0.0, 2.44), (1, 0.9, 0.9)),
-    ], DALE_RED, voxel=0.05, tris=700)
+    ], HIS_RED, voxel=0.05, tris=700)
     for x in (-0.24, 0.24):
         t.tube([(x * 0.9, -0.545, 2.00), (x, -0.44, 2.30), (x * 1.05, -0.24, 2.62), (x, 0.10, 2.66), (x * 0.9, 0.36, 2.34)], 0.055, DENIM_DARK, sides=6, flat=0.5)
         t.cyl(0.05, 0.03, (x * 0.9, -0.60, 2.02), GOLD, seg=12, rot=(80, 0, 0), slot="gloss")
@@ -747,12 +832,12 @@ def farmer():
     h.cyl(0.56, 0.035, (0, -0.02, 3.115), STRAW, seg=30, bevel=0.01, rot=(5, 0, 0))
     h.ring(0.555, 0.028, (0, -0.02, 3.115), STRAW_DARK, rot=(5, 0, 0), seg=30, sides=6)
     h.cyl(0.29, 0.27, (0, 0.0, 3.25), STRAW, r2=0.23, seg=24, bevel=0.06)
-    h.cyl(0.298, 0.075, (0, -0.005, 3.165), DALE_RED_DARK, r2=0.282, seg=24, bevel=0.004)
+    h.cyl(0.298, 0.075, (0, -0.005, 3.165), HIS_RED_DARK, r2=0.282, seg=24, bevel=0.004)
     h.done(hard=False)
 
     for side, x in (("l", 1), ("r", -1)):
         a = Shape(f"farmer_arm_{side}", (x * 0.52, 0, 2.46), FARMER)
-        a.tube([(x * 0.50, 0, 2.48), (x * 0.66, 0.0, 2.18), (x * 0.70, -0.06, 1.90)], [0.17, 0.145, 0.125], DALE_RED, sides=10)
+        a.tube([(x * 0.50, 0, 2.48), (x * 0.66, 0.0, 2.18), (x * 0.70, -0.06, 1.90)], [0.17, 0.145, 0.125], HIS_RED, sides=10)
         a.tube([(x * 0.70, -0.06, 1.92), (x * 0.70, -0.12, 1.66)], [0.10, 0.085], SKIN, sides=10)
         a.ball(0.125, (x * 0.70, -0.14, 1.56), SKIN, scale=(0.8, 1, 1.15), seg=12)
         a.done(hard=False)
@@ -874,6 +959,11 @@ def preview(out):
         body + ["acc_lanyard"], body + ["acc_visor"], body + ["acc_glasses"], body + ["acc_headset"],
         body + ["acc_tie"], body + ["acc_tophat"], body + ["acc_tie", "rooster_tail", "acc_clipboard"],
     ], 1.25, (6, -9, 5.0), (0, 0, 0.55), 8.6, (1800, 620))
+    hatted = [n for n in body if n != "hen_comb"]
+    sheet(os.path.join(out, "flock2.png"), [
+        hatted + ["acc_bowler", "acc_pearls"], hatted + ["acc_tophat", "acc_stole"], hatted + ["acc_stovepipe", "acc_chain"],
+        body + ["acc_chain", "acc_glasses", "acc_wingback"], hatted + ["acc_strawhat"], ["visitor_chair"], ["manager_plate"], ["manager_bell"], ["desk_phone"],
+    ], 1.3, (6, -9, 5.0), (0, 0, 0.55), 11.4, (1800, 560))
     sheet(os.path.join(out, "desks.png"), [
         ["desk", "monitor", "screen", "chair", "nest", "partition", "partition_trim"],
         ["belongings"], ["files"], ["phone_base", "phone_handset"], ["hopper", "tube_outlet"], ["plant"], ["lamp"], ["sign"], ["tube_intake"], ["tube_joint"],
@@ -900,7 +990,7 @@ def main():
     hen()
     accessories()
     workstation()
-    for build in (coffee, cooler, poster, copier, phone, cabinet, table, golden_nest, mainframe, honours_wall):
+    for build in (coffee, cooler, poster, copier, phone, cabinet, table, manager, golden_nest, mainframe, honours_wall):
         build()
     building()
     lobby()

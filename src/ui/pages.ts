@@ -11,7 +11,7 @@ import { PICTURES } from "./pictures.ts";
 export interface Desk {
   menu: Menu;
   /** The office on the books, or null before the first one. */
-  office(): { day: number; time: string; hens: number; held: number; quota: number } | null;
+  office(): { place: string; day: number; time: string; hens: number; held: number; quota: number; past: number; free: boolean } | null;
   enter(): void;
   open(): void;
   watch(): void;
@@ -35,7 +35,7 @@ export function titlePage(d: Desk, news?: string): Page {
   const office = d.office();
   const lines: Line[] = office
     ? [
-        { label: "Continue", value: () => `Day ${office.day}`, run: d.enter },
+        { label: "Continue", value: () => (office.past ? `${office.place}, day ${office.day}` : `Day ${office.day}`), run: d.enter },
         { label: "New office", value: () => "Day 1", run: () => d.menu.go(startOver(d)) },
         { label: "Watch the opening", value: () => "50 seconds", run: d.watch },
       ]
@@ -47,7 +47,7 @@ export function pausePage(d: Desk): Page {
   const office = d.office()!;
   return {
     head: "Paused",
-    say: `Day ${office.day}, ${office.time}. ${eggs(office.held)} of ${eggs(office.quota)} eggs.`,
+    say: `${office.past ? `${office.place}. ` : ""}Day ${office.day}, ${office.time}. ${office.free ? `${eggs(office.held)} eggs, and nothing due.` : `${eggs(office.held)} of ${eggs(office.quota)} eggs.`}`,
     lines: [
       { label: "Back to work", run: d.resume },
       ...common(d),
@@ -122,7 +122,7 @@ function startOver(d: Desk): Page {
   const office = d.office()!;
   return {
     head: "Close this office?",
-    say: `Day ${office.day} and ${office.hens === 1 ? "its one hen" : `all ${office.hens} hens`} go for good. You start again with ${eggs(FIRST_QUOTA)} eggs due.`,
+    say: `${office.past ? `The ${office.past === 1 ? "office" : `${office.past} offices`} before it, your shares and policies, day` : "Day"} ${office.day} and ${office.hens === 1 ? "its one hen" : `all ${office.hens} hens`} go for good. You start again with ${eggs(FIRST_QUOTA)} eggs due.`,
     keep: "Keep this office",
     lines: [
       { label: "Save it to a file first", run: d.saveFile },
@@ -186,6 +186,8 @@ function howTo(): Page {
         ["farmer", "At 5:00 the farmer collects. The panel at the top shows his target and your pace."],
         ["rank-4", "If you are short, you pay the rest in hens. You choose who goes, in the list or at their desks."],
         ["golden", "Tap a hen to hurry an egg or wake her up. Tap a golden egg before it is gone."],
+        ["rank-2", "One hen in three is different. Hold her, or right click, to open her file: promote her there, or change her desk."],
+        ["rank-5", "With four departments you can have an office manager for the days you are out. Later there is a bigger office to move to."],
       ] as const) {
         const item = document.createElement("li");
         const img = document.createElement("img");
@@ -199,7 +201,7 @@ function howTo(): Page {
       body.append(list);
       if (matchMedia("(hover: hover)").matches) {
         const keys = document.createElement("dl");
-        for (const [key, does] of [["Drag or arrow keys", "Look around"], ["Wheel, + and −", "Closer or further"], ["Esc", "Pause"], ["M", "Sound on or off"]] as const) {
+        for (const [key, does] of [["Drag or arrow keys", "Look around"], ["Right click or hold a hen", "Her file"], ["Wheel, + and −", "Closer or further"], ["Esc", "Pause"], ["M", "Sound on or off"]] as const) {
           const row = document.createElement("div");
           const dt = document.createElement("dt");
           const dd = document.createElement("dd");

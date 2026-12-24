@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { Batch, place, type Kit } from "./kit.ts";
 import { HOPPER } from "./layout.ts";
-import { halo, letter } from "./paint.ts";
+import { halo, letter, ringing } from "./paint.ts";
 import type { Entry } from "./tubes.ts";
 
 const SHELL = new THREE.Color("#fff6e4");
@@ -242,6 +242,7 @@ export class Bits {
   private glow: THREE.Sprite;
   private rings = new Map<number, Ring>();
   private hoops: Batch;
+  private bells: THREE.Sprite[] = [];
 
   constructor() {
     const shape = new THREE.SphereGeometry(1, 6, 4);
@@ -265,6 +266,13 @@ export class Bits {
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: "#ffcf4a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.glow.visible = false;
     this.root.add(this.glow);
+    const bell = ringing();
+    for (let i = 0; i < 12; i++) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: bell, transparent: true, depthTest: false, fog: false }));
+      sprite.visible = false;
+      this.bells.push(sprite);
+      this.root.add(sprite);
+    }
   }
 
   burst(at: THREE.Vector3, color: THREE.ColorRepresentation, count: number, feather = true): void {
@@ -290,6 +298,19 @@ export class Bits {
     if (!free) return;
     free.age = 0;
     free.from.copy(at);
+  }
+
+  /** One over every hen whose telephone is ringing. `far` as for the halo. */
+  ring(at: readonly THREE.Vector3[], time: number, far = 1): void {
+    for (const [i, sprite] of this.bells.entries()) {
+      const p = at[i];
+      sprite.visible = p !== undefined;
+      if (!p) continue;
+      const shake = Math.sin(time * 48) * (Math.sin(time * 6 + i) > -0.3 ? 1 : 0);
+      sprite.position.set(p.x + shake * 0.03, p.y + 0.55, p.z);
+      sprite.material.rotation = shake * 0.16;
+      sprite.scale.setScalar(0.62 * Math.max(1, far));
+    }
   }
 
   /** `far` is how many times further off than usual it is seen from. */

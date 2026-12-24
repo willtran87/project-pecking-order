@@ -50,8 +50,9 @@ export class Curtain implements Screen {
     this.card.hidden = !on;
   }
 
-  /** The day does not start until the player taps Mabel. This button is her. */
-  waitForMabel(start: () => void): void {
+  /** The day does not start until the player taps Mabel, or whoever came first to a later office. This button is her. */
+  waitForMabel(name: string, start: () => void): void {
+    this.first.textContent = `Tap ${name} to start the day`;
     this.first.hidden = false;
     this.first.focus({ preventScroll: true });
     this.first.onclick = start;

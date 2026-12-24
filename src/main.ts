@@ -15,12 +15,14 @@ import { World } from "./scene/world.ts";
 import { AWAY_MIN_SECONDS, DAY_SECONDS } from "./sim/balance.ts";
 import { Game } from "./sim/game.ts";
 import { eggs } from "./sim/offers.ts";
+import { traitOf } from "./sim/traits.ts";
 import { MABEL, yesterday } from "./sim/yesterday.ts";
 import { Curtain } from "./ui/curtain.ts";
 import { Hud, clockTime } from "./ui/hud.ts";
-import { Menu } from "./ui/menu.ts";
+import { Menu, type Board } from "./ui/menu.ts";
 import { choose, download } from "./ui/files.ts";
 import { badFilePage, elsewherePage, newerPage, pausePage, replacePage, titlePage, type Desk } from "./ui/pages.ts";
+import { about, arrivalPage, cardPage, companyPage, endPage, managerPage, movePage, peoplePage, reportPage, type Floor } from "./ui/people.ts";
 import { loadPictures } from "./ui/pictures.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
@@ -63,8 +65,10 @@ async function boot(): Promise<void> {
   let waiting = unopened(game);
   /** There is an office to go back to. */
   let open = saved !== null;
-  /** The last day the target was met before 5:00. */
-  let metOn = 0;
+  /** The last visit whose eggs were ready before he came. */
+  let metFor = "";
+  /** The hen the player is finding a desk for. */
+  let seating: number | null = null;
   /** When the player last left it. The flock works on, slowly, until they are back. */
   let leftAt = saved?.office.at ?? Date.now();
 
@@ -73,11 +77,21 @@ async function boot(): Promise<void> {
       if (!offer.buy()) sound.refuse();
     },
     look: (id) => world.glance(id),
+    ask: (question) => {
+      const { manager, move, people, company } = { manager: managerPage, move: movePage, people: peoplePage, company: companyPage };
+      openBoard(() => ({ manager, move, people, company })[question](floor));
+    },
     wakeOne: () => {
       const sleeper = game.state.hens.find((h) => h.nap > 0);
       if (sleeper) poke(sleeper.id);
     },
     answerPhone: () => game.answerPhone(),
+    takeCall: () => {
+      const call = game.state.calls[0];
+      if (call) poke(call.hen);
+    },
+    stopSeating: () => seat(null),
+    letItGo: () => game.askHimToLetGo(),
     catchGolden: () => game.catchGolden(),
     handOver: (ids) => game.handOver(ids),
     pause: () => pause(true),
@@ -95,7 +109,10 @@ async function boot(): Promise<void> {
     office: () => {
       if (!open) return null;
       const s = game.state;
-      return { day: s.day, time: s.visit ? "5:00" : clockTime(s.clock), hens: s.hens.length, held: s.eggs, quota: s.visit?.quota ?? s.quota };
+      return {
+        place: game.place.name, day: s.day, time: clockTime(s.clock), hens: s.hens.length + (s.manager ? 1 : 0),
+        held: s.eggs, quota: game.due.amount, past: s.company.past.length, free: s.truck || s.moving !== null,
+      };
     },
     enter: () => enter(1.7),
     open: () => void curtain.change(openOffice),
@@ -106,7 +123,7 @@ async function boot(): Promise<void> {
       leftAt = Date.now();
       void curtain.change(home);
     },
-    saveFile: () => download(`pecking-order-day-${game.state.day}.json`, store.write(game, playing ? Date.now() : leftAt)),
+    saveFile: () => download(`pecking-order-${game.state.company.office ? `office-${game.state.company.office + 1}-` : ""}day-${game.state.day}.json`, store.write(game, playing ? Date.now() : leftAt)),
     openFile: () => void openFile(),
     apply: () => {
       sound.volume(settings.music, settings.effects);
@@ -124,19 +141,37 @@ async function boot(): Promise<void> {
       store.setMuted(on);
     },
   };
+  const floor: Floor = {
+    menu,
+    game: () => game,
+    leave: () => closeBoard(),
+    point: (id) => {
+      closeBoard();
+      seat(id);
+    },
+    moveOut: (keep, policy) => {
+      closeBoard();
+      if (!game.moveOut(keep, policy)) sound.refuse();
+    },
+    saveFile: desk.saveFile,
+  };
   stage.setPicture(settings.picture, store.loadHabit());
   menu.felt = (kind) => sound.key(kind === "press" ? 0.09 : 0.03);
 
   function met(): boolean {
-    const { visit, eggs: held, quota } = game.state;
-    return !visit && held >= quota;
+    const { visit, truck, eggs: held } = game.state;
+    return !visit && !truck && held >= game.due.amount;
   }
+
+  /** Which of his visits is next. Some offices get two a day. */
+  const nextVisit = () => `${game.state.day}${game.due.noon ? " noon" : ""}`;
 
   /** The title screen, with the player's own office behind it. */
   function home(): void {
     playing = paused = stage.veiled = false;
     sound.hush(false);
     hover = fresh = null;
+    seat(null);
     curtain.cut();
     curtain.dismissMabel();
     curtain.controls(false);
@@ -156,8 +191,8 @@ async function boot(): Promise<void> {
     curtain.controls(true);
     playing = true;
     // It was met before they left, so they have had their fuss.
-    metOn = met() ? game.state.day : 0;
-    if (waiting) holdForMabel();
+    metFor = met() ? nextVisit() : "";
+    if (waiting) firstMorning();
     else welcomeBack((Date.now() - leftAt) / 1000);
     // At once, so that any other tab with this office knows it is here now.
     keep();
@@ -228,29 +263,83 @@ async function boot(): Promise<void> {
 
   function pause(on: boolean): void {
     if (!playing || paused === on) return;
-    paused = stage.veiled = on;
-    sound.hush(on);
-    if (on) {
-      hover = null;
-      hud.nameTag(null, null);
-      menu.show("pause", pausePage(desk));
-    } else menu.close();
+    if (on) openBoard(() => pausePage(desk));
+    else closeBoard();
   }
 
-  function holdForMabel(): void {
+  /** The day stands still while there is a board up. */
+  function openBoard(board: Board): void {
+    if (!playing || leaving && !rehearsal) return;
+    seat(null);
+    paused = stage.veiled = true;
+    sound.hush(true);
+    hover = null;
+    hud.update();
+    hud.clearTheWay();
+    hud.nameTag(null, null);
+    menu.show("pause", board);
+  }
+
+  function closeBoard(): void {
+    paused = stage.veiled = false;
+    sound.hush(false);
+    menu.close();
+  }
+
+  /** Point at a desk for this hen, or stop doing that. */
+  function seat(id: number | null): void {
+    seating = id;
+    world.aim = null;
+    hud.seating = id === null ? null : (game.hen(id) ?? null);
+  }
+
+  /** A new office opens. Everywhere but Downtown there is something to read first. */
+  function firstMorning(): void {
+    if (game.state.company.office === 0) return holdForFirst();
+    const read = { ...floor, leave: () => {
+      closeBoard();
+      holdForFirst();
+    } };
+    openBoard(() => arrivalPage(read));
+  }
+
+  /** Whoever has been here longest: Mabel, or the first of the hens who came along. */
+  function first(): number {
+    return game.state.hens[0]!.id;
+  }
+
+  function holdForFirst(): void {
     // She looks up at the player until they tap her.
-    world.flock.birds.get(MABEL)!.cue = { nod: -0.2, turn: 0.6 };
-    curtain.waitForMabel(() => startTheDay());
-    curtain.overMabel(world.tagPosition(MABEL));
+    world.flock.birds.get(first())!.cue = { nod: -0.2, turn: 0.6 };
+    curtain.waitForMabel(game.hen(first())!.name, () => startTheDay());
+    curtain.overMabel(world.tagPosition(first()));
   }
 
   function startTheDay(): void {
-    if (!waiting) return;
+    if (!waiting || paused) return;
     waiting = false;
-    world.flock.birds.get(MABEL)!.cue = null;
+    world.flock.birds.get(first())!.cue = null;
     curtain.started();
     sound.start();
-    poke(MABEL);
+    poke(first());
+  }
+
+  let relocating = false;
+  /** Everybody else has gone. The next office opens behind the fade. */
+  async function relocate(): Promise<void> {
+    if (relocating) return;
+    relocating = true;
+    await curtain.change(() => {
+      if (!playing || !game.moveIn()) return;
+      world.reset(game);
+      stage.setHour(world.hour);
+      hud.setGame(game);
+      waiting = true;
+      metFor = "";
+      keep();
+      firstMorning();
+    });
+    relocating = false;
   }
 
   document.addEventListener("fullscreenchange", () => menu.refresh());
@@ -268,17 +357,34 @@ async function boot(): Promise<void> {
     if (at) hud.floater(at.x, at.y + 10, game.state.eggs - before);
   }
 
+  /** A hen was held or right clicked: here is her file. */
+  function openFileOf(id: number): void {
+    openBoard(() => (id === game.state.manager?.id ? managerPage(floor) : cardPage(floor, id)));
+  }
+
   let hover: number | null = null;
   /** Whoever has just been hired or promoted, with her name over her for a moment. */
   let fresh: { id: number; words: string; left: number } | null = null;
+  stage.askedAbout = (x, y) => {
+    if (!playing || waiting || paused) return;
+    const target = world.pick(x, y);
+    if (target?.kind === "hen") openFileOf(target.id);
+  };
   stage.tapped = (x, y) => {
-    if (!playing) return;
+    if (!playing || paused) return;
+    if (seating !== null) {
+      const to = world.pickDesk(x, y);
+      if (to === null) return;
+      game.reseat(seating, to);
+      return seat(null);
+    }
     const target = world.pick(x, y);
     if (waiting) {
-      if (target?.kind === "hen" && target.id === MABEL) startTheDay();
+      if (target?.kind === "hen" && target.id === first()) startTheDay();
     } else if (target?.kind === "hen") {
       hover = target.id;
-      if (game.state.visit) hud.toggle(target.id);
+      if (target.id === game.state.manager?.id) openFileOf(target.id);
+      else if (game.state.visit) hud.toggle(target.id);
       else poke(target.id);
     } else {
       hover = null;
@@ -287,7 +393,12 @@ async function boot(): Promise<void> {
     }
   };
   canvas.addEventListener("pointermove", (e) => {
-    if (!playing || waiting || e.pointerType !== "mouse" || e.buttons) return;
+    if (!playing || waiting || paused || e.pointerType !== "mouse" || e.buttons) return;
+    if (seating !== null) {
+      world.aim = world.pickDesk(e.clientX, e.clientY);
+      canvas.classList.toggle("over", world.aim !== null);
+      return;
+    }
     const target = world.pick(e.clientX, e.clientY);
     hover = target?.kind === "hen" ? target.id : null;
     canvas.classList.toggle("over", target !== null);
@@ -299,6 +410,7 @@ async function boot(): Promise<void> {
     if (e.key === "Escape") {
       if (film) film.finish();
       else if (menu.open) menu.back();
+      else if (seating !== null) seat(null);
       else pause(true);
     }
     if (e.key === "m" || e.key === "M") {
@@ -358,8 +470,18 @@ async function boot(): Promise<void> {
   let seen = Date.now();
   function welcomeBack(seconds: number): void {
     if (waiting) return;
-    const earned = game.away(seconds);
-    if (earned >= 1 && seconds > 60) hud.toast(`While you were out the flock laid ${eggs(earned)} eggs. Payroll releases them after the farmer's visit.`);
+    const { overtime, report } = game.absent(seconds);
+    if (report) {
+      // Whole days have gone by, so everybody is somewhere else.
+      world.reset(game);
+      stage.setHour(world.hour);
+      hud.setGame(game);
+      if (game.state.visit) world.on({ type: "visit", stage: game.state.visit.stage });
+      metFor = met() ? nextVisit() : "";
+      keep();
+      return openBoard(reportPage(floor, report, overtime));
+    }
+    if (overtime >= 1 && seconds > 60) hud.toast(`While you were out the flock laid ${eggs(overtime)} eggs. Payroll releases them after the farmer's visit.`);
   }
   /**
    * The page stops while it is hidden. It can also stop without being told, when the
@@ -398,6 +520,23 @@ async function boot(): Promise<void> {
   let hudWait = 0;
   let saveWait = 5;
 
+  /** Whatever has happened in the rules, shown and heard. */
+  function tell(): void {
+    const short = (game.state.visit?.shortfall ?? 0) > 0;
+    for (const e of game.events.splice(0)) {
+      const hen = "hen" in e ? game.hen(e.hen) : undefined;
+      world.on(e);
+      hud.on(e);
+      sound.on(e, short, hen?.trait ?? null);
+      // A line about what she is like takes longer to read.
+      if (e.type === "hire" && hen) fresh = { id: e.hen, words: `New today. ${about(game, hen)}`.trim(), left: hen.trait ? 5 : 2.4 };
+      if (e.type === "promote") fresh = { id: e.hen, words: "Just promoted", left: 2 };
+      if (e.type === "visit") fresh = null;
+      // The first 5:00 that was nobody's.
+      if (e.type === "newDay" && game.state.truck && game.state.days.at(-1)?.day === game.state.day - 2) openBoard(endPage(floor));
+    }
+  }
+
   function tick(dt: number): void {
     if (film) return film.update(dt * speed);
     stage.settle(dt);
@@ -409,23 +548,18 @@ async function boot(): Promise<void> {
     // The film has ended and the title screen is about to come up.
     if (!playing) return world.update(dt);
     if (paused) {
+      tell();
       // Nothing moves, but the picture behind the menu still has to be drawn.
       return world.update(0);
     }
     if (!waiting) game.step(dt * speed);
+    tell();
     const short = (game.state.visit?.shortfall ?? 0) > 0;
-    for (const e of game.events) {
-      world.on(e);
-      hud.on(e);
-      sound.on(e, short);
-      if (e.type === "hire") fresh = { id: e.hen, words: "New today", left: 2.4 };
-      if (e.type === "promote") fresh = { id: e.hen, words: "Just promoted", left: 2 };
-      if (e.type === "visit") fresh = null;
-    }
-    game.events.length = 0;
-    // Once a day, when the tank first holds what he wants.
-    if (metOn !== game.state.day && met()) {
-      metOn = game.state.day;
+    if (game.state.visit?.stage === "gone") void relocate();
+    if (seating !== null && (!game.canReseat || !game.hen(seating))) seat(null);
+    // Once for each visit, when the tank first holds what he wants.
+    if (met() && metFor !== nextVisit()) {
+      metFor = nextVisit();
       world.cheer();
       hud.cheer();
       sound.enough();
@@ -436,7 +570,8 @@ async function boot(): Promise<void> {
       hudWait = 0.1;
       hud.update();
       const s = game.state;
-      const late = s.visit ? (short ? 1 : 0) : game.projected < s.quota ? Math.max(0, 1 - s.clock / (TRUCK_SEEN * 1.6)) : 0;
+      const { amount, left } = game.due;
+      const late = s.visit ? (short ? 1 : 0) : game.projected < amount ? Math.max(0, 1 - left / (TRUCK_SEEN * 1.6)) : 0;
       sound.mix(
         s.visit
           ? { ambient: 0.4, base: 0, momentum: 0, pressure: short ? 0.7 : 0, review: 1 }
@@ -447,11 +582,13 @@ async function boot(): Promise<void> {
       );
     }
     if (fresh && (fresh.left -= dt) <= 0) fresh = null;
-    const about = hud.pointed ?? hover ?? fresh?.id;
-    const hen = about === undefined ? undefined : game.hen(about);
-    const words = fresh?.id === about ? fresh?.words : hen && game.state.visit ? `Covers ${eggs(game.covers(hen))}` : "";
+    const who = seating ?? hud.pointed ?? hover ?? fresh?.id;
+    const hen = who === undefined ? undefined : game.hen(who);
+    const covers = hen && game.state.visit?.stage === "choose" && hen !== game.state.manager;
+    const words = seating !== null ? "Where to?" : fresh?.id === who ? fresh?.words
+      : covers ? `${traitOf(hen) ? `${traitOf(hen)!.name}. ` : ""}Covers ${eggs(game.covers(hen))}` : "";
     hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null, words);
-    if (waiting) curtain.overMabel(world.tagPosition(MABEL));
+    if (waiting) curtain.overMabel(world.tagPosition(first()));
     if ((saveWait -= dt) <= 0) {
       saveWait = 5;
       keep();
