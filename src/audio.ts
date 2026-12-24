@@ -5,6 +5,16 @@ import type { Learned, Rehearsed } from "./music/rehearse.ts";
 import type { GameEvent } from "./sim/game.ts";
 import type { TraitId } from "./sim/traits.ts";
 
+/** What there is to hear about a hen: her voice, how far up she is, and whether anybody was there before her. */
+export interface Heard {
+  trait: TraitId | null;
+  rank: number;
+  first: boolean;
+}
+
+/** Each rank is a step up the scale from the one below. */
+const STEPS = [0, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+
 export class Sound {
   muted: boolean;
   private ctx: AudioContext | null = null;
@@ -107,15 +117,15 @@ export class Sound {
     if (this.band && this.rehearsed && this.wanted) this.band.mix(this.wanted.levels, this.wanted.ease);
   }
 
-  /** `trait` is hers, if the event is about a hen. */
-  on(e: GameEvent, short: boolean, trait: TraitId | null = null): void {
+  /** `hen` is there if the event is about one. */
+  on(e: GameEvent, short: boolean, hen?: Heard): void {
     if (!this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     switch (e.type) {
       case "lay":
         if (e.poked) {
           this.puff();
-          return this.voice(trait);
+          return this.voice(hen?.trait ?? null);
         }
         // A full office would be a drum roll, so thin it out.
         if (now - this.lastLay < 0.09) return;
@@ -125,9 +135,12 @@ export class Sound {
       case "hire":
         this.cluck(1.5);
         return this.till();
-      case "promote":
-        [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 0.07, "triangle", now + i * 0.07));
+      case "promote": {
+        const root = 392 * 2 ** ((STEPS[hen?.rank ?? 0] ?? 16) / 12);
+        [1, 1.26, 1.5].forEach((k, i) => this.tone(root * k, 0.12, 0.07, "triangle", now + i * 0.07));
+        if (hen?.first) [1.26, 1.5, 2].forEach((k) => this.tone(root * k, 0.7, 0.045, "triangle", now + 0.24));
         return;
+      }
       case "lease":
       case "asset":
         this.thud(now + 0.2);

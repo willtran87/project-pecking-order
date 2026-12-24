@@ -32,8 +32,9 @@ export interface Offer {
 export type Outlook =
   | { kind: "pays" }
   | { kind: "fine" }
-  /** Buying this means missing the target by about this much. */
-  | { kind: "short"; by: number };
+  /** Buying this means missing the target by about this much. If it was going to be
+   *  missed anyway, `more` is how much of that is this. */
+  | { kind: "short"; by: number; more: number | null };
 
 export function offers(g: Game): Offer[] {
   const s = g.state;
@@ -217,9 +218,16 @@ export function outlook(g: Game, offer: Offer): Outlook {
   const change = offer.brings(left) - offer.price;
   if (change >= 0) return { kind: "pays" };
   const by = amount - (g.projected + change);
-  if (by > 0) return { kind: "short", by };
+  if (by > 0) return { kind: "short", by, more: amount > g.projected ? -change : null };
   // Where he comes twice, the afternoon can still pay for the morning.
   return offer.brings(g.state.clock) >= offer.price ? { kind: "pays" } : { kind: "fine" };
+}
+
+/** Whole days until there is enough for this, at today's pace. Null if that day is not coming. */
+export function daysUntil(g: Game, price: number): number | null {
+  const s = g.state;
+  const spare = g.rate * B.DAY_SECONDS - s.quota;
+  return spare > 0 ? Math.max(1, Math.ceil((price - s.eggs) / spare)) : null;
 }
 
 /** When he comes next. */

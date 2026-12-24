@@ -18,7 +18,7 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 - **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you.
 - **Falling short costs hens.** You choose who goes, in the list or by tapping them at their desks: many juniors, or a few seniors. The farmer always leaves you one.
 - **Meeting the target raises the next one,** up to about what the office can lay in a day. It also builds a streak that makes everyone lay more.
-- **Records keeps the last 14 days.** It shows how each one stood at 5:00, who lays the most, and who left with the farmer.
+- **Records keeps the last 14 days.** It shows how each one stood at 5:00, who lays the most, and who left with the farmer. It also has six goals for the office you are in, from ten targets in a row to everybody at the top rank.
 - **Some hens are not like the others.** About one in three has something about her: a fast learner, a loud voice, the farmer's favourite. It changes whether you promote her, where she sits and whether you would hand her over. Right-click a hen, or hold a finger on her, to open her file.
 - **Leaving is safe.** You never lose a hen while you are away. The clock stops, and the flock lays at half speed for up to two hours.
 - **One hen can run the place.** Make her office manager, and when you are out for longer she works real days, up to eight hours of them. If she is ever short, the farmer sits down and waits for you.
@@ -39,7 +39,7 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 |---|---|
 | <img src="media/office.jpg" width="560" alt="Three departments at work in the morning, with the shop on the right"> | <img src="media/phone.jpg" width="190" alt="The same office on a phone held upright, with the shop underneath and the farmer on the phone"> |
 
-Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `Esc` pauses, and `M` turns the sound on or off. Volume, picture quality and full screen are under Settings.
+Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `H` hurries an egg, `1`, `2` and `3` turn to Flock, Office and Records, `Esc` pauses, and `M` turns the sound on or off. Volume, picture quality, text size and full screen are under Settings.
 
 ## Run it
 

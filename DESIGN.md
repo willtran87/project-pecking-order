@@ -84,8 +84,10 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **Desks are lived in.** An occupied desk has a program on its screen. After her first night a hen brings something from home: a cactus, a photo, a lamp, binders. So a bare desk with a hen at it is somebody hired today, who covers nothing at 5:00. An empty one is dark and bare. The wall clock tells the game's time.
 - **In the shop, what you can afford comes forward.** Its row is lighter and its price is a yolk button with an egg on it. An egg on a tab means there is something in there you can buy now. What cannot be bought at any price sinks below what can.
 - **Nothing in the shop moves under a hand.** Rows change places only when no pointer, finger or keyboard focus is on them, or a second tap would buy something else. `ui/order.ts` has the rule.
-- **Hens are people.** Whoever has just been hired or promoted has her name over her for two seconds. Records names the best layer and the one who has been there longest.
+- **Hens are people.** Whoever has just been hired or promoted has her name over her for two seconds. The first to reach a rank gets a chord, and her whole department hops. Records names the best layer and the one who has been there longest.
 - **Records measures days against their targets.** Targets grow a thousandfold in a month, so the chart shows how full the tank was at 5:00 and never plain eggs.
+- **Goals pay nothing.** Six of them in Records, worked out from the office as it stands (`sim/goals.ts`), so nothing about them is saved. They start again in every office.
+- **One line of news at a time.** Two at once take turns, and on a phone they stand above the buttons, never on them. A new choice, such as the manager or the move, is announced once.
 - **The red ring is what he wants.** One is round the tank. When he is short, one hangs over every hen picked for him, and goes with her to the truck. Hens can be picked at their desks as well as in the list. The opening film has no rings, because nobody chooses there.
 - **The hens leave in single file,** all at one pace and nearest first, so that they do not walk through each other. Only a very big payment, near thirty hens, still bunches up. The camera starts at their desks and goes out with them. The film's walk past Mabel uses the same rule.
 - **What needs no decision takes less room.** In the shop, things already in the office and promotions with nobody to promote are half height. Tapping something you own shows it to you.
@@ -108,6 +110,13 @@ Nothing is recorded. `music/voices.ts` works out every instrument when the page 
 ## Voice
 
 Plain and slightly too calm. The company never says anything bad has happened. The farmer has no name: he is just "the farmer".
+
+## Playing without a mouse, or without seeing it
+
+- **Everything can be done from the keyboard.** `H` wakes a hen or hurries the best one who is ready. `1`, `2` and `3` are the three tabs. A question from the farmer takes the focus, with the answer he would accept already filled in.
+- **What happens is also said.** A hidden line (`.news`) tells screen readers when the farmer comes, who left, what the new day asks for and when the target is met.
+- **Text has three sizes.** Every size in `style.css` is multiplied by `--text`, except the big egg count and the name of the game. The shop gets wider to make room.
+- **Colour is never the only sign.** Short days are red and also stand below the target line, and every warning is in words.
 
 ## Title screen and menus
 
@@ -151,5 +160,5 @@ New players, and anyone who opens a new office, first watch 50 seconds of somebo
 
 - Anything learned from real players. [PLAYTEST.md](PLAYTEST.md) is ready, and nobody has played the longer game yet
 - The farmer changing over time, or anyone else visiting (the fox from the old game is an obvious candidate)
-- Testing on real phones and with a screen reader
+- Testing on real phones, and with a real screen reader by somebody who uses one
 - The rest of the list at the end of [PLAN.md](PLAN.md)

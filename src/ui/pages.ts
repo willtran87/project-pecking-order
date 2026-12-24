@@ -1,6 +1,6 @@
 // What is written on the boards.
 
-import type { Settings } from "../save.ts";
+import type { Settings, TextSize } from "../save.ts";
 import type { Picture } from "../scene/stage.ts";
 import { FIRST_QUOTA } from "../sim/balance.ts";
 import { eggs } from "../sim/offers.ts";
@@ -24,11 +24,18 @@ export interface Desk {
   apply(): void;
   /** So has the picture: see it, keep it. */
   applyPicture(): void;
+  /** And the words. */
+  applyText(): void;
   muted(): boolean;
   mute(on: boolean): void;
 }
 
 const QUALITIES: Record<Picture, string> = { auto: "Automatic", best: "Best", fast: "Fast" };
+const TEXTS: Record<TextSize, string> = { normal: "Normal", large: "Large", largest: "Largest" };
+const after = <T extends string>(all: Record<T, string>, now: T): T => {
+  const keys = Object.keys(all) as T[];
+  return keys[(keys.indexOf(now) + 1) % keys.length]!;
+};
 
 /** `news` is something the player has to know about their office before they go in. */
 export function titlePage(d: Desk, news?: string): Page {
@@ -141,9 +148,16 @@ function settingsPage(d: Desk): Page {
       label: "Picture",
       value: () => QUALITIES[settings.picture],
       run: () => {
-        const all = Object.keys(QUALITIES) as Picture[];
-        settings.picture = all[(all.indexOf(settings.picture) + 1) % all.length]!;
+        settings.picture = after(QUALITIES, settings.picture);
         d.applyPicture();
+      },
+    },
+    {
+      label: "Text",
+      value: () => TEXTS[settings.text],
+      run: () => {
+        settings.text = after(TEXTS, settings.text);
+        d.applyText();
       },
     },
   ];
@@ -201,7 +215,7 @@ function howTo(): Page {
       body.append(list);
       if (matchMedia("(hover: hover)").matches) {
         const keys = document.createElement("dl");
-        for (const [key, does] of [["Drag or arrow keys", "Look around"], ["Right click or hold a hen", "Her file"], ["Wheel, + and −", "Closer or further"], ["Esc", "Pause"], ["M", "Sound on or off"]] as const) {
+        for (const [key, does] of [["Drag or arrow keys", "Look around"], ["H", "Hurry an egg, or wake a hen"], ["Right click or hold a hen", "Her file"], ["1, 2, 3", "Flock, Office, Records"], ["Wheel, + and −", "Closer or further"], ["Esc", "Pause"], ["M", "Sound on or off"]] as const) {
           const row = document.createElement("div");
           const dt = document.createElement("dt");
           const dd = document.createElement("dd");
