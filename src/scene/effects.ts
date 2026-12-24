@@ -81,6 +81,13 @@ export class Eggs {
     });
   }
 
+  /** Nothing in the air and nothing on the truck. */
+  clear(): void {
+    this.flights = [];
+    this.loaded = 0;
+    this.golden = null;
+  }
+
   /** Mouth of the hopper, a little scattered. */
   get mouth(): THREE.Vector3 {
     const a = this.time * 7.3;

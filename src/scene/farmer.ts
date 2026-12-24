@@ -9,13 +9,27 @@ import { CHOOSE_SPOT, COUNT_SPOT, HOPPER, ROAD_Z, TRUCK_DOOR, TRUCK_PARK_X } fro
 
 /** Seconds before 5:00 that the truck comes into view. */
 export const TRUCK_SEEN = 26;
-const PEDAL_AFTER = 1.3;
+export const PEDAL_AFTER = 1.3;
+
+type Act = "stand" | "count" | "wait" | "point";
+
+/** Direction for the cold open: where Dale walks to, and what he does there. */
+export interface Cue {
+  x: number;
+  z: number;
+  face: number;
+  act: Act;
+  /** Looking down at someone small. */
+  nod?: number;
+  speed?: number;
+}
 
 export class Farmer {
   readonly root = new THREE.Group();
   readonly truck = new THREE.Group();
   /** Riders and eggs loaded here travel with the truck. */
   readonly bed = new THREE.Group();
+  cue: Cue | null = null;
   private wheels: THREE.Object3D[] = [];
   private beams: THREE.SpotLight;
   private man = new THREE.Group();
@@ -36,9 +50,6 @@ export class Farmer {
       }
     }
     this.beams = new THREE.SpotLight("#ffe2a0", 0, 26, 0.5, 0.7, 1.1);
-    this.beams.position.set(2.7, 1.2, 0);
-    this.beams.target.position.set(14, 0, 0);
-    this.truck.add(this.beams, this.beams.target);
     this.truck.position.set(-80, -0.05, ROAD_Z);
 
     const part = (name: string) => {
@@ -56,7 +67,15 @@ export class Farmer {
       legR: part("farmer_leg_r"),
     };
     this.man.visible = false;
-    this.root.add(this.truck, this.man);
+    // Not on the truck itself: hiding and showing a light makes three.js rebuild
+    // every material, which froze the game as he came into view.
+    this.root.add(this.truck, this.man, this.beams, this.beams.target);
+  }
+
+  /** Stand him somewhere at once, for a cut. */
+  put(x: number, z: number, face: number): void {
+    this.pos.set(x, 0, z);
+    this.man.rotation.y = face;
   }
 
   update(dt: number, clock: number, visit: Visit | null, lamps: number): void {
@@ -82,6 +101,8 @@ export class Farmer {
     this.truck.rotation.z = rolling ? Math.sin(x * 1.3) * 0.012 : 0;
     for (const w of this.wheels) w.rotation.z -= rolled / 0.46;
     this.beams.intensity = seen ? lamps * 90 : 0;
+    this.beams.position.set(x + 2.7, 1.15, ROAD_Z);
+    this.beams.target.position.set(x + 14, -0.05, ROAD_Z);
 
     this.moveMan(dt, visit);
   }
@@ -96,13 +117,18 @@ export class Farmer {
     this.man.visible = visit.stage !== "leave" || gone < PEDAL_AFTER;
     let goal: { x: number; z: number } = COUNT_SPOT;
     let face = Math.atan2(HOPPER.x - COUNT_SPOT.x, HOPPER.z - COUNT_SPOT.z);
-    if (visit.stage === "choose" || visit.stage === "load") {
+    let act: Act = visit.stage === "count" ? "count" : "stand";
+    if (this.cue) {
+      goal = this.cue;
+      ({ face, act } = this.cue);
+    } else if (visit.stage === "choose" || visit.stage === "load") {
       goal = CHOOSE_SPOT;
       face = visit.stage === "choose" ? Math.PI * 1.04 : -2.0;
+      act = visit.stage === "choose" ? "wait" : "point";
     } else if (visit.stage === "leave") {
       goal = TRUCK_DOOR;
     }
-    const speed = visit.stage === "leave" ? 8 : 4.6;
+    const speed = this.cue?.speed ?? (visit.stage === "leave" ? 8 : 4.6);
     const dx = goal.x - this.pos.x;
     const dz = goal.z - this.pos.z;
     const gap = Math.hypot(dx, dz);
@@ -125,19 +151,19 @@ export class Farmer {
     legR.rotation.x += (-swing * 0.55 - legR.rotation.x) * ease;
     let left = -swing * 0.45;
     let right = swing * 0.45;
-    let nod = 0;
+    let nod = walking ? 0 : (this.cue?.nod ?? 0);
     let look = 0;
-    if (!walking && visit.stage === "count") {
+    if (!walking && act === "count") {
       // Counting, one finger at a time.
       right = -1.25 + Math.sin(this.time * 9) * 0.12;
       nod = 0.05 + Math.sin(this.time * 9) * 0.06;
-    } else if (!walking && visit.stage === "choose") {
+    } else if (!walking && act === "wait") {
       // Tapping a boot, looking along the desks.
       legR.rotation.x = -0.12 - Math.max(0, Math.sin(this.time * 7)) * 0.16;
       look = Math.sin(this.time * 0.8) * 0.55;
       left = 0.12;
       right = 0.12;
-    } else if (!walking && visit.stage === "load") {
+    } else if (!walking && act === "point") {
       // A thumb towards the truck.
       left = -1.35 + Math.sin(this.time * 4) * 0.1;
     }

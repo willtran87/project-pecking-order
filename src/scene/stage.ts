@@ -26,6 +26,19 @@ const DAY: Light[] = [
   { at: 1.25, sun: "#a57fc0", power: 1.15, sky: "#6e68a6", ground: "#39324f", fill: 1.2, haze: "#3a3357", from: [-0.6, 0.55, 0.6], lamps: 1.25 },
 ];
 
+/** A film camera. Unlike the player's view it can be anywhere, looking anywhere. */
+export interface Cut {
+  from: readonly [number, number, number];
+  to: readonly [number, number, number];
+  fov: number;
+  /** Where the haze starts and ends. */
+  fog?: readonly [number, number];
+  exposure?: number;
+}
+
+const FOV = 25;
+const NEAR = 1;
+const EXPOSURE = 0.92;
 const AZIMUTH = THREE.MathUtils.degToRad(36);
 const ELEVATION = THREE.MathUtils.degToRad(37);
 const A = new THREE.Color();
@@ -34,7 +47,7 @@ const B = new THREE.Color();
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(25, 1, 1, 220);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, NEAR, 220);
   readonly calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** 0..1+, drives lamps and headlights. */
   lamps = 0;
@@ -50,6 +63,7 @@ export class Stage {
   private pan = new THREE.Vector2();
   private zoom = 1;
   private shot: { x: number; z: number; distance: number } | null = null;
+  private cut: Cut | null = null;
   private inset = { right: 0, bottom: 0 };
   private onTap: (x: number, y: number) => void = () => {};
 
@@ -58,7 +72,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
+    this.renderer.toneMappingExposure = EXPOSURE;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.22;
@@ -94,7 +108,9 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.setViewOffset(w, h, this.inset.right / 2, this.inset.bottom / 2, w, h);
+    // The film has the whole screen; the game shares it with the HUD.
+    if (this.cut) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(w, h, this.inset.right / 2, this.inset.bottom / 2, w, h);
     this.camera.updateProjectionMatrix();
   }
 
@@ -108,11 +124,32 @@ export class Stage {
     this.shot = shot;
   }
 
+  /** Point the film camera. null hands the view back to the player, already in place. */
+  setCut(cut: Cut | null): void {
+    const changed = (cut === null) !== (this.cut === null);
+    this.cut = cut;
+    this.camera.fov = cut?.fov ?? FOV;
+    this.camera.near = cut ? 0.2 : NEAR;
+    this.renderer.toneMappingExposure = cut?.exposure ?? EXPOSURE;
+    if (changed) this.resize();
+    else this.camera.updateProjectionMatrix();
+    if (cut) return;
+    this.shot = null;
+    this.look.set(this.home.x + this.pan.x, 0, this.home.z + this.pan.y);
+    this.distance = this.home.distance * this.zoom * this.narrow;
+  }
+
+  /** Jump the sun to an hour instead of easing it there. */
+  setHour(hour: number): void {
+    this.hour = hour;
+  }
+
   set tapped(fn: (x: number, y: number) => void) {
     this.onTap = fn;
   }
 
   nudge(dx: number, dz: number, zoom = 0): void {
+    if (this.cut) return;
     this.pan.x = THREE.MathUtils.clamp(this.pan.x + dx, -16, 16);
     this.pan.y = THREE.MathUtils.clamp(this.pan.y + dz, -14, 12);
     this.zoom = THREE.MathUtils.clamp(this.zoom * (1 + zoom), 0.45, 1.7);
@@ -125,7 +162,15 @@ export class Stage {
     this.hour = back ? Math.max(hour, this.hour - dt * 0.9) : this.hour + (hour - this.hour) * Math.min(1, dt * 2.5);
     this.applyLight(this.hour);
 
-    const narrow = Math.max(1, 1.25 / ((innerWidth - this.inset.right) / Math.max(1, innerHeight - this.inset.bottom)));
+    if (this.cut) {
+      const { from, to, fog = [60, 170] } = this.cut;
+      this.camera.position.set(...from);
+      this.camera.lookAt(...to);
+      [this.fog.near, this.fog.far] = fog;
+      return;
+    }
+
+    const narrow = this.narrow;
     const want = this.shot
       ? { x: this.shot.x, z: this.shot.z, d: this.shot.distance * narrow }
       : { x: this.home.x + this.pan.x, z: this.home.z + this.pan.y, d: this.home.distance * this.zoom * narrow };
@@ -142,6 +187,16 @@ export class Stage {
     this.camera.lookAt(this.look.x, 0.6, this.look.z);
     this.fog.near = this.distance + 16;
     this.fog.far = this.distance + 95;
+  }
+
+  /** How much further back to stand when the space left by the HUD is narrow. */
+  private get narrow(): number {
+    return Math.max(1, 1.25 / ((innerWidth - this.inset.right) / Math.max(1, innerHeight - this.inset.bottom)));
+  }
+
+  /** Build every material now, hidden ones too, so nothing stalls on first sight. */
+  warm(): void {
+    this.renderer.compile(this.scene, this.camera);
   }
 
   render(): void {
@@ -173,6 +228,8 @@ export class Stage {
     this.sky.groundColor.copy(blend(a.ground, b.ground));
     this.sky.intensity = mix(a.fill, b.fill);
     this.fog.color.copy(blend(a.haze, b.haze));
+    // Exposure does not reach the haze or the backdrop, so a dark shot dims them by hand.
+    if (this.cut) this.fog.color.multiplyScalar((this.cut.exposure ?? EXPOSURE) / EXPOSURE);
     this.scene.background = this.fog.color;
     this.sun.position
       .set(mix(a.from[0], b.from[0]), mix(a.from[1], b.from[1]), mix(a.from[2], b.from[2]))

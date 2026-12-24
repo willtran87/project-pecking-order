@@ -13,7 +13,6 @@ export interface HudActions {
   handOver(ids: number[]): void;
   mute(muted: boolean): void;
   startOver(): void;
-  open(): void;
   inset(right: number, bottom: number): void;
 }
 
@@ -96,9 +95,10 @@ export class Hud {
     this.gold.addEventListener("click", () => this.actions.catchGolden());
 
     const measure = () => {
-      const shop = $(".shop").getBoundingClientRect();
-      if (matchMedia("(max-width: 760px)").matches) this.actions.inset(0, shop.height);
-      else this.actions.inset(innerWidth - shop.left, 0);
+      // Offsets ignore transforms, so this holds while the shop is sliding in.
+      const shop = $(".shop");
+      if (matchMedia("(max-width: 760px)").matches) this.actions.inset(0, shop.offsetHeight);
+      else this.actions.inset(shop.offsetWidth, 0);
     };
     new ResizeObserver(measure).observe($(".shop"));
     addEventListener("resize", measure);
@@ -111,22 +111,6 @@ export class Hud {
     this.visitKey = "";
     this.confirming = false;
     this.show("flock");
-  }
-
-  // ---- The first screen ---------------------------------------------------
-
-  intro(first: boolean): void {
-    const box = $(".intro");
-    const button = $<HTMLButtonElement>(".intro .open");
-    box.hidden = !first;
-    if (!first) return;
-    button.disabled = false;
-    button.textContent = "Open the office";
-    button.focus();
-    button.addEventListener("click", () => {
-      box.hidden = true;
-      this.actions.open();
-    }, { once: true });
   }
 
   // ---- Shop ---------------------------------------------------------------

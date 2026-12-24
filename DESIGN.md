@@ -37,6 +37,18 @@ A 1970s farm co-operative that became an insurance office. Avocado, harvest gold
 
 Plain and slightly too calm. The company never says anything bad has happened.
 
+## Cold open
+
+New players, and anyone who starts over, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the hopper, the sign counts down, Dale comes at 5:00, and he takes hens for what is missing.
+
+- **It is the real game.** `sim/yesterday.ts` sets up an ordinary `Game`, and the rules decide who goes. Mabel is left because a hen hired that day covers nothing. `tests/yesterday.test.ts` fails if a balance change breaks that.
+- **Only the office talks.** The sign, two name tags and the title card. No dialogue, no captions.
+- **Nobody mentions it again.** The boxes are gone by morning and the seven hens are not in Records. Mabel is the only one who watches the road.
+- **The first tap is Mabel.** Day 1 holds at 9:00 until the player taps her, even after a reload.
+- **Skip is there from the first second.** With reduced motion the shots are the same but the camera holds still. Phones held upright have their own framing, so change `wide` and `tall` together.
+
+While developing, open `/?coldopen` to play it again without touching your save.
+
 ## Not built yet
 
 - A reason to start again: a prestige layer once all 48 desks are full
