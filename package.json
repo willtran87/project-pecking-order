@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/*.test.ts\"",
     "balance": "node scripts/balance.ts",
-    "models": "node scripts/models.mjs"
+    "models": "node scripts/models.mjs",
+    "pictures": "node scripts/pictures.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "^5.3.1",

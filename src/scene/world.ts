@@ -8,10 +8,9 @@ import { City } from "./city.ts";
 import { Bits, Eggs } from "./effects.ts";
 import { Farmer, TRUCK_SEEN } from "./farmer.ts";
 import { Flock, HEN_COLORS, type Bird } from "./flock.ts";
-import { FINISH, type Kit } from "./kit.ts";
+import type { Kit } from "./kit.ts";
 import { DOOR, HOPPER, HOPPER_LINE, PLAN, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
-import { Office, picture, setGlow, type DeskLook } from "./office.ts";
-import { posterArt, starArt } from "./paint.ts";
+import { Office, setGlow, type DeskLook } from "./office.ts";
 import type { Stage } from "./stage.ts";
 import { Tubes } from "./tubes.ts";
 
@@ -367,82 +366,5 @@ export class World {
     const p = this.flock.headOf(bird, TMP);
     p.y += 0.55;
     return this.stage.project(p);
-  }
-
-  /** Small pictures of the stock for the shop, rendered from the same models. */
-  static thumbnails(kit: Kit, assets: readonly string[]): Map<string, string> {
-    const size = 176;
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-    renderer.setSize(size, size, false);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    const scene = new THREE.Scene();
-    const sun = new THREE.DirectionalLight("#fff4e0", 4.2);
-    sun.position.set(3, 5, 5);
-    scene.add(sun, new THREE.HemisphereLight("#ffffff", "#cbd6db", 3.4));
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
-    const box = new THREE.Box3();
-    const out = new Map<string, string>();
-    const shoot = (key: string, group: THREE.Object3D) => {
-      scene.add(group);
-      box.setFromObject(group);
-      const c = box.getCenter(new THREE.Vector3());
-      const r = box.getSize(new THREE.Vector3()).length() / 2;
-      camera.position.set(c.x + 6, c.y + 5, c.z + 9);
-      camera.lookAt(c);
-      camera.left = camera.bottom = -r * 0.84;
-      camera.right = camera.top = r * 0.84;
-      camera.updateProjectionMatrix();
-      renderer.render(scene, camera);
-      out.set(key, renderer.domElement.toDataURL());
-      scene.remove(group);
-    };
-    const tint = new Map<string, THREE.Material>();
-    const bird = (rank: number, rooster = false) => {
-      const color = rooster ? "#93401f" : HEN_COLORS[rank]!;
-      const group = new THREE.Group();
-      const names = ["hen_body", "hen_head", "hen_wing_l", "hen_wing_r", "hen_face", "hen_leg_l", "hen_leg_r"];
-      if (rank > 0 && rank < 5) names.push("hen_comb");
-      names.push(rooster ? "acc_tie" : ["acc_lanyard", "acc_visor", "acc_glasses", "acc_headset", "acc_tie", "acc_tophat"][rank]!);
-      if (rooster) names.push("rooster_tail");
-      for (const name of names) {
-        const part = kit.make(name, false);
-        if (/body|head|wing/.test(name)) {
-          let m = tint.get(color);
-          if (!m) {
-            m = FINISH.paint.clone();
-            (m as THREE.MeshStandardMaterial).color.set(color);
-            tint.set(color, m);
-          }
-          part.children.forEach((child) => ((child as THREE.Mesh).material = m));
-        }
-        group.add(part);
-      }
-      return group;
-    };
-    for (let r = 0; r < HEN_COLORS.length; r++) shoot(`rank-${r}`, bird(r));
-    shoot("rooster", bird(1, true));
-    const farmer = new THREE.Group();
-    for (const name of ["body", "trim", "head", "arm_l", "arm_r", "leg_l", "leg_r"]) farmer.add(kit.make(`farmer_${name}`, false));
-    shoot("farmer", farmer);
-    const golden = kit.make("egg", false);
-    const gold = FINISH.gloss.clone();
-    gold.color.set("#ffc02e");
-    golden.children.forEach((child) => ((child as THREE.Mesh).material = gold));
-    shoot("golden", golden);
-    const desk = new THREE.Group();
-    desk.add(kit.make("desk", false), kit.make("monitor", false), kit.make("chair", false), kit.make("nest", false));
-    shoot("lease", desk);
-    for (const id of assets) {
-      const group = new THREE.Group();
-      group.add(kit.make(`asset_${id}`, false));
-      if (id === "poster") group.add(picture(posterArt(), 1.42, 1.76, 0, 1.75, 0.062));
-      if (id === "wall") group.add(picture(starArt("You?", "#fbf6ea"), 0.72, 0.9, 0, 1.56, 0.075));
-      if (id === "phone") group.add(kit.make("phone_base", false), kit.make("phone_handset", false));
-      if (id === "mainframe") group.add(kit.make("mainframe_lights", false));
-      shoot(id, group);
-    }
-    renderer.dispose();
-    renderer.forceContextLoss();
-    return out;
   }
 }
