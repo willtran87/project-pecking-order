@@ -15,16 +15,16 @@ Object.defineProperty(globalThis, "sessionStorage", { value: store(), configurab
 const { loadHabit, loadSettings, resumeNext, resuming, saveHabit, saveSettings } = await import("../src/save.ts");
 
 test("Settings come back as they were left", () => {
-  assert.deepEqual(loadSettings(), { music: 1, effects: 1, picture: "auto" });
-  saveSettings({ music: 0, effects: 0.4, picture: "fast" });
-  assert.deepEqual(loadSettings(), { music: 0, effects: 0.4, picture: "fast" });
+  assert.deepEqual(loadSettings(), { music: 1, effects: 1, picture: "auto", text: "normal" });
+  saveSettings({ music: 0, effects: 0.4, picture: "fast", text: "largest" });
+  assert.deepEqual(loadSettings(), { music: 0, effects: 0.4, picture: "fast", text: "largest" });
 });
 
 test("Broken settings fall back one at a time", () => {
-  localStorage.setItem("pecking-order.settings", JSON.stringify({ music: 12, effects: 0.2, picture: "blurry" }));
-  assert.deepEqual(loadSettings(), { music: 1, effects: 0.2, picture: "auto" });
+  localStorage.setItem("pecking-order.settings", JSON.stringify({ music: 12, effects: 0.2, picture: "blurry", text: 40 }));
+  assert.deepEqual(loadSettings(), { music: 1, effects: 0.2, picture: "auto", text: "normal" });
   localStorage.setItem("pecking-order.settings", "not json");
-  assert.deepEqual(loadSettings(), { music: 1, effects: 1, picture: "auto" });
+  assert.deepEqual(loadSettings(), { music: 1, effects: 1, picture: "auto", text: "normal" });
 });
 
 test("A slow machine is remembered for a week, a fast one not at all", (t) => {

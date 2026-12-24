@@ -577,6 +577,11 @@ export class Game {
   // ---- Hands-on work ------------------------------------------------------
 
   /** Tap a hen: wakes her if asleep, and startles an egg out of her. */
+  /** Nobody else here has got this far. */
+  isFirst(hen: Hen): boolean {
+    return hen.rank > 0 && this.state.hens.every((h) => h === hen || h.rank < hen.rank);
+  }
+
   poke(id: number): boolean {
     const hen = this.state.hens.find((h) => h.id === id);
     if (hen && this.takeCall(id)) return true;
