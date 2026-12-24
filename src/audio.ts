@@ -1,9 +1,8 @@
-// Music is five loops mixed by how the day is going. Effects are synthesised.
+// Everything you hear. The band is in music/; the effects are made here.
 
+import { Band, type Levels } from "./music/band.ts";
+import type { Learned, Rehearsed } from "./music/rehearse.ts";
 import type { GameEvent } from "./sim/game.ts";
-
-const LOOPS = ["ambient", "base", "momentum", "pressure", "review"] as const;
-type Loop = (typeof LOOPS)[number];
 
 export class Sound {
   muted: boolean;
@@ -12,30 +11,42 @@ export class Sound {
   private music!: GainNode;
   private effects!: GainNode;
   private volumes = { music: 1, effects: 1 };
-  private loops = new Map<Loop, GainNode>();
+  private hushed = false;
+  private band: Band | null = null;
   private lastLay = 0;
   private ringing = 0;
-  private wanted: { levels: Record<Loop, number>; ease: number } | null = null;
+  private wanted: { levels: Levels; ease: number } | null = null;
   private motor: GainNode | null = null;
   private air: AudioBuffer | null = null;
-  private files = new Map<Loop, Promise<ArrayBuffer>>();
+  private rehearsal: Worker | null = null;
+  /** Samples that were ready before sound was allowed. */
+  private learned: Learned[] = [];
+  private rehearsed = false;
 
   constructor(muted: boolean) {
     this.muted = muted;
   }
 
-  /** Fetch the music early, so it is there the moment sound is allowed. */
+  /** The band works out its instruments early, to be ready when sound is allowed. */
   load(): void {
-    for (const name of LOOPS) {
-      if (this.files.has(name)) continue;
-      const file = fetch(`${import.meta.env.BASE_URL}audio/${name}.ogg`).then((r) => r.arrayBuffer());
-      file.catch(() => {}); // start() deals with it
-      this.files.set(name, file);
+    if (this.rehearsal) return;
+    try {
+      this.rehearsal = new Worker(new URL("./music/rehearse.ts", import.meta.url), { type: "module" });
+    } catch {
+      return; // The game is fine without music.
     }
+    this.rehearsal.onmessage = ({ data }: MessageEvent<Rehearsed>) => {
+      if (data === "done") this.rehearsal!.terminate();
+      else if (data === "enough") {
+        this.rehearsed = true;
+        this.conduct();
+      } else if (this.band) this.band.learn(data.voice, data.note, data.data);
+      else this.learned.push(data);
+    };
   }
 
   /** Browsers only allow sound after a tap or key press. */
-  async start(): Promise<void> {
+  start(): void {
     if (this.ctx) return void this.ctx.resume();
     const ctx = (this.ctx = new AudioContext());
     this.master = ctx.createGain();
@@ -47,24 +58,10 @@ export class Sound {
     this.effects.connect(this.master);
     this.volume(this.volumes.music, this.volumes.effects);
     this.load();
-    await Promise.all(
-      LOOPS.map(async (name) => {
-        try {
-          const data = await this.files.get(name)!;
-          const source = ctx.createBufferSource();
-          source.buffer = await ctx.decodeAudioData(data);
-          source.loop = true;
-          const gain = ctx.createGain();
-          gain.gain.value = 0;
-          source.connect(gain).connect(this.music);
-          source.start();
-          this.loops.set(name, gain);
-          if (this.wanted) this.fade(name, gain);
-        } catch {
-          // The game is fine without this layer of music.
-        }
-      }),
-    );
+    const band = (this.band = new Band(ctx, this.music));
+    for (const { voice, note, data } of this.learned.splice(0)) band.learn(voice, note, data);
+    setInterval(() => band.pump(), 200);
+    this.conduct();
   }
 
   mute(muted: boolean): void {
@@ -76,8 +73,14 @@ export class Sound {
   volume(music: number, effects: number): void {
     this.volumes = { music, effects };
     if (!this.ctx) return;
-    this.music.gain.setTargetAtTime(music ** 2, this.ctx.currentTime, 0.04);
+    this.music.gain.setTargetAtTime(music ** 2 * (this.hushed ? 0.3 : 1), this.ctx.currentTime, 0.08);
     this.effects.gain.setTargetAtTime(effects ** 2, this.ctx.currentTime, 0.04);
+  }
+
+  /** Behind the pause menu the band plays on, but quietly. Mixing it out would lose its place in the tune. */
+  hush(on: boolean): void {
+    this.hushed = on;
+    this.volume(this.volumes.music, this.volumes.effects);
   }
 
   sleep(asleep: boolean): void {
@@ -85,21 +88,22 @@ export class Sound {
     else void this.ctx?.resume();
   }
 
-  /** `ease` is how long a change takes, roughly, in seconds. */
-  mix(levels: Record<Loop, number>, ringing: boolean, ease = 0.6): void {
+  /** `ease` is how long a change takes, roughly, in seconds. `day` picks the tune. */
+  mix(levels: Levels, ringing: boolean, ease = 0.6, day = 1): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Remembered, because the music may still be loading.
+    // Remembered, because the band may not be ready yet.
     this.wanted = { levels, ease };
-    for (const [name, gain] of this.loops) this.fade(name, gain);
+    this.band!.day = day;
+    this.conduct();
     if (ringing && now > this.ringing) {
       this.ringing = now + 1.6;
       for (let i = 0; i < 14; i++) this.tone(i % 2 ? 1180 : 1480, 0.05, 0.05, "square", now + i * 0.05);
     }
   }
 
-  private fade(name: Loop, gain: GainNode): void {
-    gain.gain.setTargetAtTime(this.wanted!.levels[name] * 0.42, this.ctx!.currentTime, this.wanted!.ease);
+  private conduct(): void {
+    if (this.band && this.rehearsed && this.wanted) this.band.mix(this.wanted.levels, this.wanted.ease);
   }
 
   on(e: GameEvent, short: boolean): void {
