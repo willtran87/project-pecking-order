@@ -114,7 +114,7 @@ test("running out of time uses the hens the player picked", () => {
   assert.equal(g.state.hens.length, B.START_HENS - 1);
 });
 
-test("same-day hires and promotions earn no credit with Dale", () => {
+test("same-day hires and promotions earn no credit with the farmer", () => {
   const g = new Game();
   g.state.eggs = 1e6;
   g.hire();
@@ -159,7 +159,7 @@ test("missing on purpose does not pin the target low", () => {
   assert.ok(g.nextQuota(false) > 100);
 });
 
-test("nothing can be bought while Dale is here", () => {
+test("nothing can be bought while the farmer is here", () => {
   const g = new Game();
   g.state.eggs = 1e6;
   g.state.clock = 0.05;
@@ -213,7 +213,7 @@ test("every asset changes a number", () => {
   }
 });
 
-test("the phone stalls Dale, the copier seeds the day, the nest pays out", () => {
+test("the phone stalls the farmer, the copier seeds the day, the nest pays out", () => {
   const g = new Game();
   g.state.assets = { phone: true, copier: true, nest: true };
   g.state.clock = 50;

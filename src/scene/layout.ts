@@ -1,7 +1,7 @@
 // Where everything stands. North is -Z, the road runs along +Z, and the camera
 // looks in from the south-east, so the office has walls only on the north and west.
 //
-// One unit is 70 cm. Desks are cut down for hens; Dale, the street and the
+// One unit is 70 cm. Desks are cut down for hens; the farmer, the street and the
 // building are life size. Sizes are set at the top of blender/build_kit.py.
 
 import { Vector3 } from "three";
@@ -49,7 +49,7 @@ export const HOPPER = { x: -6.4, z: 11.0, radius: 1.16, floor: 1.13, top: 4.25 }
 /** How full the hopper is, 0..1, when it holds exactly the target. */
 export const HOPPER_LINE = 0.72;
 
-/** Dale's lane. The street runs from KERB_Z to FAR_KERB_Z with its line at LANE_Z:
+/** The truck's lane. The street runs from KERB_Z to FAR_KERB_Z with its line at LANE_Z:
  *  two lanes of 3 m, and room to park on the far side. */
 export const ROAD_Z = 14.7;
 export const ROAD_Y = -0.06;

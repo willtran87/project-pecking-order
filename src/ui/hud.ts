@@ -275,7 +275,7 @@ export class Hud {
     fact("Hens taken", String(s.totals.lost));
     this.panel.append(facts);
 
-    this.panel.append(el("h2", "", "Gone with Dale"));
+    this.panel.append(el("h2", "", "Gone with the farmer"));
     if (s.departed.length === 0) {
       this.panel.append(el("p", "empty", "Nobody yet. Meet the target by 5:00."));
     } else {
@@ -329,14 +329,14 @@ export class Hud {
     this.gauge.setAttribute("aria-label", `${eggs(held)} of ${eggs(quota)} eggs`);
     const box = $(".target");
     box.dataset.mood = s.visit ? "visit" : held >= quota ? "ready" : spare >= 0 ? "pace" : "short";
-    if (s.visit) say(this.pace, s.visit.shortfall > 0 ? `Dale is ${eggs(s.visit.shortfall)} short` : "Dale has his eggs");
+    if (s.visit) say(this.pace, s.visit.shortfall > 0 ? `The farmer is ${eggs(s.visit.shortfall)} short` : "The farmer has his eggs");
     else if (held >= quota) say(this.pace, `Ready. ${eggs(held - quota)} spare, laying ${rate(this.game.rate)}`);
     else if (spare >= 0) say(this.pace, `On pace for ${eggs(projected)}, laying ${rate(this.game.rate)}`);
     else say(this.pace, `On pace to be ${eggs(Math.max(1, -spare))} short`);
 
     const extras: string[] = [];
     if (s.streak > 0) extras.push(`${s.streak}-day streak: hens lay ${Math.round(this.game.streakBonus * 100)}% more`);
-    if (s.overtime >= 1) extras.push(`${eggs(s.overtime)} overtime eggs arrive after Dale's visit`);
+    if (s.overtime >= 1) extras.push(`${eggs(s.overtime)} overtime eggs arrive after the farmer's visit`);
     this.overtime.hidden = extras.length === 0;
     say(this.overtime, extras.join(". "));
 
@@ -361,7 +361,7 @@ export class Hud {
     this.updateVisit();
   }
 
-  // ---- Dale ---------------------------------------------------------------
+  // ---- The farmer ---------------------------------------------------------
 
   private updateVisit(): void {
     const v = this.game.state.visit;
@@ -383,7 +383,7 @@ export class Hud {
     const v = g.state.visit!;
     this.visit.className = "visit choose";
     this.visit.hidden = false;
-    const title = el("h2", "", `Dale is ${eggs(v.shortfall)} eggs short. Who goes?`);
+    const title = el("h2", "", `The farmer is ${eggs(v.shortfall)} eggs short. Who goes?`);
     title.id = "visit-title";
     const help = el("p", "", "Each hen covers what she lays in half a day. Juniors are cheap to replace. Seniors keep your desks full.");
     const presets = el("div", "presets");
@@ -462,21 +462,21 @@ export class Hud {
     const news = met
       ? "Target met"
       : gone === 0
-        ? `Dale leaves you ${this.game.state.hens[0]!.name}`
+        ? `The farmer leaves you ${this.game.state.hens[0]!.name}`
         : gone === 1
           ? `${v.taken[0]!.name} has left the company`
           : `${gone} hens have left the company`;
     const title = el("h2", "", news);
     title.id = "visit-title";
-    const next = el("p", "", `Tomorrow Dale wants ${eggs(v.nextQuota)}.`);
+    const next = el("p", "", `Tomorrow the farmer wants ${eggs(v.nextQuota)}.`);
     this.visit.replaceChildren(title, next);
   }
 
   // ---- Bits and pieces ----------------------------------------------------
 
   on(e: GameEvent): void {
-    if (e.type === "phone") this.toast("The front desk phone is ringing. It's Dale.");
-    if (e.type === "phoneAnswered") this.toast("You kept Dale talking for 15 seconds.");
+    if (e.type === "phone") this.toast("The front desk phone is ringing. It's the farmer.");
+    if (e.type === "phoneAnswered") this.toast("You kept the farmer talking for 15 seconds.");
     if (e.type === "golden") this.toast("A golden egg rolled out of the nest.");
     if (e.type === "goldenCaught") this.toast(`Golden egg: ${eggs(e.amount)} eggs`);
     if (e.type === "newDay" && e.overtime > 0) this.toast(`Payroll released ${eggs(e.overtime)} overtime eggs.`);

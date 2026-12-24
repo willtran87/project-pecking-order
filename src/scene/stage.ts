@@ -17,7 +17,7 @@ interface Light {
   lamps: number;
 }
 
-// 0 = 9:00, 1 = 5:00, 1.25 = while Dale is here.
+// 0 = 9:00, 1 = 5:00, 1.25 = while the farmer is here.
 const DAY: Light[] = [
   { at: 0.0, sun: "#ffd3a0", power: 3.7, sky: "#bcd8ee", ground: "#8b8f98", fill: 0.95, haze: "#cfe0ea", from: [0.85, 0.6, 0.42], lamps: 0.15 },
   { at: 0.35, sun: "#ffefd6", power: 4.1, sky: "#c3dff5", ground: "#9a9da3", fill: 1.05, haze: "#c4ddee", from: [0.55, 0.92, 0.5], lamps: 0 },
