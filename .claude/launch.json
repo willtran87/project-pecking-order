@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "game", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5188 },
+    { "name": "built", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview", "--", "--port", "5189", "--strictPort", "--base", "/project-pecking-order/"], "port": 5189 }
+  ]
+}

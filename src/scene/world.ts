@@ -1,0 +1,350 @@
+// Turns game state and events into the 3D office. Nothing here changes the game.
+
+import * as THREE from "three";
+import { DAY_SECONDS, DESKS_PER_POD, VISIT } from "../sim/balance.ts";
+import type { Game, GameEvent, Hen } from "../sim/game.ts";
+import { eggs as eggText } from "../sim/offers.ts";
+import { Bits, Eggs } from "./effects.ts";
+import { Farmer, TRUCK_SEEN } from "./farmer.ts";
+import { Flock, HEN_COLORS, type Bird } from "./flock.ts";
+import { FINISH, type Kit } from "./kit.ts";
+import { DOOR, HOPPER, HOPPER_LINE, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
+import { Office, setGlow, type DeskLook } from "./office.ts";
+import type { Stage } from "./stage.ts";
+
+export type Target =
+  | { kind: "hen"; id: number }
+  | { kind: "golden" }
+  | { kind: "phone" };
+
+const TMP = new THREE.Vector3();
+
+export class World {
+  readonly flock: Flock;
+  readonly office: Office;
+  private eggs: Eggs;
+  private bits = new Bits();
+  private farmer: Farmer;
+  private stage: Stage;
+  private game: Game;
+  private later: { at: number; run: () => void }[] = [];
+  private riders: { bird: Bird; x: number; y: number; z: number }[] = [];
+  private time = 0;
+  private snoreWait = 0;
+
+  constructor(stage: Stage, kit: Kit, game: Game) {
+    this.stage = stage;
+    this.game = game;
+    this.office = new Office(kit);
+    this.flock = new Flock(kit);
+    this.eggs = new Eggs(kit);
+    this.farmer = new Farmer(kit);
+    stage.scene.add(this.office.root, this.flock.root, this.eggs.batch, this.bits.root, this.farmer.root);
+    this.reset(game);
+  }
+
+  /** Rebuild from state: at start-up, and after starting over. */
+  reset(game: Game): void {
+    this.game = game;
+    const s = game.state;
+    this.flock.birds.clear();
+    this.riders = [];
+    this.later = [];
+    this.office.vacated.clear();
+    this.office.setPods(s.pods, false);
+    for (const id of Object.keys(s.assets)) this.office.addAsset(id as keyof typeof s.assets, false);
+    for (const hen of s.hens) this.flock.add(hen.id, hen.rank, hen.desk, false).asleep = hen.nap > 0;
+    s.roosters.forEach((has, pod) => has && this.flock.addRooster(pod));
+    this.frame();
+  }
+
+  private frame(): void {
+    const { pods, assets } = this.game.state;
+    // Start close on the first eight desks; step back as there is more to see.
+    if (pods === 1 && Object.keys(assets).length === 0) this.stage.setHome(-2.3, 6.4, 32);
+    else if (pods <= 2 && !assets.nest) this.stage.setHome(-5.6, 1.6, 40);
+    else if (pods <= 4 && !assets.nest && !assets.mainframe && !assets.wall) this.stage.setHome(-6.4, 1.2, 45);
+    else this.stage.setHome(-0.2, -0.4, 57);
+  }
+
+  on(e: GameEvent): void {
+    const s = this.game.state;
+    switch (e.type) {
+      case "lay": {
+        const bird = this.flock.birds.get(e.hen);
+        if (!bird) return;
+        this.flock.bump(e.hen, e.poked);
+        const at = this.flock.headOf(bird, TMP).clone();
+        this.eggs.fly(at.setY(at.y - 0.2), this.eggs.mouth);
+        if (e.poked) this.bits.burst(at, HEN_COLORS[bird.rank]!, 5);
+        return;
+      }
+      case "hire": {
+        const hen = this.game.hen(e.hen);
+        if (!hen) return;
+        this.office.vacated.delete(hen.desk);
+        this.flock.add(hen.id, hen.rank, hen.desk, true);
+        this.bits.burst(new THREE.Vector3(DOOR.x, 0.6, DOOR.z), HEN_COLORS[0], 7);
+        return;
+      }
+      case "promote": {
+        const bird = this.flock.birds.get(e.hen);
+        const hen = this.game.hen(e.hen);
+        if (!bird || !hen) return;
+        this.bits.burst(this.flock.headOf(bird), HEN_COLORS[bird.rank]!, 9);
+        this.flock.promote(hen.id, hen.rank);
+        this.bits.burst(this.flock.headOf(bird), HEN_COLORS[hen.rank]!, 9);
+        return;
+      }
+      case "nap":
+      case "wake": {
+        const bird = this.flock.birds.get(e.hen);
+        if (bird) bird.asleep = e.type === "nap";
+        return;
+      }
+      case "lease": {
+        this.office.setPods(s.pods, true);
+        this.frame();
+        const c = podCenter(e.pod);
+        for (let i = 0; i < DESKS_PER_POD; i++) {
+          const p = seat(e.pod * DESKS_PER_POD + i);
+          this.after(0.42 + i * 0.07, () => this.bits.burst(new THREE.Vector3(p.x, 0.1, p.z + 0.6), "#d8c6a0", 6, false));
+        }
+        this.bits.burst(new THREE.Vector3(c.x, 0.4, c.z), "#e2bd62", 24);
+        return;
+      }
+      case "rooster":
+        this.flock.addRooster(e.pod);
+        this.bits.burst(new THREE.Vector3(podCenter(e.pod).x - TILE_W / 2, 0.7, podCenter(e.pod).z), "#93401f", 12);
+        return;
+      case "asset":
+        this.office.addAsset(e.id, true);
+        this.frame();
+        // A quick look at the new thing, which may be behind the shop panel.
+        if (!this.stage.calm) {
+          const at = this.office.assetPosition(e.id);
+          this.stage.setShot({ x: at.x, z: at.z + 2.5, distance: 27 });
+          this.after(1.8, () => !this.game.state.visit && this.stage.setShot(null));
+        }
+        this.after(0.25, () => this.bits.burst(this.office.assetPosition(e.id, 0.15), "#d8c6a0", 14, false));
+        return;
+      case "golden": {
+        const c = podCenter(Math.floor(Math.random() * s.pods));
+        this.eggs.golden = new THREE.Vector3(c.x + TILE_W / 2 - 0.1, 0, c.z + (Math.random() - 0.5) * 4.5);
+        return;
+      }
+      case "goldenGone":
+        this.eggs.golden = null;
+        return;
+      case "goldenCaught": {
+        const at = this.eggs.golden;
+        this.eggs.golden = null;
+        if (!at) return;
+        this.bits.burst(at.clone().setY(0.6), "#ffc02e", 22);
+        for (let i = 0; i < 12; i++) this.after(i * 0.05, () => this.eggs.fly(at.clone().setY(0.5), this.eggs.mouth, { golden: true }));
+        return;
+      }
+      case "visit":
+        return this.onVisit(e.stage);
+      case "newDay":
+        for (const id of [...this.flock.birds.keys()]) if (id >= 0 && !this.game.hen(id)) this.flock.birds.delete(id);
+        this.riders = [];
+        this.eggs.loaded = 0;
+        this.stage.setShot(null);
+        if (e.overtime > 0) {
+          for (let i = 0; i < 26; i++) {
+            this.after(0.3 + i * 0.05, () => this.eggs.fly(new THREE.Vector3(-13.5 + (i % 5), 2, -2), this.eggs.mouth, { height: 6 }));
+          }
+        }
+        return;
+    }
+  }
+
+  private onVisit(stage: string): void {
+    const v = this.game.state.visit;
+    if (!v) return;
+    if (stage === "arrive") {
+      this.eggs.golden = null;
+      for (const bird of this.flock.birds.values()) bird.asleep = false;
+      this.stage.setShot({ x: -2.2, z: 9.4, distance: 32 });
+    }
+    if (stage === "count") {
+      const n = Math.min(30, Math.ceil((v.paid / v.quota) * 30));
+      for (let i = 0; i < n; i++) {
+        this.after((i * (VISIT.count - 0.9)) / 30, () => {
+          const to = new THREE.Vector3(TRUCK_PARK_X - 1.6 + Math.sin(i * 9) * 0.8, 1.3, ROAD_Z + Math.cos(i * 5) * 0.5);
+          this.eggs.fly(this.eggs.mouth.setY(HOPPER.floor + 1), to, { seconds: 0.7, height: 2.4 });
+          this.after(0.7, () => this.eggs.loaded++);
+        });
+      }
+    }
+    // Aim low, so the desks and Dale sit above the dialog.
+    if (stage === "choose") this.stage.setShot({ x: 1.6, z: 12.6, distance: this.game.state.pods > 2 ? 50 : 40 });
+    if (stage === "load") {
+      this.stage.setShot({ x: -1.6, z: 8.6, distance: 34 });
+      this.marchOut(v.taken, v.left);
+    }
+    if (stage === "leave") this.stage.setShot({ x: 0.5, z: 10.4, distance: 34 });
+  }
+
+  private marchOut(taken: Hen[], seconds: number): void {
+    const gap = Math.min(0.4, (seconds * 0.45) / Math.max(1, taken.length));
+    taken.forEach((hen, i) => {
+      const bird = this.flock.birds.get(hen.id);
+      if (!bird) return;
+      this.office.vacated.add(hen.desk);
+      const truck = [new THREE.Vector3(TRUCK_REAR.x - 0.9, 0, 12.4), new THREE.Vector3(TRUCK_REAR.x, 0, TRUCK_REAR.z)];
+      this.flock.march(bird, hen.desk, truck, seconds - 0.7, i * gap, () => {
+        const slot = { x: -0.85 - (i % 5) * 0.4, y: 1.08 + Math.floor(i / 15) * 0.55, z: ((Math.floor(i / 5) % 3) - 1) * 0.55 };
+        this.riders.push({ bird, ...slot });
+        bird.yaw = -Math.PI / 2 + Math.sin(i * 4) * 0.8;
+        bird.hopV = 2.4;
+        this.bits.burst(new THREE.Vector3(TRUCK_PARK_X + slot.x, 1.7, ROAD_Z), HEN_COLORS[bird.rank]!, 9);
+      });
+    });
+  }
+
+  private after(seconds: number, run: () => void): void {
+    this.later.push({ at: this.time + seconds, run });
+  }
+
+  update(dt: number): void {
+    this.time += dt;
+    const s = this.game.state;
+    const due = this.later.filter((l) => l.at <= this.time);
+    this.later = this.later.filter((l) => l.at > this.time);
+    for (const l of due) l.run();
+
+    const hour = s.visit ? (s.visit.stage === "arrive" ? 1.06 : 1.25) : 1 - s.clock / DAY_SECONDS;
+    this.stage.update(dt, hour);
+    setGlow(0.75 + this.stage.lamps * 0.5);
+
+    const looks: DeskLook[] = [];
+    for (const hen of s.hens) looks[hen.desk] = { screen: s.visit ? "off" : hen.nap > 0 ? "nap" : "on" };
+    this.office.update(dt, looks, this.stage.lamps, s.phone > 0);
+    const left = s.quota - Math.floor(s.eggs);
+    if (s.visit) this.office.setDue(s.visit.shortfall > 0 ? "Short by" : "Paid in full", s.visit.shortfall > 0 ? eggText(s.visit.shortfall) : eggText(s.visit.quota));
+    else this.office.setDue(left > 0 ? "Still to lay by 5:00" : "Ready for 5:00", left > 0 ? eggText(left) : "All in");
+    if (this.game.has("wall")) {
+      const best = s.hens.reduce((a, b) => (b.laid > a.laid ? b : a));
+      this.office.setStar(best.name, HEN_COLORS[best.rank]!);
+    }
+
+    const near = s.visit ? (s.visit.shortfall > 0 && s.visit.stage !== "leave" ? 1 : 0) : THREE.MathUtils.clamp(1 - s.clock / TRUCK_SEEN, 0, 1);
+    const short = s.visit ? 1 : this.game.projected < s.quota ? 1 : 0;
+    this.flock.dread += (near * short - this.flock.dread) * Math.min(1, dt * 2);
+
+    this.farmer.update(dt, s.clock, s.visit, this.stage.lamps);
+    const truck = this.farmer.truck.position;
+    for (const r of this.riders) r.bird.pos.set(truck.x + r.x, truck.y + r.y, truck.z + r.z);
+    this.flock.update(dt);
+
+    this.eggs.update(dt, (s.eggs / Math.max(1, s.visit?.quota ?? s.quota)) * HOPPER_LINE, this.farmer.truck);
+    if ((this.snoreWait -= dt) <= 0) {
+      this.snoreWait = 0.75;
+      for (const bird of this.flock.birds.values()) if (bird.asleep && bird.mode === "sit") this.bits.snore(this.flock.headOf(bird, TMP));
+    }
+    this.bits.halo(this.eggs.golden, this.time);
+    this.bits.update(dt);
+  }
+
+  /** What is under the pointer? Generous, so small birds are easy to hit. */
+  pick(x: number, y: number): Target | null {
+    const s = this.game.state;
+    if (s.visit) return null;
+    const unit = this.stage.pixelsPerUnit;
+    let best: Target | null = null;
+    let score = 1;
+    const consider = (p: THREE.Vector3, reach: number, target: Target) => {
+      const at = this.stage.project(p);
+      const d = Math.hypot(at.x - x, at.y - y) / reach;
+      if (d < score) {
+        score = d;
+        best = target;
+      }
+    };
+    for (const hen of s.hens) {
+      const bird = this.flock.birds.get(hen.id);
+      if (bird) consider(this.flock.headOf(bird, TMP).setY(TMP.y - 0.1), Math.max(24, unit * 0.62), { kind: "hen", id: hen.id });
+    }
+    if (this.eggs.golden) consider(TMP.copy(this.eggs.golden).setY(0.5), Math.max(44, unit * 0.9), { kind: "golden" });
+    if (s.phone > 0) consider(this.office.assetPosition("phone", 1.1), Math.max(48, unit * 1.1), { kind: "phone" });
+    return best;
+  }
+
+  /** Where to put a hen's name tag, in CSS pixels. */
+  tagPosition(id: number): { x: number; y: number } | null {
+    const bird = this.flock.birds.get(id);
+    if (!bird) return null;
+    const p = this.flock.headOf(bird, TMP);
+    p.y += 0.55;
+    return this.stage.project(p);
+  }
+
+  /** Small pictures of the stock for the shop, rendered from the same models. */
+  static thumbnails(kit: Kit, assets: readonly string[]): Map<string, string> {
+    const size = 112;
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(size, size, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const scene = new THREE.Scene();
+    const sun = new THREE.DirectionalLight("#fff4e0", 4.2);
+    sun.position.set(3, 5, 5);
+    scene.add(sun, new THREE.HemisphereLight("#ffffff", "#d9cba6", 3.4));
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+    const box = new THREE.Box3();
+    const out = new Map<string, string>();
+    const shoot = (key: string, group: THREE.Object3D) => {
+      scene.add(group);
+      box.setFromObject(group);
+      const c = box.getCenter(new THREE.Vector3());
+      const r = box.getSize(new THREE.Vector3()).length() / 2;
+      camera.position.set(c.x + 6, c.y + 5, c.z + 9);
+      camera.lookAt(c);
+      camera.left = camera.bottom = -r * 0.94;
+      camera.right = camera.top = r * 0.94;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      out.set(key, renderer.domElement.toDataURL());
+      scene.remove(group);
+    };
+    const tint = new Map<string, THREE.Material>();
+    const bird = (rank: number, rooster = false) => {
+      const color = rooster ? "#93401f" : HEN_COLORS[rank]!;
+      const group = new THREE.Group();
+      const names = ["hen_body", "hen_head", "hen_wing_l", "hen_wing_r", "hen_face", "hen_leg_l", "hen_leg_r"];
+      if (rank > 0 && rank < 5) names.push("hen_comb");
+      names.push(rooster ? "acc_tie" : ["acc_lanyard", "acc_visor", "acc_glasses", "acc_headset", "acc_tie", "acc_tophat"][rank]!);
+      if (rooster) names.push("rooster_tail");
+      for (const name of names) {
+        const part = kit.make(name, false);
+        if (/body|head|wing/.test(name)) {
+          let m = tint.get(color);
+          if (!m) {
+            m = FINISH.paint.clone();
+            (m as THREE.MeshStandardMaterial).color.set(color);
+            tint.set(color, m);
+          }
+          part.children.forEach((child) => ((child as THREE.Mesh).material = m));
+        }
+        group.add(part);
+      }
+      return group;
+    };
+    for (let r = 0; r < HEN_COLORS.length; r++) shoot(`rank-${r}`, bird(r));
+    shoot("rooster", bird(1, true));
+    const desk = new THREE.Group();
+    desk.add(kit.make("desk", false), kit.make("monitor", false), kit.make("chair", false), kit.make("nest", false));
+    shoot("lease", desk);
+    for (const id of assets) {
+      const group = new THREE.Group();
+      group.add(kit.make(`asset_${id}`, false));
+      if (id === "phone") group.add(kit.make("phone_base", false), kit.make("phone_handset", false));
+      if (id === "mainframe") group.add(kit.make("mainframe_lights", false));
+      shoot(id, group);
+    }
+    renderer.dispose();
+    renderer.forceContextLoss();
+    return out;
+  }
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#4a5629" />
+    <meta name="description" content="Fill a barn with corporate chickens. The farmer collects at 5:00. Be ready, or pay in chickens." />
+    <title>Pecking Order</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Your office. Tap a hen to hurry an egg, drag to look around."></canvas>
+
+    <header class="workday" aria-hidden="true">
+      <ol class="hours"></ol>
+      <div class="road"><span class="truck"><svg viewBox="0 0 46 26"><path d="M2 9h20v11H2z" fill="#b27a46" /><path d="M2 12h20M2 16h20" stroke="#7b5130" stroke-width="1.6" /><path d="M22 5h10l4 6h7q2 0 2 2v7H22z" fill="#c93f2b" /><path d="M25 7.500h6l2.600 4H25z" fill="#cfe4ee" /><circle cx="11" cy="21" r="4.500" fill="#232d26" /><circle cx="36" cy="21" r="4.500" fill="#232d26" /><circle cx="11" cy="21" r="1.700" fill="#fbf2d8" /><circle cx="36" cy="21" r="1.700" fill="#fbf2d8" /></svg></span></div>
+    </header>
+
+    <section class="target" aria-label="Today's target">
+      <p class="when"><strong class="day"></strong> <span class="time"></span></p>
+      <p class="held"><output class="eggs">0</output> <span class="of"></span></p>
+      <div class="gauge" role="img"><span class="fill"></span><span class="forecast"></span></div>
+      <p class="pace"></p>
+      <p class="overtime" hidden></p>
+    </section>
+
+    <div class="floor">
+      <button type="button" class="chip wake" hidden></button>
+      <button type="button" class="chip call" hidden>Answer the phone</button>
+      <button type="button" class="chip gold" hidden>Grab the golden egg</button>
+    </div>
+
+    <aside class="shop" aria-label="Office supplies">
+      <div class="stripes" aria-hidden="true"></div>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-flock" aria-controls="panel" data-tab="flock">Flock</button>
+        <button type="button" role="tab" id="tab-office" aria-controls="panel" data-tab="office">Office</button>
+        <button type="button" role="tab" id="tab-records" aria-controls="panel" data-tab="records">Records</button>
+      </div>
+      <div class="panel" id="panel" role="tabpanel" tabindex="-1"></div>
+    </aside>
+
+    <section class="visit" role="dialog" aria-labelledby="visit-title" hidden></section>
+    <div class="tag" hidden></div>
+    <div class="floaters" aria-hidden="true"></div>
+    <p class="toast" role="status" aria-live="polite"></p>
+
+    <section class="intro" role="dialog" aria-labelledby="intro-title" hidden>
+      <h1 id="intro-title">Pecking Order</h1>
+      <p>You run an office full of chickens. Dale owns the farm.</p>
+      <p>Every day at 5:00 he drives up to collect his eggs. If the hopper is short, he makes up the difference in chickens.</p>
+      <button type="button" class="open" disabled>Setting out the desks</button>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

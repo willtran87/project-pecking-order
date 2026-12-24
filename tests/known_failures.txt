@@ -1,8 +1,0 @@
-# Known failing native tests (burn-down list).
-#
-# tools/run_tests.ps1 and CI fail on any failure NOT listed here, and also on
-# any listed test that now passes, so this list can only shrink. Do not add new
-# entries for regressions: fix them. Format: <test file>  # <reason>
-#
-# Baseline recorded 2026-11-27 on review-improvements (271/299 passing). The
-# list was burned down to zero on 2026-11-27; keep it empty.
