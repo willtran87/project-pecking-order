@@ -1,5 +1,5 @@
 // Downtown, outside the office: pavements, the street, and towers with drawn-on
-// windows that light up as the day ends. Only Dale's truck ever moves out here.
+// windows that light up as the day ends. Only the farmer's truck ever moves out here.
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";

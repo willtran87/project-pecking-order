@@ -1,10 +1,10 @@
 # Pecking Order
 
-An idle game about running a downtown office full of chickens. Hens lay eggs at their desks all day. At 5:00 the farmer, Dale, drives in to collect. If you are short, you make up the difference in chickens.
+An idle game about running a downtown office full of chickens. Hens lay eggs at their desks all day. At 5:00 the farmer drives in to collect. If you are short, you make up the difference in chickens.
 
 Built with [three.js](https://threejs.org) and [Blender](https://www.blender.org). This is a prototype.
 
-![The office at 5:00, with Dale waiting](media/dale.jpg)
+![The office at 5:00, with the farmer waiting](media/farmer.jpg)
 
 ## Run it
 
@@ -29,11 +29,11 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 
 New players first watch a 50 second opening: Mabel's first day, and everyone else's last. It can be skipped at any point.
 
-- **Eggs are both your money and your debt.** Spend them on hens, promotions, departments and equipment. Whatever is left in the egg tank at 5:00 has to cover Dale's target.
+- **Eggs are both your money and your debt.** Spend them on hens, promotions, departments and equipment. Whatever is left in the egg tank at 5:00 has to cover the farmer's target.
 - **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you.
-- **Falling short costs hens.** You choose who goes: many juniors, or a few seniors. Dale always leaves you one.
+- **Falling short costs hens.** You choose who goes: many juniors, or a few seniors. The farmer always leaves you one.
 - **Meeting the target raises the next one.** It also builds a streak that makes everyone lay more.
-- **Leaving is safe.** The clock stops while the game is closed or in the background. The flock lays at half speed for up to two hours, and those eggs arrive after Dale's next visit.
+- **Leaving is safe.** The clock stops while the game is closed or in the background. The flock lays at half speed for up to two hours, and those eggs arrive after the farmer's next visit.
 
 Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera.
 
