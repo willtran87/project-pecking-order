@@ -38,7 +38,7 @@ export const PROMOTE_GROWTH = 1.11;
 export const LAY_SECONDS = 3;
 
 export const DESKS_PER_POD = 8;
-/** Price of each department. The first one comes with the barn. */
+/** Price of each department. The first one comes with the lease. */
 export const POD_PRICES: readonly number[] = [0, 320, 3_200, 26_000, 190_000, 1_300_000];
 export const MAX_PODS = POD_PRICES.length;
 export const ROOSTER_PRICES: readonly number[] = [600, 4_500, 32_000, 220_000, 1_400_000, 8_000_000];

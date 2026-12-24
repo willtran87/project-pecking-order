@@ -10,6 +10,7 @@ import { CHOOSE_SPOT, COUNT_SPOT, HOPPER, ROAD_Z, TRUCK_DOOR, TRUCK_PARK_X } fro
 /** Seconds before 5:00 that the truck comes into view. */
 export const TRUCK_SEEN = 26;
 export const PEDAL_AFTER = 1.3;
+const WHEEL_RADIUS = 0.6;
 
 type Act = "stand" | "count" | "wait" | "point";
 
@@ -41,10 +42,10 @@ export class Farmer {
 
   constructor(kit: Kit) {
     this.truck.add(kit.make("truck"), kit.make("truck_lights"), this.bed);
-    for (const x of [-1.72, 1.78]) {
-      for (const z of [-0.88, 0.88]) {
+    for (const x of [-2.24, 2.31]) {
+      for (const z of [-1.14, 1.14]) {
         const wheel = kit.make("truck_wheel");
-        wheel.position.set(x, 0.46, z);
+        wheel.position.set(x, WHEEL_RADIUS, z);
         this.wheels.push(wheel);
         this.truck.add(wheel);
       }
@@ -99,10 +100,10 @@ export class Farmer {
     this.truck.position.x = x;
     this.truck.position.y = -0.05 + (rolling ? Math.abs(Math.sin(x * 1.9)) * 0.045 : visit ? Math.sin(this.time * 42) * 0.004 : 0);
     this.truck.rotation.z = rolling ? Math.sin(x * 1.3) * 0.012 : 0;
-    for (const w of this.wheels) w.rotation.z -= rolled / 0.46;
+    for (const w of this.wheels) w.rotation.z -= rolled / WHEEL_RADIUS;
     this.beams.intensity = seen ? lamps * 90 : 0;
-    this.beams.position.set(x + 2.7, 1.15, ROAD_Z);
-    this.beams.target.position.set(x + 14, -0.05, ROAD_Z);
+    this.beams.position.set(x + 3.5, 1.5, ROAD_Z);
+    this.beams.target.position.set(x + 17, -0.05, ROAD_Z);
 
     this.moveMan(dt, visit);
   }
@@ -138,7 +139,7 @@ export class Farmer {
       this.pos.x += (dx / gap) * step;
       this.pos.z += (dz / gap) * step;
       face = Math.atan2(dx, dz);
-      this.stride += dt * speed * 1.75;
+      this.stride += dt * speed * 2.1;
     }
     let turn = face - this.man.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));

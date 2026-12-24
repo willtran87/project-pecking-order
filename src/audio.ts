@@ -14,6 +14,7 @@ export class Sound {
   private ringing = 0;
   private wanted: { levels: Record<Loop, number>; ease: number } | null = null;
   private motor: GainNode | null = null;
+  private air: AudioBuffer | null = null;
   private files = new Map<Loop, Promise<ArrayBuffer>>();
 
   constructor(muted: boolean) {
@@ -90,10 +91,14 @@ export class Sound {
     const now = this.ctx.currentTime;
     switch (e.type) {
       case "lay":
-        if (e.poked) return this.cluck();
+        if (e.poked) {
+          this.puff();
+          return this.cluck();
+        }
         // A full office would be a drum roll, so thin it out.
         if (now - this.lastLay < 0.09) return;
         this.lastLay = now;
+        this.puff(0.35);
         return this.tone(420 + Math.random() * 240, 0.05, 0.05, "sine", now, 1.7);
       case "hire":
         this.cluck(1.5);
@@ -137,6 +142,31 @@ export class Sound {
 
   private get ready(): boolean {
     return this.ctx?.state === "running";
+  }
+
+  /** An egg going into a pneumatic tube: a short breath, falling away. */
+  puff(volume = 1): void {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+    if (!this.air) {
+      this.air = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
+      const data = this.air.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = this.air;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(1500, now);
+    filter.frequency.exponentialRampToValueAtTime(420, now + 0.2);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.09 * volume, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    source.connect(filter).connect(gain).connect(this.master);
+    source.start(now, Math.random() * 0.2, 0.26);
   }
 
   /** One key on one keyboard. */
