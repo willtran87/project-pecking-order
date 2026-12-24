@@ -1,18 +1,14 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /web
+    directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      # react-server-dom-webpack pins react/react-dom to its exact minor.
-      react:
-        patterns: ["react", "react-dom", "react-server-dom-webpack"]
-    ignore:
-      # typescript-eslint does not support TypeScript 7 yet.
-      - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
+      # three and its types must move together.
+      three:
+        patterns: ["three", "@types/three"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
