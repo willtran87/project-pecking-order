@@ -78,6 +78,22 @@ export class Office {
     this.root.add(this.bezels, this.screens, this.boxes, ...this.extras);
   }
 
+  /** Back to an empty floor, for a different office. */
+  clear(): void {
+    for (const group of this.assets.values()) this.root.remove(group);
+    for (const tape of this.tapes.values()) tape.visible = true;
+    this.assets.clear();
+    this.vacated.clear();
+    this.pops = [];
+    this.reels = [];
+    this.steam = [];
+    this.lights = this.handset = this.star = null;
+    this.starName = "";
+    this.pods = 0;
+    for (const floor of this.podFloors) floor.visible = false;
+    for (const lamp of this.podLamps) lamp.intensity = 0;
+  }
+
   // ---- Departments --------------------------------------------------------
 
   setPods(count: number, animate: boolean): void {

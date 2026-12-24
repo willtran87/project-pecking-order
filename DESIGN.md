@@ -46,9 +46,18 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 
 Plain and slightly too calm. The company never says anything bad has happened. The farmer has no name: he is just "the farmer".
 
+## Title screen and menus
+
+The title screen is the player's own office, at its own time of day, seen from the street. Before the first office it is yesterday's. Hens type and lay for show, but nothing is earned and the clock stands still. `scene/front.ts` has the camera.
+
+- **Every menu is the lobby directory.** White letters on black felt in an aluminium frame, with what you get on the right. The yolk egg marks the line you are on. `ui/menu.ts` is the board, and `ui/pages.ts` is what is written on it. Add a page there before you invent another kind of panel.
+- **The camera flies in.** Continue and the end of the opening both sweep into the player's view. With reduced motion they cut.
+- **Pausing really stops the day,** including the farmer in mid stride. Sound, picture and leaving are behind the pause button, so the shop holds only the business.
+- **A question puts the harmless answer first.** "Keep this office" is above "Close it and start again".
+
 ## Cold open
 
-New players, and anyone who starts over, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the tank, the sign counts down, the farmer comes at 5:00, and he takes hens for what is missing.
+New players, and anyone who opens a new office, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the tank, the sign counts down, the farmer comes at 5:00, and he takes hens for what is missing.
 
 - **The tubes are struck for shots 9 and 10,** where the camera stands behind the desks and they would cross the farmer.
 - **It is the real game.** `sim/yesterday.ts` sets up an ordinary `Game`, and the rules decide who goes. Mabel is left because a hen hired that day covers nothing. `tests/yesterday.test.ts` fails if a balance change breaks that.
@@ -57,7 +66,7 @@ New players, and anyone who starts over, first watch 50 seconds of somebody else
 - **The first tap is Mabel.** Day 1 holds at 9:00 until the player taps her, even after a reload.
 - **Skip is there from the first second.** With reduced motion the shots are the same but the camera holds still. Phones held upright have their own framing, so change `wide` and `tall` together.
 
-While developing, open `/?coldopen` to play it again without touching your save.
+"Watch the opening" on the title screen plays it again and returns there. While developing, `/?coldopen` opens the game as a new player sees it, without touching your save.
 
 ## Not built yet
 

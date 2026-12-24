@@ -1,51 +1,49 @@
-// What sits in front of the office before Day 1: the button to clock in, the
-// way out of the cold open, the title card, and the first thing to tap.
+// What comes between the title screen and the working day: the fade to black,
+// the way out of the cold open, its title card, and the first thing to tap.
 
 import type { Screen } from "../scene/coldopen.ts";
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
 export class Curtain implements Screen {
-  private gate = $(".gate");
-  private button = $<HTMLButtonElement>(".gate .open");
+  private dark = $(".dark");
   private skip = $<HTMLButtonElement>(".skip");
   private card = $(".title");
   private first = $<HTMLButtonElement>(".start");
   private target = $(".target");
   /** Read out, never shown. */
   private aside = $(".aside");
+  private leave: () => void = () => {};
 
-  /** New players only. Hides the HUD and covers the loading. */
-  drop(): void {
-    this.gate.hidden = false;
-    document.body.classList.add("film");
+  constructor() {
+    this.skip.addEventListener("click", () => this.leave());
   }
 
-  /** Loaded. Browsers allow sound only after a tap, so the film waits for one. */
-  ready(play: () => void, skip: () => void): void {
-    this.gate.classList.add("lit");
-    this.button.disabled = false;
-    this.button.textContent = "Clock in";
-    this.button.focus();
-    this.button.addEventListener("click", () => {
-      this.gate.hidden = true;
-      this.skip.hidden = false;
-      this.aside.textContent = "A 50 second opening is playing. Press Escape to skip it.";
-      play();
-    }, { once: true });
-
-    const leave = () => {
-      if (!this.skip.hidden) skip();
-    };
-    this.skip.addEventListener("click", leave);
-    addEventListener("keydown", (e) => e.key === "Escape" && leave());
+  /** Fade to black, do something nobody should see, and fade back. */
+  async change(act: () => void): Promise<void> {
+    if (this.dark.classList.contains("on")) return;
+    this.dark.classList.add("on");
+    await new Promise((done) => setTimeout(done, 380));
+    act();
+    // Two frames, so the new scene has been drawn before anyone sees it.
+    requestAnimationFrame(() => requestAnimationFrame(() => this.dark.classList.remove("on")));
   }
 
-  /** The film is over and the controls slide in. */
-  lift(): void {
+  /** The controls are put away for the title screen and the film. */
+  controls(on: boolean): void {
+    document.body.classList.toggle("film", !on);
+  }
+
+  /** The film is running, and this is how to leave it. */
+  rolling(leave: () => void): void {
+    this.leave = leave;
+    this.skip.hidden = false;
+    this.aside.textContent = "A 50 second opening is playing. It is 5:00, the farmer is short, and he takes every hen but Mabel. Press Escape to skip it.";
+  }
+
+  cut(): void {
     this.skip.hidden = true;
     this.aside.textContent = "";
-    document.body.classList.remove("film");
   }
 
   title(on: boolean): void {
@@ -56,7 +54,12 @@ export class Curtain implements Screen {
   waitForMabel(start: () => void): void {
     this.first.hidden = false;
     this.first.focus({ preventScroll: true });
-    this.first.addEventListener("click", start, { once: true });
+    this.first.onclick = start;
+  }
+
+  /** The player went back to the title screen without tapping her. */
+  dismissMabel(): void {
+    this.first.hidden = true;
   }
 
   overMabel(at: { x: number; y: number } | null): void {

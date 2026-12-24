@@ -52,7 +52,7 @@ export class World {
     this.reset(game);
   }
 
-  /** Rebuild from state: at start-up, and after starting over. */
+  /** Rebuild from state: at start-up, and whenever a different office comes on. */
   reset(game: Game): void {
     this.game = game;
     const s = game.state;
@@ -61,7 +61,8 @@ export class World {
     this.later = [];
     this.eggs.clear();
     this.farmer.cue = null;
-    this.office.vacated.clear();
+    this.stage.setShot(null);
+    this.office.clear();
     this.office.setPods(s.pods, false);
     this.tubes.setPods(s.pods, false);
     for (const id of Object.keys(s.assets)) this.office.addAsset(id as keyof typeof s.assets, false);
@@ -225,6 +226,21 @@ export class World {
     this.later.push({ at: this.time + seconds, run });
   }
 
+  /** The time of day the office should be showing, as the stage counts it. */
+  get hour(): number {
+    if (this.film) return this.film.hour;
+    const { visit, clock } = this.game.state;
+    return visit ? (visit.stage === "arrive" ? 1.06 : 1.25) : 1 - clock / DAY_SECONDS;
+  }
+
+  /** The target is in the tank: a little fuss over it. */
+  cheer(): void {
+    const top = new THREE.Vector3(HOPPER.x, HOPPER.top, HOPPER.z);
+    for (const [wait, color, n] of [[0, "#f7b92e", 26], [0.16, "#fbf6ea", 18], [0.34, "#ffd166", 22]] as const) {
+      this.after(wait, () => this.bits.burst(top.clone(), color, n));
+    }
+  }
+
   update(dt: number): void {
     this.time += dt;
     const s = this.game.state;
@@ -232,7 +248,7 @@ export class World {
     this.later = this.later.filter((l) => l.at > this.time);
     for (const l of due) l.run();
 
-    const hour = this.film ? this.film.hour : s.visit ? (s.visit.stage === "arrive" ? 1.06 : 1.25) : 1 - s.clock / DAY_SECONDS;
+    const hour = this.hour;
     this.stage.update(dt, hour);
     this.office.setClock(hour);
     setGlow(0.75 + this.stage.lamps * 0.5);
@@ -354,6 +370,14 @@ export class World {
     };
     for (let r = 0; r < HEN_COLORS.length; r++) shoot(`rank-${r}`, bird(r));
     shoot("rooster", bird(1, true));
+    const farmer = new THREE.Group();
+    for (const name of ["body", "trim", "head", "arm_l", "arm_r", "leg_l", "leg_r"]) farmer.add(kit.make(`farmer_${name}`, false));
+    shoot("farmer", farmer);
+    const golden = kit.make("egg", false);
+    const gold = FINISH.gloss.clone();
+    gold.color.set("#ffc02e");
+    golden.children.forEach((child) => ((child as THREE.Mesh).material = gold));
+    shoot("golden", golden);
     const desk = new THREE.Group();
     desk.add(kit.make("desk", false), kit.make("monitor", false), kit.make("chair", false), kit.make("nest", false));
     shoot("lease", desk);

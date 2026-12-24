@@ -11,8 +11,7 @@ export interface HudActions {
   answerPhone(): void;
   catchGolden(): void;
   handOver(ids: number[]): void;
-  mute(muted: boolean): void;
-  startOver(): void;
+  pause(): void;
   inset(right: number, bottom: number): void;
 }
 
@@ -59,8 +58,8 @@ export class Hud {
   private chosen = new Set<number>();
   private visitKey = "";
   private toastTimer = 0;
-  private muted: boolean;
-  private confirming = false;
+  private morning = $(".morning");
+  private sheet = $(".morning .sheet");
   private hours: HTMLElement[] = [];
   private hour = -1;
 
@@ -80,11 +79,10 @@ export class Hud {
   private call = $<HTMLButtonElement>(".call");
   private gold = $<HTMLButtonElement>(".gold");
 
-  constructor(game: Game, thumbs: Map<string, string>, muted: boolean, actions: HudActions) {
+  constructor(game: Game, thumbs: Map<string, string>, actions: HudActions) {
     this.game = game;
     this.thumbs = thumbs;
     this.actions = actions;
-    this.muted = muted;
 
     const hours = $(".hours");
     for (let h = B.DAY_OPENS_AT; h <= B.DAY_CLOSES_AT; h++) this.hours.push(el("li", "", String(((h + 11) % 12) + 1)));
@@ -103,6 +101,10 @@ export class Hud {
     this.wake.addEventListener("click", () => this.actions.wakeOne());
     this.call.addEventListener("click", () => this.actions.answerPhone());
     this.gold.addEventListener("click", () => this.actions.catchGolden());
+    $(".pause").addEventListener("click", () => this.actions.pause());
+    this.sheet.addEventListener("animationend", (e) => {
+      if (e.target === this.sheet) this.morning.hidden = true;
+    });
 
     const measure = () => {
       // Offsets ignore transforms, so this holds while the shop is sliding in.
@@ -119,7 +121,10 @@ export class Hud {
   setGame(game: Game): void {
     this.game = game;
     this.visitKey = "";
-    this.confirming = false;
+    this.visit.hidden = true;
+    this.morning.hidden = true;
+    this.toastBox.classList.remove("on");
+    this.seen.clear();
     this.show("flock");
   }
 
@@ -127,7 +132,6 @@ export class Hud {
 
   private show(tab: Tab): void {
     this.tab = tab;
-    this.confirming = false;
     for (const b of document.querySelectorAll<HTMLButtonElement>(".tabs button")) {
       const on = b.dataset.tab === tab;
       b.setAttribute("aria-selected", String(on));
@@ -287,28 +291,6 @@ export class Hud {
       }
       this.panel.append(list);
     }
-
-    const tools = el("div", "tools");
-    const mute = el("button", "plain", this.muted ? "Turn sound on" : "Turn sound off");
-    mute.type = "button";
-    mute.addEventListener("click", () => {
-      this.muted = !this.muted;
-      this.actions.mute(this.muted);
-      mute.textContent = this.muted ? "Turn sound on" : "Turn sound off";
-    });
-    const again = el("button", "plain", "Start over");
-    again.type = "button";
-    again.addEventListener("click", () => {
-      if (!this.confirming) {
-        this.confirming = true;
-        again.textContent = "Close this office for good?";
-        again.classList.add("danger");
-        return;
-      }
-      this.actions.startOver();
-    });
-    tools.append(mute, again);
-    this.panel.append(tools);
   }
 
   // ---- Every frame or so --------------------------------------------------
@@ -481,6 +463,22 @@ export class Hud {
     if (e.type === "goldenCaught") this.toast(`Golden egg: ${eggs(e.amount)} eggs`);
     if (e.type === "newDay" && e.overtime > 0) this.toast(`Payroll released ${eggs(e.overtime)} overtime eggs.`);
     if (e.type === "newDay" && this.tab === "records") this.show("records");
+    if (e.type === "newDay") this.turnPage();
+  }
+
+  /** A new day: the page on the desk calendar, torn off once it has been read. */
+  private turnPage(): void {
+    const s = this.game.state;
+    say($(".morning b"), "Day");
+    say($(".morning i"), String(s.day));
+    say($(".morning small"), `${eggs(s.quota)} due at 5:00`);
+    this.morning.hidden = false;
+    replay(this.sheet, "torn");
+  }
+
+  /** The target is met, with the day still running. */
+  cheer(): void {
+    replay($(".target"), "cheer");
   }
 
   toast(text: string): void {
@@ -507,7 +505,7 @@ export class Hud {
   }
 }
 
-function clockTime(left: number): string {
+export function clockTime(left: number): string {
   const hours = B.DAY_CLOSES_AT - (left / B.DAY_SECONDS) * (B.DAY_CLOSES_AT - B.DAY_OPENS_AT);
   const minutes = Math.floor((hours * 60) / 5) * 5;
   const h = Math.floor(minutes / 60);
