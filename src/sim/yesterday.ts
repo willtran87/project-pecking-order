@@ -1,5 +1,5 @@
 // The day before the player takes over, for the cold open. It is an ordinary
-// Game on purpose: Dale's sums, and who he leaves behind, are the real rules.
+// Game on purpose: the farmer's sums, and who he leaves behind, are the real rules.
 
 import { START_HENS } from "./balance.ts";
 import { Game } from "./game.ts";
@@ -45,8 +45,8 @@ export function strikeFive(g: Game): void {
   g.step(0.01);
 }
 
-/** Nobody chooses. Dale takes whoever the rules say he would. */
-export function daleChooses(g: Game): void {
+/** Nobody chooses. The farmer takes whoever the rules say he would. */
+export function farmerChooses(g: Game): void {
   const v = g.state.visit!;
   v.stage = "choose";
   g.handOver(g.suggestPayment());

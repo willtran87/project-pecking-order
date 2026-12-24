@@ -1,6 +1,6 @@
 // The cold open: somebody else's last day. Fourteen shots, fifty seconds, no
-// dialogue. It plays yesterday's Game through the ordinary World, and only adds
-// a camera, some direction and some foley.
+// words over the picture. It plays yesterday's Game through the ordinary World,
+// and only adds a camera, some direction and some foley.
 //
 // Storyboard numbers are kept in the comments. Each shot is framed twice, for
 // landscape and for phones held upright.
@@ -10,7 +10,7 @@ import type { Sound } from "../audio.ts";
 import { DAY_SECONDS, VISIT } from "../sim/balance.ts";
 import type { Game } from "../sim/game.ts";
 import { eggs } from "../sim/offers.ts";
-import { LAID, MABEL, NEWCOMERS, SHORT_BY, daleChooses, strikeFive, yesterday } from "../sim/yesterday.ts";
+import { LAID, MABEL, NEWCOMERS, SHORT_BY, farmerChooses, strikeFive, yesterday } from "../sim/yesterday.ts";
 import { PEDAL_AFTER } from "./farmer.ts";
 import { CHOOSE_SPOT, HOPPER, TRUCK_DOOR } from "./layout.ts";
 import type { Cut, Stage } from "./stage.ts";
@@ -37,8 +37,6 @@ interface Shot {
 
 /** What the film needs from the page around it. */
 export interface Screen {
-  /** Words over Mabel's head, or nothing. */
-  label(text: string, at: { x: number; y: number } | null): void;
   title(on: boolean): void;
 }
 
@@ -63,8 +61,6 @@ export class ColdOpen {
   private t = 0;
   private before = 0;
   private exposure = DARK;
-  private words = "";
-  private above = 0.4;
   private waits = { lay: 0, key: 0, foot: 0 };
   private turn = 0;
 
@@ -99,7 +95,6 @@ export class ColdOpen {
   finish(): void {
     this.sound.engine(0, 0.05);
     this.screen.title(false);
-    this.screen.label("", null);
     this.world.film = null;
     this.world.tubes.root.visible = true;
     this.world.reset(this.today);
@@ -122,7 +117,6 @@ export class ColdOpen {
     }
     this.frame(this.shots[Math.max(0, this.index)]!);
     this.world.update(dt);
-    this.screen.label(this.words, this.words ? this.world.tagPosition(MABEL, this.above) : null);
   }
 
   // ---- Running it -----------------------------------------------------------
@@ -132,7 +126,6 @@ export class ColdOpen {
     this.index = index;
     this.t = 0;
     this.before = -1;
-    this.words = "";
     this.light(shot.hour);
     this.world.tubes.root.visible = !shot.struck;
     shot.start?.();
@@ -243,10 +236,7 @@ export class ColdOpen {
         hour: 0.76,
         wide: { from: [-2.0, 1.75, 10.6], to: [-3.0, 1.12, 5.9], fov: 22 },
         tall: { from: [-2.0, 1.9, 11.2], to: [-3.0, 1.15, 5.9], fov: 34 },
-        start: () => {
-          this.exposure = LIT;
-          this.words = "Mabel, intern. 0 laid";
-        },
+        start: () => (this.exposure = LIT),
         each: (dt) => {
           this.typing(dt, 12, 0.018);
           if (this.at(1.4)) this.look(MABEL, -0.12, 0.25);
@@ -255,7 +245,6 @@ export class ColdOpen {
             const e = { type: "lay", hen: MABEL, amount: 1, poked: true } as const;
             world.on(e);
             sound.on(e, true);
-            this.words = "Mabel, intern. 1 laid";
           }
           if (this.at(2.65) || this.at(3.1)) flock.bump(MABEL, true);
           if (this.at(3.7)) this.work(MABEL);
@@ -380,7 +369,7 @@ export class ColdOpen {
           const face = -2.2;
           farmer.put(CHOOSE_SPOT.x, CHOOSE_SPOT.z, face);
           farmer.cue = { ...CHOOSE_SPOT, face, act: "stand" };
-          daleChooses(this.past);
+          farmerChooses(this.past);
           for (const e of this.past.events) world.on(e);
           this.past.events.length = 0;
           sound.on({ type: "visit", stage: "choose" }, true);
@@ -413,18 +402,13 @@ export class ColdOpen {
         wide: { from: [-3.85, 1.34, 3.9], to: [-2.75, 1.55, 8.2], fov: 38, push: 0.06 },
         tall: { from: [-3.8, 1.5, 3.1], to: [-2.75, 1.5, 8.2], fov: 48, push: 0.05 },
         start: () => {
-          this.above = 0.5;
           this.look(MABEL, -0.5, 0.2);
           farmer.put(-0.3, 9.7, -1.9);
           farmer.cue = { x: -2.55, z: 8.35, face: Math.PI + 0.12, act: "stand", nod: 0.42, speed: 2.6 };
         },
         each: (dt) => {
           if (this.t < 1) this.walking(dt, 0.42, true);
-          if (this.at(1.4)) this.words = "Mabel, intern. New today, covers 0";
-          if (this.at(2.75)) {
-            this.words = "";
-            farmer.cue = { ...TRUCK_DOOR, face: 0, act: "stand", speed: 3.4 };
-          }
+          if (this.at(2.75)) farmer.cue = { ...TRUCK_DOOR, face: 0, act: "stand", speed: 3.4 };
           if (this.t > 2.85) this.walking(dt, 0.34, true);
         },
       },
