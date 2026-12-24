@@ -1,9 +1,10 @@
 // Every bird on screen. A bird is a pose (position, nods, squash) that gets
-// written into shared instanced batches each frame, so 48 hens cost ~20 draws.
+// written into shared instanced batches each frame, so 48 hens cost ~30 draws.
 
 import * as THREE from "three";
 import { DESKS_PER_POD, MAX_PODS } from "../sim/balance.ts";
 import type { TraitId } from "../sim/traits.ts";
+import { Face, type MoodName } from "./faces.ts";
 import type { Batch, Kit } from "./kit.ts";
 import { TILE_W, podCenter, seat, wayAcross, wayOut } from "./layout.ts";
 
@@ -27,6 +28,9 @@ const HATTED = WEARS.map((_, rank) => hatted(rank));
 const ON_BODY = new Set<string>(["acc_lanyard", "acc_tie", "acc_pearls", "acc_stole", "acc_chain", "acc_wingback", "acc_clipboard", "rooster_tail"]);
 const CASTS = new Set(["hen_body", "hen_head", "rooster_tail", "acc_wingback", ...HATS]);
 const MAX_BIRDS = MAX_PODS * (DESKS_PER_POD + 1) + DESKS_PER_POD + 1;
+
+/** Two eyes, and a lid above and below each. */
+const EACH: Record<string, number> = { hen_eye: 2, hen_lid: 4 };
 
 type Mode = "walk" | "sit" | "patrol" | "truck";
 
@@ -56,8 +60,13 @@ export interface Bird {
   hopV: number;
   flap: number;
   grow: number;
+  /** Off to the truck, and not by choice. */
+  leaving: boolean;
+  face: Face;
+  /** Something has just happened to her, and it shows for this long. */
+  feels: { mood: MoodName; left: number } | null;
   /** Direction for the cold open: hold this look, or work on whatever happens. */
-  cue: { nod: number; turn: number } | "work" | null;
+  cue: { nod: number; turn: number; mood: MoodName } | "work" | null;
 }
 
 const root = new THREE.Matrix4();
@@ -81,16 +90,25 @@ export class Flock {
   private batches = new Map<string, Batch>();
   private pivots = new Map<string, THREE.Vector3>();
   private time = 0;
+  /** Her left eye and the hinge of her beak, against the neck. */
+  private eye: THREE.Vector3;
+  private jaw: THREE.Vector3;
 
   constructor(kit: Kit) {
-    const names = ["hen_body", "hen_head", "hen_face", "hen_comb", "hen_wing_l", "hen_wing_r", "hen_leg_l", "hen_leg_r", "rooster_tail", "acc_clipboard", ...new Set(WEARS.flat())];
+    const names = [
+      "hen_body", "hen_head", "hen_face", "hen_jaw", "hen_eye", "hen_lid", "hen_comb", "hen_wing_l", "hen_wing_r", "hen_leg_l", "hen_leg_r",
+      "rooster_tail", "rooster_cape", "acc_clipboard", ...new Set(WEARS.flat()),
+    ];
     for (const name of names) {
       // Only the big shapes cast shadows; nobody can see a wattle's.
-      const batch = kit.batch(name, MAX_BIRDS, { cast: CASTS.has(name) });
+      const batch = kit.batch(name, MAX_BIRDS * (EACH[name] ?? 1), { cast: CASTS.has(name) });
       this.batches.set(name, batch);
       this.pivots.set(name, kit.part(name).pivot);
       this.root.add(batch);
     }
+    const neck = this.pivots.get("hen_head")!;
+    this.eye = this.pivots.get("hen_eye")!.clone().sub(neck);
+    this.jaw = this.pivots.get("hen_jaw")!.clone().sub(neck);
   }
 
   add(id: number, rank: number, desk: number, walkIn: boolean, trait: TraitId | null = null): Bird {
@@ -103,6 +121,7 @@ export class Flock {
       bird.path = wayOut(desk, this.guarded).reverse();
       bird.pos.copy(bird.path.shift()!);
       bird.speed = 6.5;
+      bird.feels = { mood: "happy", left: 6 };
       bird.arrive = () => this.sit(bird, desk);
     } else {
       bird.pos.set(at.x, 0, at.z);
@@ -123,7 +142,8 @@ export class Flock {
   private create(id: number, rank: number, rooster: boolean): Bird {
     const bird: Bird = {
       id, rooster, rank, desk: 0, trait: null, mode: "sit", pos: new THREE.Vector3(), yaw: 0, path: [], speed: 5, wait: 0, arrive: null,
-      asleep: false, quiet: false, nod: 0, turn: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1, cue: null,
+      asleep: false, quiet: false, nod: 0, turn: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1,
+      leaving: false, face: new Face(), feels: null, cue: null,
     };
     this.birds.set(id, bird);
     return bird;
@@ -163,9 +183,9 @@ export class Flock {
   /**
    * The long walk, in single file. They all go at one pace and board `gap`
    * seconds apart, nearest first, so nobody walks through anybody. `aboard` is
-   * called as each one hops into the truck.
+   * called as each one hops into the truck. On moving day they are `glad` to go.
    */
-  march(line: readonly { bird: Bird; desk: number }[], truck: THREE.Vector3[], seconds: number, gap: number, aboard: (bird: Bird, i: number) => void): void {
+  march(line: readonly { bird: Bird; desk: number }[], truck: THREE.Vector3[], seconds: number, gap: number, glad: boolean, aboard: (bird: Bird, i: number) => void): void {
     const walks = line.map(({ bird, desk }) => {
       const path = [...wayOut(desk, this.guarded).slice(bird.mode === "sit" ? 1 : 3), ...truck];
       const length = path.reduce((sum, p, i) => sum + p.distanceTo(i ? path[i - 1]! : bird.pos), 0);
@@ -177,6 +197,8 @@ export class Flock {
     walks.forEach(({ bird, path, length }, i) => {
       bird.mode = "walk";
       bird.asleep = false;
+      bird.leaving = !glad;
+      bird.feels = glad ? { mood: "happy", left: 60 } : null;
       bird.path = path;
       bird.speed = pace;
       bird.wait = due(i) - length / pace;
@@ -192,6 +214,9 @@ export class Flock {
     const bird = this.birds.get(id);
     if (!bird) return;
     bird.squashV -= hard ? 5.5 : 3;
+    // A squeeze, or a treat.
+    if (hard) bird.feels = { mood: "happy", left: 1.1 };
+    else if (!bird.feels && !bird.quiet) bird.feels = { mood: "strain", left: 0.32 };
     if (hard) {
       bird.hopV = 3;
       bird.flap = 1;
@@ -203,6 +228,7 @@ export class Flock {
     if (!bird) return;
     bird.rank = rank;
     bird.grow = 0.55;
+    bird.feels = { mood: "happy", left: 2.6 };
     bird.hopV = 4;
     bird.flap = 1.4;
   }
@@ -281,16 +307,19 @@ export class Flock {
     let aside = 0;
     let lean = 0;
     let fuss = 0;
+    let mood: MoodName = "calm";
+    let talk = 0;
 
-    // Decide what the head is doing.
+    // Decide what the head is doing, and what the face makes of it.
     let nod = 0.05;
     let turn = 0;
     let lift = 0;
     let tremble = 0;
     if (bird.mode === "sit" && bird.cue && bird.cue !== "work") {
-      ({ nod, turn } = bird.cue);
+      ({ nod, turn, mood } = bird.cue);
     } else if (bird.mode === "sit" && bird.asleep) {
       nod = 0.95 + Math.sin(t * 1.7) * 0.05;
+      mood = "asleep";
     } else if (bird.mode === "sit") {
       // Bursts of pecking at the keyboard, then a look at the screen.
       const beat = (t * 0.42) % 1;
@@ -300,8 +329,10 @@ export class Flock {
         turn = -0.35 + Math.sin(t * 2.3) * 0.25;
         nod = -0.12;
         tremble = 0.012;
+        mood = "worried";
       } else if (beat < 0.62) {
         nod = 0.42 + 0.34 * Math.max(0, Math.sin(t * 15));
+        mood = "busy";
       } else {
         turn = beat < 0.85 ? -0.55 : 0.5;
         nod = 0.02;
@@ -310,6 +341,7 @@ export class Flock {
       if (bird.quiet && !uneasy) {
         nod = 0.34 + Math.sin(t * 0.8) * 0.05;
         turn = Math.sin(t * 0.33) * 0.3;
+        mood = "sad";
       } else if (bird.cue !== "work" && !uneasy) {
         const now = Math.sin(t * 0.9);
         switch (bird.trait) {
@@ -317,28 +349,35 @@ export class Flock {
             // Never looks up from it.
             nod = 0.5 + 0.38 * Math.max(0, Math.sin(t * 24));
             turn = 0;
+            mood = "keen";
             break;
           case "stubborn":
             aside = 0.75;
             nod = 0.3 + 0.12 * Math.max(0, Math.sin(t * 6));
             turn = 0;
+            mood = "cross";
             break;
           case "company":
             // A word with everybody, both sides.
             turn = now > 0 ? 1.05 : -1.05;
             nod = 0.04 + Math.sin(t * 7) * 0.12;
             lean = now * 0.10;
+            mood = "chatty";
+            talk = Math.max(0, Math.sin(t * 13) + Math.sin(t * 5.3) * 0.5) * 0.7;
             break;
           case "loud":
             if (now > 0.25) {
               nod = -0.55 + Math.sin(t * 19) * 0.14;
               turn = Math.sin(t * 2.1) * 0.8;
               fuss = 0.75;
+              mood = "loud";
+              talk = 0.55 + 0.45 * Math.sin(t * 19);
             }
             break;
           case "light":
             // Bolt upright, looking about.
             nod = -0.14;
+            mood = "alert";
             turn = Math.sin(t * 1.9) > 0.2 ? 0.9 : Math.sin(t * 1.3) > 0 ? -0.9 : 0;
             break;
           case "favourite":
@@ -346,10 +385,12 @@ export class Flock {
             turn = 0.75;
             nod = -0.05 + Math.sin(t * 2) * 0.04;
             lean = -0.07;
+            mood = "smug";
             break;
           case "hard":
             lean = Math.sin(t * 5.2) * 0.13;
             aside = Math.sin(t * 0.7) * 0.6;
+            mood = "odd";
             break;
           case "liked":
             // Waves to somebody.
@@ -357,6 +398,7 @@ export class Flock {
               fuss = 0.4;
               turn = 0.6;
               nod = -0.05;
+              mood = "happy";
             }
             break;
         }
@@ -370,6 +412,16 @@ export class Flock {
     } else if (bird.mode === "truck") {
       turn = Math.sin(t * 1.3) * 0.6;
     }
+    if (bird.rooster) mood = "stern";
+    if (bird.leaving) mood = bird.mode === "truck" ? "sad" : "worried";
+    if (bird.feels) {
+      // Nobody is pleased in her sleep, or out of turn in the film.
+      if (!bird.leaving && mood !== "asleep" && (!bird.cue || bird.cue === "work" || bird.feels.mood === "strain")) mood = bird.feels.mood;
+      // A smile at the keyboard is no use to anybody.
+      if (mood === "happy") nod = Math.min(nod, -0.14);
+      if ((bird.feels.left -= dt) <= 0) bird.feels = null;
+    }
+    bird.face.update(dt, mood, turn - bird.turn, talk);
     const k = Math.min(1, dt * 16);
     bird.nod += (nod - bird.nod) * k;
     bird.turn += (turn - bird.turn) * k;
@@ -388,12 +440,15 @@ export class Flock {
     this.batches.get("hen_body")!.push(root, color);
 
     const neck = this.pivots.get("hen_head")!;
-    local.compose(neck, q.setFromEuler(e.set(bird.nod, bird.turn, 0, "YXZ")), s.setScalar(bird.rank === 0 && !bird.rooster ? 1.16 : 1));
+    local.compose(v.copy(neck).setY(neck.y + bird.face.now.neck), q.setFromEuler(e.set(bird.nod, bird.turn, 0, "YXZ")), s.setScalar(bird.rank === 0 && !bird.rooster ? 1.16 : 1));
     head.multiplyMatrices(root, local);
     this.batches.get("hen_head")!.push(head, color);
     this.batches.get("hen_face")!.push(head);
+    if (bird.rooster) this.batches.get("rooster_cape")!.push(head);
+    bird.face.eyes(head, this.eye, (m) => this.batches.get("hen_eye")!.push(m), (m) => this.batches.get("hen_lid")!.push(m, color));
+    this.batches.get("hen_jaw")!.push(bird.face.jaw(head, this.jaw));
 
-    const comb = bird.rooster ? 1.7 : COMB[bird.rank]!;
+    const comb = bird.rooster ? 1.55 : COMB[bird.rank]!;
     if (comb > 0) {
       const p = this.pivots.get("hen_comb")!;
       local.compose(v.copy(p).sub(neck), q.identity(), s.setScalar(comb));

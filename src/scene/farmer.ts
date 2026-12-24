@@ -43,6 +43,22 @@ export interface Cue {
   speed?: number;
 }
 
+/** What can be seen of him under the hat. */
+interface Look {
+  /** How far down his eyelids are: 0 open, 1 shut. */
+  lid: number;
+  /** Eyebrows. More is crosser, less than nothing is surprised. */
+  brow: number;
+  /** Eyebrows, up. */
+  lift: number;
+  /** Where his eyes are: to his left, and up. */
+  aside: number;
+  up: number;
+}
+
+const LID_OPEN = THREE.MathUtils.degToRad(165);
+const LID_SHUT = THREE.MathUtils.degToRad(30);
+
 export class Farmer {
   readonly root = new THREE.Group();
   readonly truck = new THREE.Group();
@@ -57,6 +73,10 @@ export class Farmer {
   private stride = 0;
   private time = 0;
   private lastX = -80;
+  private face: Record<"eyeL" | "eyeR" | "lidL" | "lidR" | "browL" | "browR" | "tache", THREE.Object3D>;
+  private look: Look = { lid: 0.35, brow: 0, lift: 0, aside: 0, up: 0 };
+  private browY: number;
+  private blink = 3;
   /** Seconds since the truck changed hands. */
   private owned = 0;
 
@@ -85,6 +105,24 @@ export class Farmer {
       legL: part("farmer_leg_l"),
       legR: part("farmer_leg_r"),
     };
+    // His face goes where his head does. One eye is modelled, for his left.
+    const feature = (name: string, side = 1) => {
+      const o = kit.make(name);
+      o.position.sub(this.limbs.head.position);
+      o.position.x *= side;
+      this.limbs.head.add(o);
+      return o;
+    };
+    this.face = {
+      eyeL: feature("farmer_eye"),
+      eyeR: feature("farmer_eye", -1),
+      lidL: feature("farmer_lid"),
+      lidR: feature("farmer_lid", -1),
+      browL: feature("farmer_brow_l"),
+      browR: feature("farmer_brow_r"),
+      tache: feature("farmer_tache"),
+    };
+    this.browY = this.face.browL.position.y;
     this.man.visible = false;
     // Not on the truck itself: hiding and showing a light makes three.js rebuild
     // every material, which froze the game as he came into view.
@@ -203,30 +241,66 @@ export class Farmer {
     }
     let left = -swing * 0.45;
     let right = swing * 0.45;
+    let out = 0;
     let nod = walking ? 0 : (this.cue?.nod ?? 0);
     let look = 0;
+    // He is not a cross man. It is only that he can count.
+    const short = visit.shortfall > 0 && visit.stage !== "arrive" && visit.stage !== "wait";
+    const says: Look = { lid: 0.34, brow: short ? 0.3 : 0.05, lift: 0, aside: 0, up: 0 };
+    let mutter = 0;
     if (!walking && act === "count") {
       // Counting, one finger at a time.
       right = -1.25 + Math.sin(this.time * 9) * 0.12;
       nod = 0.05 + Math.sin(this.time * 9) * 0.06;
+      Object.assign(says, { lid: 0.46, brow: 0.22, up: 0.25 });
+      mutter = Math.max(0, Math.sin(this.time * 9 + 1)) * 0.22;
     } else if (!walking && act === "wait") {
       // Tapping a boot, looking along the desks.
       legR.rotation.x = -0.12 - Math.max(0, Math.sin(this.time * 7)) * 0.16;
       look = Math.sin(this.time * 0.8) * 0.55;
       left = 0.12;
       right = 0.12;
+      says.aside = Math.cos(this.time * 0.8) * 0.45;
+      says.up = -0.12;
     } else if (sitting) {
       left = right = -0.62;
       look = Math.sin(this.time * 0.5) * 0.4;
       nod = 0.06;
+      Object.assign(says, { lid: 0.52, brow: -0.05, aside: Math.cos(this.time * 0.5) * 0.35 });
+      mutter = Math.max(0, Math.sin(this.time * 2.6)) * 0.12;
     } else if (!walking && act === "point") {
-      // A thumb towards the truck.
-      left = -1.35 + Math.sin(this.time * 4) * 0.1;
+      // A finger towards the truck, which is beside him, and a jab with every word.
+      left = -1.3;
+      out = 0.95 + Math.sin(this.time * 4) * 0.09;
+      says.brow = 0.36;
+    } else if (!walking && nod > 0.2) {
+      // At somebody small. The eyebrows go up, and then they come down.
+      Object.assign(says, { lid: 0.3, brow: -0.3, lift: 0.022, up: -0.3 });
     }
+    // Paid in full. You would have to know him.
+    if (!short && !this.cue && !walking && act !== "count" && visit.stage !== "wait") Object.assign(says, { brow: -0.2, lift: 0.02 });
     armL.rotation.x += (left - armL.rotation.x) * ease;
+    armL.rotation.z += (out - armL.rotation.z) * ease;
     armR.rotation.x += (right - armR.rotation.x) * ease;
     head.rotation.x += (nod - head.rotation.x) * ease;
     head.rotation.y += (look - head.rotation.y) * ease;
+    this.expression(dt, says, mutter);
     this.man.position.set(this.pos.x, walking ? Math.abs(Math.sin(this.stride)) * 0.07 : sitting ? -0.5 : 0, this.pos.z);
+  }
+
+  private expression(dt: number, to: Look, mutter: number): void {
+    const now = this.look;
+    const ease = Math.min(1, dt * 7);
+    for (const key of Object.keys(now) as (keyof Look)[]) now[key] += (to[key] - now[key]) * ease;
+    if ((this.blink -= dt) < -0.2) this.blink = 2.2 + Math.random() * 3.5;
+    const lid = Math.max(now.lid, this.blink > 0 ? 0 : Math.sin((-this.blink / 0.2) * Math.PI));
+    const f = this.face;
+    for (const [eye, shut, brow, side] of [[f.eyeL, f.lidL, f.browL, 1], [f.eyeR, f.lidR, f.browR, -1]] as const) {
+      eye.rotation.set(-now.up, now.aside, 0, "YXZ");
+      shut.rotation.set(-THREE.MathUtils.lerp(LID_OPEN, LID_SHUT, lid), 0, side * now.brow * 0.5, "ZXY");
+      brow.position.y = this.browY + now.lift - Math.max(0, now.brow) * 0.03;
+      brow.rotation.z = side * now.brow;
+    }
+    f.tache.rotation.x += (-mutter - f.tache.rotation.x) * Math.min(1, dt * 18);
   }
 }

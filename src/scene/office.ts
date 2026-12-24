@@ -176,9 +176,10 @@ export class Office {
     put("visitor_chair", VISITOR.x, 0, VISITOR.z, VISITOR.face);
     this.hat = new THREE.Group();
     const hat = this.kit.make("acc_strawhat");
-    // Its brim is a metre from where the model thinks the floor is.
-    hat.position.set(0, -0.42, 0.185).multiplyScalar(2);
-    hat.scale.setScalar(2);
+    // A hen's, let out to fit him. Its middle is not where the model hangs from.
+    const fit = 1.6;
+    hat.position.set(0, -0.405, -0.02).multiplyScalar(fit);
+    hat.scale.setScalar(fit);
     this.hat.add(hat);
     this.hat.position.set(VISITOR.x, 0.57, VISITOR.z);
     this.hat.rotation.y = VISITOR.face;

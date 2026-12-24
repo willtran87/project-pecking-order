@@ -307,7 +307,7 @@ export class World {
     }
     const rear = TRUCK_PARK_X - (TRUCK_PARK_X - TRUCK_REAR.x) * big;
     const truck = [new THREE.Vector3(rear - 0.9, 0, 12.4), new THREE.Vector3(rear, 0, TRUCK_REAR.z)];
-    this.flock.march(line, truck, seconds - 0.7, gap, (bird, i) => {
+    this.flock.march(line, truck, seconds - 0.7, gap, moving, (bird, i) => {
       const slot = { x: (-1.1 - (i % 5) * 0.52) * big, y: 1.41 * big + Math.floor(i / 15) * 0.55, z: ((Math.floor(i / 5) % 3) - 1) * 0.72 * big };
       this.riders.push({ bird, ...slot });
       bird.yaw = -Math.PI / 2 + Math.sin(i * 4) * 0.8;
