@@ -310,7 +310,7 @@ async function boot(): Promise<void> {
 
   function holdForFirst(): void {
     // She looks up at the player until they tap her.
-    world.flock.birds.get(first())!.cue = { nod: -0.2, turn: 0.6 };
+    world.flock.birds.get(first())!.cue = { nod: -0.2, turn: 0.6, mood: "alert" };
     curtain.waitForMabel(game.hen(first())!.name, () => startTheDay());
     curtain.overMabel(world.tagPosition(first()));
   }

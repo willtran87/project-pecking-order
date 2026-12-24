@@ -4,6 +4,7 @@
 import "@fontsource/caprasimo";
 import "@fontsource/barlow-semi-condensed/600.css";
 import * as THREE from "three";
+import { Face } from "../../src/scene/faces.ts";
 import { WHEELS, WHEEL_RADIUS } from "../../src/scene/farmer.ts";
 import { HEN_COLORS, WEARS, hatted } from "../../src/scene/flock.ts";
 import { FINISH, Kit } from "../../src/scene/kit.ts";
@@ -52,14 +53,27 @@ async function take(): Promise<Record<string, string>> {
   };
   const bird = (color: string, ...extras: string[]) => {
     const hen = group("hen_body", "hen_head", "hen_wing_l", "hen_wing_r", "hen_face", "hen_leg_l", "hen_leg_r", ...extras);
-    for (const part of hen.children) if (/body|head|wing/.test(part.name)) repaint(part, FINISH.paint, color);
+    // The eyes and beak are set in the same way as the game does it.
+    const neck = kit.part("hen_head").pivot;
+    const at = (name: string) => kit.part(name).pivot.clone().sub(neck);
+    const face = new Face();
+    const head = new THREE.Matrix4().setPosition(neck);
+    const set = (name: string) => (m: THREE.Matrix4) => {
+      const part = kit.make(name, false);
+      m.decompose(part.position, part.quaternion, part.scale);
+      hen.add(part);
+    };
+    face.eyes(head, at("hen_eye"), set("hen_eye"), set("hen_lid"));
+    set("hen_jaw")(face.jaw(head, at("hen_jaw")));
+    for (const part of hen.children) if (/body|head|wing|lid/.test(part.name)) repaint(part, FINISH.paint, color);
     return hen;
   };
 
   // The newest hen has no comb yet, and there is no room for one under a hat.
   for (const [rank, extras] of WEARS.entries()) shoot(`rank-${rank}`, bird(HEN_COLORS[rank]!, ...(rank === 0 || hatted(rank) ? [] : ["hen_comb"]), ...extras));
-  shoot("rooster", bird("#93401f", "hen_comb", "acc_tie", "rooster_tail"));
-  shoot("farmer", group(...["body", "trim", "head", "arm_l", "arm_r", "leg_l", "leg_r"].map((part) => `farmer_${part}`)));
+  shoot("rooster", bird("#93401f", "hen_comb", "acc_tie", "rooster_tail", "rooster_cape"));
+  // What can be seen of him from up here is mostly hat.
+  shoot("farmer", group(...["body", "trim", "head", "brow_l", "brow_r", "tache", "arm_l", "arm_r", "leg_l", "leg_r"].map((part) => `farmer_${part}`)));
   const golden = group("egg");
   repaint(golden.children[0]!, FINISH.gloss, "#ffc02e");
   shoot("golden", golden);

@@ -11,6 +11,7 @@ import { DAY_SECONDS, VISIT } from "../sim/balance.ts";
 import type { Game } from "../sim/game.ts";
 import { eggs } from "../sim/offers.ts";
 import { LAID, MABEL, NEWCOMERS, SHORT_BY, farmerChooses, strikeFive, yesterday } from "../sim/yesterday.ts";
+import type { MoodName } from "./faces.ts";
 import { PEDAL_AFTER } from "./farmer.ts";
 import { CHOOSE_SPOT, HOPPER, TRUCK_DOOR } from "./layout.ts";
 import type { Cut, Stage } from "./stage.ts";
@@ -165,9 +166,9 @@ export class ColdOpen {
 
   // ---- Direction ------------------------------------------------------------
 
-  private look(hen: number, nod: number, turn: number): void {
+  private look(hen: number, nod: number, turn: number, mood: MoodName = "calm"): void {
     const bird = this.world.flock.birds.get(hen);
-    if (bird) bird.cue = { nod, turn };
+    if (bird) bird.cue = { nod, turn, mood };
   }
 
   private work(hen: number): void {
@@ -240,7 +241,10 @@ export class ColdOpen {
         start: () => (this.exposure = LIT),
         each: (dt) => {
           this.typing(dt, 12, 0.018);
-          if (this.at(1.4)) this.look(MABEL, -0.12, 0.25);
+          // Something is happening. Something has happened. It was an egg.
+          if (this.at(1.4)) this.look(MABEL, -0.12, 0.25, "strain");
+          if (this.at(2.1)) this.look(MABEL, -0.16, 0.3, "alert");
+          if (this.at(2.65)) this.look(MABEL, -0.1, 0.25, "happy");
           if (this.at(1.5) || this.at(1.75)) flock.bump(MABEL, false);
           if (this.at(2.1)) {
             const e = { type: "lay", hen: MABEL, amount: 1, poked: true } as const;
@@ -289,7 +293,7 @@ export class ColdOpen {
         },
         each: (dt) => {
           const stopped = regulars.filter((_, i) => this.t > 0.3 + i * 0.26).length;
-          regulars.forEach((hen, i) => this.at(0.3 + i * 0.26) && this.look(hen, -0.14, -0.5 - (hen % 3) * 0.12));
+          regulars.forEach((hen, i) => this.at(0.3 + i * 0.26) && this.look(hen, -0.14, -0.5 - (hen % 3) * 0.12, "worried"));
           if (stopped < 7) this.typing(dt, 14 * (1 - stopped / 7), 0.03);
           else this.typing(dt, 4.5, 0.05);
           if (this.at(2.3)) sound.engine(0.18, 0.7);
@@ -317,7 +321,7 @@ export class ColdOpen {
         tall: { from: [6.6, 11.5, 26.0], to: [-1.7, 0.8, 9.8], fov: 50 },
         start: () => {
           s().clock = 0.001;
-          for (const hen of regulars) this.look(hen, -0.12, 0.05 + (hen % 3) * 0.08);
+          for (const hen of regulars) this.look(hen, -0.12, 0.05 + (hen % 3) * 0.08, "worried");
           sound.engine(0, 0.12);
           // The sign only turns once he has counted, in the next shot.
           world.film!.sign = STILL_TO_LAY;
@@ -328,7 +332,7 @@ export class ColdOpen {
             this.send();
             sound.powerDown();
           }
-          if (this.at(1.3)) this.look(MABEL, -0.16, 0.2);
+          if (this.at(1.3)) this.look(MABEL, -0.16, 0.2, "alert");
           if (this.t > 0.7 && this.t < 1.9) this.walking(dt, 0.3, true);
         },
       },
@@ -390,7 +394,7 @@ export class ColdOpen {
         start: () => sound.on({ type: "visit", stage: "load" }, true),
         each: (dt) => {
           // Her eyes follow them across.
-          this.look(MABEL, -0.02, MathUtils.lerp(0.85, -0.35, MathUtils.smoothstep(this.t, 1.8, 5)));
+          this.look(MABEL, -0.02, MathUtils.lerp(0.85, -0.35, MathUtils.smoothstep(this.t, 1.8, 5)), this.t < 3.4 ? "calm" : "worried");
           if (this.t < 4.9) this.walking(dt, 0.1, false);
         },
       },
@@ -403,7 +407,7 @@ export class ColdOpen {
         wide: { from: [-3.85, 1.34, 3.9], to: [-2.75, 1.55, 8.2], fov: 38, push: 0.06 },
         tall: { from: [-3.8, 1.5, 3.1], to: [-2.75, 1.5, 8.2], fov: 48, push: 0.05 },
         start: () => {
-          this.look(MABEL, -0.5, 0.2);
+          this.look(MABEL, -0.5, 0.2, "worried");
           farmer.put(-0.3, 9.7, -1.9);
           farmer.cue = { x: -2.55, z: 8.35, face: Math.PI + 0.12, act: "stand", nod: 0.42, speed: 2.6 };
         },
@@ -442,18 +446,18 @@ export class ColdOpen {
           s().visit = null;
           s().clock = DAY_SECONDS;
           world.on({ type: "newDay", overtime: 0 });
-          this.look(MABEL, -0.05, -0.35);
+          this.look(MABEL, -0.05, -0.35, "sad");
           // The strings, by themselves, from somewhere down the corridor.
           sound.mix({ ...SILENCE, ambient: 0.9 }, false, 0.4);
         },
         each: () => {
-          if (this.at(1.8)) this.look(MABEL, 0.05, -0.1);
+          if (this.at(1.8)) this.look(MABEL, 0.05, -0.1, "sad");
           for (const peck of [2.4, 4.3]) {
             if (this.at(peck)) {
-              this.look(MABEL, 0.8, 0);
+              this.look(MABEL, 0.8, 0, "busy");
               sound.key(0.12);
             }
-            if (this.at(peck + 0.18)) this.look(MABEL, 0.05, -0.1);
+            if (this.at(peck + 0.18)) this.look(MABEL, 0.05, -0.1, "sad");
           }
         },
       },
