@@ -21,6 +21,8 @@ interface Pop {
 
 export interface DeskLook {
   screen: "on" | "nap" | "off";
+  /** She has been here a night, and has brought something from home. */
+  settled: boolean;
 }
 
 export class Office {
@@ -61,6 +63,9 @@ export class Office {
   private levelGroup = new THREE.Group();
   /** Desks whose hen was taken, with her box of things still on them. */
   readonly vacated = new Set<number>();
+  /** How far each desk's own things are out of the bag, 0 to 1. */
+  private moved = new Float32Array(MAX_DESKS);
+  private fresh = true;
 
   constructor(kit: Kit) {
     this.kit = kit;
@@ -84,6 +89,7 @@ export class Office {
     for (const tape of this.tapes.values()) tape.visible = true;
     this.assets.clear();
     this.vacated.clear();
+    this.fresh = true;
     this.pops = [];
     this.reels = [];
     this.steam = [];
@@ -137,9 +143,10 @@ export class Office {
       this.screens.setColorAt(shown++, c);
       // Her own things go in the box with her.
       if (this.vacated.has(desk)) this.boxes.push(place(s.x + 0.05, 0.63, s.z + 0.76, 0.35));
-      else if (looks[desk]) {
-        const kind = (desk * 5 + (desk >> 3) * 3) % 7;
-        this.extras[kind]?.push(place(s.x + 0.2 + (desk % 3) * 0.02, fall + 0.63, s.z + 1.02, -0.25 + ((desk * 3) % 5) * 0.12));
+      else if (this.moved[desk]! > 0) {
+        const kind = (desk * 5 + (desk >> 2) * 3 + (desk >> 3)) % DESK_EXTRAS.length;
+        const grown = 1 - (1 - this.moved[desk]!) ** 3;
+        this.extras[kind]!.push(place(s.x + 0.2 + (desk % 3) * 0.02, fall + 0.63, s.z + 1.02, -0.25 + ((desk * 3) % 5) * 0.12, grown));
       }
     }
     for (const f of this.furniture) f.batch.end();
@@ -232,6 +239,12 @@ export class Office {
       this.podLamps[p]!.intensity = on * lamps * 34;
       this.podFloors[p]!.scale.setScalar(THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(on, 0, 0.5)));
     }
+    for (let desk = 0; desk < MAX_DESKS; desk++) {
+      if (!looks[desk]?.settled) this.moved[desk] = 0;
+      // Already there when the office comes on, one after another in the morning.
+      else this.moved[desk] = this.fresh ? 1 : Math.min(1, Math.max(this.moved[desk]!, 0.001) + dt * (1.6 + (desk % 5) * 0.3));
+    }
+    this.fresh = false;
     this.layDesks(looks);
     for (const pop of this.pops) {
       pop.t = Math.min(1, pop.t + dt * 1.9);

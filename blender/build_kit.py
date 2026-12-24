@@ -211,7 +211,7 @@ def workstation():
     d.cyl(0.045, 0.085, (0.33, -0.90, 0.672), TEAL, seg=14, slot="gloss")
     d.done()
 
-    # What people bring from home. One or none to a desk: see DESK_EXTRAS in the game.
+    # What people bring from home. One to a desk, after her first night: see DESK_EXTRAS in the game.
     k = Shape("desk_cactus")
     k.cyl(0.062, 0.09, (0, 0, 0.045), "#C27A5A", r2=0.078, seg=14, bevel=0.01)
     k.ball(0.066, (0, 0, 0.13), LEAF, scale=(1, 1, 1.25), seg=12)
