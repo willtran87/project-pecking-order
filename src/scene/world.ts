@@ -194,7 +194,7 @@ export class World {
         });
       }
     }
-    // Aim low, so the desks and Dale sit above the dialog.
+    // Aim low, so the desks and the farmer sit above the dialog.
     if (stage === "choose") this.stage.setShot({ x: 1.6, z: 12.6, distance: this.game.state.pods > 2 ? 50 : 40 });
     if (stage === "load") {
       this.stage.setShot({ x: -1.6, z: 8.6, distance: 34 });

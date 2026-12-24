@@ -9,7 +9,7 @@ export interface Hen {
   id: number;
   name: string;
   rank: number;
-  /** Rank at the start of today. Dale gives no credit for same-day changes; -1 = hired today. */
+  /** Rank at the start of today. The farmer gives no credit for same-day changes; -1 = hired today. */
   dawnRank: number;
   /** Desk index. Desk / DESKS_PER_POD is her department. */
   desk: number;
@@ -60,7 +60,7 @@ export interface GameState {
   visit: Visit | null;
   nextHen: number;
   totals: { laid: number; met: number; missed: number; lost: number; bestStreak: number };
-  /** Most recent birds Dale took, newest first. */
+  /** Most recent birds the farmer took, newest first. */
   departed: { name: string; rank: number; day: number }[];
   seed: number;
 }
@@ -166,7 +166,7 @@ export class Game {
     return this.state.eggs + this.rate * this.state.clock;
   }
 
-  /** What Dale lets one hen stand in for, in eggs. */
+  /** What the farmer lets one hen stand in for, in eggs. */
   covers(hen: Hen): number {
     if (hen.dawnRank < 0) return 0;
     const table = this.has("table") ? B.TABLE_FACTOR : 1;
@@ -512,7 +512,7 @@ export class Game {
     this.enter("leave", B.VISIT.leave);
   }
 
-  /** "Dale saw what you can do." The target follows output, within limits. */
+  /** "The farmer saw what you can do." The target follows output, within limits. */
   nextQuota(met: boolean): number {
     const s = this.state;
     const t = Math.min(1, s.day / B.QUOTA_SHARE_DAYS);
@@ -548,7 +548,7 @@ export class Game {
   // ---- Away ---------------------------------------------------------------
 
   /**
-   * The clock stops while the player is away, so Dale never collects behind
+   * The clock stops while the player is away, so the farmer never collects behind
    * their back. Overtime stays locked until after his next visit, so leaving
    * is not a way to stall him either.
    */

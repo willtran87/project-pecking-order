@@ -10,7 +10,7 @@ import type { Sound } from "../audio.ts";
 import { DAY_SECONDS, VISIT } from "../sim/balance.ts";
 import type { Game } from "../sim/game.ts";
 import { eggs } from "../sim/offers.ts";
-import { LAID, MABEL, NEWCOMERS, SHORT_BY, daleChooses, strikeFive, yesterday } from "../sim/yesterday.ts";
+import { LAID, MABEL, NEWCOMERS, SHORT_BY, farmerChooses, strikeFive, yesterday } from "../sim/yesterday.ts";
 import { PEDAL_AFTER } from "./farmer.ts";
 import { CHOOSE_SPOT, HOPPER, TRUCK_DOOR } from "./layout.ts";
 import type { Cut, Stage } from "./stage.ts";
@@ -369,7 +369,7 @@ export class ColdOpen {
           const face = -2.2;
           farmer.put(CHOOSE_SPOT.x, CHOOSE_SPOT.z, face);
           farmer.cue = { ...CHOOSE_SPOT, face, act: "stand" };
-          daleChooses(this.past);
+          farmerChooses(this.past);
           for (const e of this.past.events) world.on(e);
           this.past.events.length = 0;
           sound.on({ type: "visit", stage: "choose" }, true);

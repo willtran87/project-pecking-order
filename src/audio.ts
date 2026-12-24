@@ -177,7 +177,7 @@ export class Sound {
     this.tone(320 + Math.random() * 80, 0.02, volume, "triangle", now + 0.004, 0.7);
   }
 
-  /** A foot on boards. Hens are light, Dale is not. */
+  /** A foot on boards. Hens are light, the farmer is not. */
   step(heavy: boolean): void {
     if (!this.ready) return;
     const now = this.ctx!.currentTime;
@@ -197,7 +197,7 @@ export class Sound {
     if (this.ready) this.tone(260, 0.5, 0.09, "sawtooth", this.ctx!.currentTime, 0.12, 600);
   }
 
-  /** Dale's truck, from 0 (not there) to 1 (right here). */
+  /** The farmer's truck, from 0 (not there) to 1 (right here). */
   engine(level: number, ease = 0.4): void {
     if (!this.ready) return;
     const ctx = this.ctx!;
