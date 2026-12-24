@@ -28,7 +28,7 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 | Before 5:00 | At 5:00 |
 |---|---|
 | ![Late afternoon, with the target covered and the farmer's truck pulling in](media/evening.jpg) | ![The farmer waiting while the player picks which hens to hand over](media/farmer.jpg) |
-| The target is covered, but either promotion would leave you short. | He is 3,060 eggs short, so somebody goes. The red rings are over whoever is picked. |
+| The target is covered, but promoting Mabel would leave you short. | He is 3,060 eggs short, so somebody goes. The red rings are over whoever is picked. |
 
 | Moving day | The night shift |
 |---|---|
@@ -59,7 +59,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | `npm run balance` | Plays one office as six kinds of player, then nights with a manager, then all six offices. Takes a minute or two |
 | `npm run playtest -- <folder>` | Sums up the save files that players send back. [PLAYTEST.md](PLAYTEST.md) says what to ask them |
 | `npm run build` | Type-check, then build to `site/` |
-| `npm run models` | Rebuild every model from `blender/build_kit.py` (needs Blender 5) |
+| `npm run models` | Rebuild every model from the scripts in `blender/`, in about a minute and a half (needs Blender 5) |
 | `npm run pictures` | Take the shop's pictures of those models again (needs Chrome or Edge) |
 
 ## Where things are
@@ -74,12 +74,12 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | [src/save.ts](src/save.ts) | What the browser remembers. [saved.ts](src/sim/saved.ts) reads and upgrades offices from older versions |
 | [scripts/](scripts) | The commands above that are not Vite |
 | [tests/](tests) | What `npm test` runs. [saves/](tests/saves) has real offices from older versions |
-| [blender/](blender) | Model source. [build_kit.py](blender/build_kit.py) generates `public/models/kit.glb` and `pecking-order.blend` |
+| [blender/](blender) | Model source, one script to a subject: [hens](blender/hens.py), [farmer and truck](blender/farmer.py), [office](blender/office.py), [building](blender/building.py), [street](blender/street.py). [build_kit.py](blender/build_kit.py) turns them into `public/models/kit.glb` and `pecking-order.blend` |
 | [DESIGN.md](DESIGN.md) | What the game is trying to be, and what is not built yet |
 | [PLAN.md](PLAN.md) | How it became a longer game: what was planned, what was built, and what is still untested |
 | [PLAYTEST.md](PLAYTEST.md) | How to run a week with real players |
 
-To change a model, edit `blender/build_kit.py`, then run `npm run models` and `npm run pictures`. Edits made by hand in the `.blend` are overwritten by the next run.
+To change a model, edit its script in `blender/`, then run `npm run models` and `npm run pictures`. Edits made by hand in the `.blend` are overwritten by the next run.
 
 ## Put it live
 
