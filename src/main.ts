@@ -26,6 +26,8 @@ async function boot(): Promise<void> {
   let game = saved?.game ?? new Game(undefined, Date.now());
   const curtain = new Curtain();
   if (!saved) curtain.drop();
+  const sound = new Sound(store.isMuted());
+  sound.load();
 
   const stage = new Stage(canvas);
   const [kit] = await Promise.all([
@@ -38,7 +40,6 @@ async function boot(): Promise<void> {
   const thumbs = World.thumbnails(kit, ASSETS.map((a) => a.id));
   const world = new World(stage, kit, game);
   stage.warm();
-  const sound = new Sound(store.isMuted());
   let playing = saved !== null;
   // Day 1 holds at 9:00 until the player taps Mabel, even across a reload.
   let waiting = game.state.day === 1 && game.state.clock === DAY_SECONDS;
@@ -76,7 +77,6 @@ async function boot(): Promise<void> {
   } else {
     // The one we just watched her lay.
     game.hen(MABEL)!.laid = 1;
-    sound.load();
     film = new ColdOpen(stage, world, sound, curtain, game, () => {
       film = null;
       playing = true;
@@ -85,7 +85,7 @@ async function boot(): Promise<void> {
     });
     curtain.ready(
       () => {
-        void sound.start();
+        sound.start();
         film?.play();
       },
       () => film?.finish(),
@@ -103,12 +103,12 @@ async function boot(): Promise<void> {
     waiting = false;
     world.flock.birds.get(MABEL)!.cue = null;
     curtain.started();
-    void sound.start();
+    sound.start();
     poke(MABEL);
   }
 
-  addEventListener("pointerdown", () => playing && void sound.start(), { passive: true });
-  addEventListener("keydown", () => playing && void sound.start());
+  addEventListener("pointerdown", () => playing && sound.start(), { passive: true });
+  addEventListener("keydown", () => playing && sound.start());
 
   // ---- Hands on -----------------------------------------------------------
 
@@ -209,6 +209,8 @@ async function boot(): Promise<void> {
           ? { ambient: 0.4, base: 0, momentum: 0, pressure: short ? 0.7 : 0, review: 1 }
           : { ambient: 0.7, base: 0.9, momentum: Math.min(0.7, s.hens.length / 30), pressure: late, review: 0 },
         s.phone > 0,
+        0.6,
+        s.day,
       );
     }
     const hen = hover === null ? undefined : game.hen(hover);
@@ -231,7 +233,7 @@ async function boot(): Promise<void> {
   });
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { dev: { game: () => game, film: () => film, stage, world, hud, tick, render: () => stage.render() } });
+    Object.assign(window, { dev: { game: () => game, film: () => film, stage, world, hud, sound, tick, render: () => stage.render() } });
   }
 }
 
