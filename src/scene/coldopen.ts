@@ -442,7 +442,8 @@ export class ColdOpen {
           s().clock = DAY_SECONDS;
           world.on({ type: "newDay", overtime: 0 });
           this.look(MABEL, -0.05, -0.35);
-          sound.mix({ ...SILENCE, ambient: 0.16 }, false, 0.4);
+          // The strings, by themselves, from somewhere down the corridor.
+          sound.mix({ ...SILENCE, ambient: 0.9 }, false, 0.4);
         },
         each: () => {
           if (this.at(1.8)) this.look(MABEL, 0.05, -0.1);
