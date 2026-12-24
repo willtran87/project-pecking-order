@@ -10,7 +10,6 @@ export class Curtain implements Screen {
   private button = $<HTMLButtonElement>(".gate .open");
   private skip = $<HTMLButtonElement>(".skip");
   private card = $(".title");
-  private tag = $(".tag");
   private first = $<HTMLButtonElement>(".start");
   private target = $(".target");
   /** Read out, never shown. */
@@ -47,16 +46,6 @@ export class Curtain implements Screen {
     this.skip.hidden = true;
     this.aside.textContent = "";
     document.body.classList.remove("film");
-  }
-
-  label(text: string, at: { x: number; y: number } | null): void {
-    this.tag.hidden = !at;
-    if (!at) return;
-    if (this.tag.textContent !== text) this.tag.textContent = text;
-    // Keep it on screen on a narrow phone.
-    const half = this.tag.offsetWidth / 2 + 8;
-    const x = Math.min(innerWidth - half, Math.max(half, at.x));
-    this.tag.style.transform = `translate(${Math.round(x)}px, ${Math.round(at.y)}px) translate(-50%, -100%)`;
   }
 
   title(on: boolean): void {

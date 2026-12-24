@@ -57,7 +57,7 @@ export const POKE_COOLDOWN = 2;
 export const STREAK_STEP = 0.03;
 export const STREAK_CAP = 10;
 
-/** Next target = this share of a projected day, creeping up as Dale gets used to eggs. */
+/** Next target = this share of a projected day, creeping up as the farmer gets used to eggs. */
 export const QUOTA_SHARE_START = 0.45;
 export const QUOTA_SHARE_END = 0.8;
 export const QUOTA_SHARE_DAYS = 20;
@@ -116,9 +116,9 @@ export const ASSETS: readonly AssetDef[] = [
   { id: "cooler", name: "Water cooler", effect: "Hens doze off half as often", price: 550 },
   { id: "poster", name: "Motivational poster", effect: "Tapping a hen lays 3 times as much", price: 1_100 },
   { id: "copier", name: "Photocopier", effect: "Each day opens with 8% of the target already copied", price: 3_000 },
-  { id: "phone", name: "Front desk phone", effect: "Pick up when it rings to stall Dale for 15 seconds", price: 7_000 },
+  { id: "phone", name: "Front desk phone", effect: "Pick up when it rings to stall the farmer for 15 seconds", price: 7_000 },
   { id: "cabinet", name: "Creative accounting", effect: "Targets are 10% lower", price: 18_000 },
-  { id: "table", name: "Negotiating table", effect: "Each hen Dale takes covers 50% more", price: 45_000 },
+  { id: "table", name: "Negotiating table", effect: "Each hen the farmer takes covers 50% more", price: 45_000 },
   { id: "nest", name: "Golden nest", effect: "Golden eggs turn up. Tap one for 15 seconds of output", price: 110_000 },
   { id: "mainframe", name: "Mainframe", effect: "Every hen lays 75% more", price: 380_000 },
   { id: "wall", name: "Employee of the month", effect: "Your streak bonus counts double", price: 1_200_000 },

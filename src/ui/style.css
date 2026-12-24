@@ -1,5 +1,5 @@
 /* Company letterhead, about 1990: petrol, paper and a barred yellow rule. Yolk
-   means eggs. Red means Dale, or trouble, which is the same thing. */
+   means eggs. Red means the farmer, or trouble, which is the same thing. */
 
 :root {
   --petrol: #274e5d;
@@ -483,7 +483,7 @@ h2,
   background: var(--red);
 }
 
-/* ---- Dale ---- */
+/* ---- The farmer ---- */
 
 .visit {
   position: fixed;
@@ -783,11 +783,6 @@ h2,
   cursor: default;
 }
 
-.film .tag {
-  font-size: clamp(17px, 1.9vw, 30px);
-  padding: 0.25em 0.6em;
-}
-
 /* The controls wait offstage, then slide in. */
 .workday,
 .target,
@@ -890,7 +885,7 @@ h2,
     padding: 8px 20px 10px;
   }
 
-  /* The shop is shut while Dale is here, so his list can have the full width. */
+  /* The shop is shut while the farmer is here, so his list can have the full width. */
   .visit.choose {
     left: 50%;
     bottom: 0;

@@ -160,7 +160,7 @@ async function boot(): Promise<void> {
   function welcomeBack(seconds: number): void {
     if (waiting) return;
     const earned = game.away(seconds);
-    if (earned >= 1 && seconds > 60) hud.toast(`While you were out the flock laid ${eggs(earned)} eggs. Payroll releases them after Dale's visit.`);
+    if (earned >= 1 && seconds > 60) hud.toast(`While you were out the flock laid ${eggs(earned)} eggs. Payroll releases them after the farmer's visit.`);
   }
   if (saved) welcomeBack(saved.away);
   document.addEventListener("visibilitychange", () => {

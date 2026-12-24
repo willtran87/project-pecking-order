@@ -318,7 +318,7 @@ export class Office {
     }
   }
 
-  /** The stone out front, where the egg tank stands and Dale does his sums. */
+  /** The stone out front, where the egg tank stands and the farmer does his sums. */
   private buildForecourt(): void {
     const hopper = this.kit.make("hopper");
     hopper.position.set(HOPPER.x, 0, HOPPER.z);

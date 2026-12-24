@@ -1,4 +1,4 @@
-// Dale and his truck. The truck's place on the road is a function of the clock,
+// The farmer and his truck. The truck's place on the road is a function of the clock,
 // so you can watch the deadline drive towards you.
 
 import * as THREE from "three";
@@ -14,7 +14,7 @@ const WHEEL_RADIUS = 0.6;
 
 type Act = "stand" | "count" | "wait" | "point";
 
-/** Direction for the cold open: where Dale walks to, and what he does there. */
+/** Direction for the cold open: where the farmer walks to, and what he does there. */
 export interface Cue {
   x: number;
   z: number;
