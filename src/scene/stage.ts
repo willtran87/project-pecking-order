@@ -35,7 +35,22 @@ export interface Cut {
   /** Where the haze starts and ends. */
   fog?: readonly [number, number];
   exposure?: number;
+  /** Move the subject off centre, as shares of the screen: right, then down. */
+  shift?: readonly [number, number];
 }
+
+/** On the way from a film camera to the player's own view. */
+interface Sweep {
+  t: number;
+  seconds: number;
+  eye: THREE.Vector3;
+  aim: THREE.Vector3;
+  cut: Cut;
+}
+
+export type Picture = "auto" | "best" | "fast";
+const FILM_FOG = [60, 170] as const;
+const AIM = new THREE.Vector3();
 
 const NIGHT = new THREE.Color().setRGB(0.42, 0.4, 0.5);
 
@@ -70,6 +85,11 @@ export class Stage {
   private zoom = 1;
   private shot: { x: number; z: number; distance: number } | null = null;
   private cut: Cut | null = null;
+  private sweep: Sweep | null = null;
+  private veil = 0;
+  /** Puts everything out of focus, behind a menu. */
+  veiled = false;
+  private wanted: Picture = "auto";
   private inset = { right: 0, bottom: 0 };
   private onTap: (x: number, y: number) => void = () => {};
 
@@ -115,12 +135,24 @@ export class Stage {
     this.renderer.setPixelRatio(this.pacing.quality === 0 ? Math.max(0.75, sharp * 0.6) : sharp);
     this.renderer.setSize(w, h, false);
     this.lens.setSize(this.renderer.domElement.width, this.renderer.domElement.height);
+    this.compose();
+  }
+
+  /** The film has the whole screen; the game shares it with the HUD. */
+  private compose(): void {
+    const w = innerWidth;
+    const h = innerHeight;
+    const cut = this.cut ?? this.sweep?.cut;
+    const k = this.cut ? 0 : this.sweep ? glide(this.sweep.t) : 1;
+    const mix = (film: number, game: number) => film + (game - film) * k;
+    const [right, down] = cut?.shift ?? [0, 0];
     this.camera.aspect = w / h;
-    // The film has the whole screen; the game shares it with the HUD.
-    if (this.cut) this.camera.clearViewOffset();
-    else this.camera.setViewOffset(w, h, this.inset.right / 2, this.inset.bottom / 2, w, h);
-    this.lens.frame.x = this.cut ? 0.5 : (w - this.inset.right) / 2 / w;
-    this.lens.frame.y = this.cut ? 0.5 : (h + this.inset.bottom) / 2 / h;
+    this.camera.fov = mix(cut?.fov ?? FOV, FOV);
+    this.camera.near = mix(0.2, NEAR);
+    this.camera.setViewOffset(w, h, mix(-right * w, this.inset.right / 2), mix(-down * h, this.inset.bottom / 2), w, h);
+    this.lens.frame.x = mix(0.5, (w - this.inset.right) / 2 / w);
+    this.lens.frame.y = mix(0.5, (h + this.inset.bottom) / 2 / h);
+    this.renderer.toneMappingExposure = mix(cut?.exposure ?? EXPOSURE, EXPOSURE);
     this.camera.updateProjectionMatrix();
   }
 
@@ -134,15 +166,15 @@ export class Stage {
     this.shot = shot;
   }
 
-  /** Point the film camera. null hands the view back to the player, already in place. */
-  setCut(cut: Cut | null): void {
-    const changed = (cut === null) !== (this.cut === null);
+  /** Point the film camera. null hands the view back to the player, already in
+   *  place, or after a sweep of this many seconds. */
+  setCut(cut: Cut | null, seconds = 0): void {
+    const last = this.cut;
     this.cut = cut;
-    this.camera.fov = cut?.fov ?? FOV;
-    this.camera.near = cut ? 0.2 : NEAR;
-    this.renderer.toneMappingExposure = cut?.exposure ?? EXPOSURE;
-    if (changed) this.resize();
-    else this.camera.updateProjectionMatrix();
+    this.sweep = !cut && last && seconds > 0 && !this.calm
+      ? { t: 0, seconds, eye: this.camera.position.clone(), aim: new THREE.Vector3(...last.to), cut: last }
+      : null;
+    this.compose();
     if (cut) return;
     this.shot = null;
     this.look.set(this.home.x + this.pan.x, 0, this.home.z + this.pan.y);
@@ -173,12 +205,13 @@ export class Stage {
     this.applyLight(this.hour);
 
     if (this.cut) {
-      const { from, to, fog = [60, 170] } = this.cut;
+      const { from, to, fog = FILM_FOG } = this.cut;
       this.camera.position.set(...from);
       this.camera.lookAt(...to);
       [this.fog.near, this.fog.far] = fog;
       const subject = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-      this.lens.focus.set(subject, subject * 0.8 + 4, subject * 2 + 30, 0.8);
+      this.lens.focus.copy(filmFocus(subject));
+      this.veil = 0;
       return;
     }
 
@@ -196,11 +229,41 @@ export class Stage {
       0.6 + Math.sin(ELEVATION) * this.distance,
       this.look.z + Math.cos(AZIMUTH) * flat,
     );
-    this.camera.lookAt(this.look.x, 0.6, this.look.z);
-    // The office is sharp from corner to corner; the city behind it is not.
-    this.lens.focus.set(this.distance, 3 + this.distance * 0.22, 8 + this.distance * 0.5, 1);
+    AIM.set(this.look.x, 0.6, this.look.z);
     this.fog.near = this.distance + 16;
     this.fog.far = this.distance + 95;
+    let k = 1;
+    if (this.sweep) {
+      this.sweep.t = Math.min(1, this.sweep.t + dt / this.sweep.seconds);
+      k = glide(this.sweep.t);
+      const [near, far] = this.sweep.cut.fog ?? FILM_FOG;
+      this.camera.position.lerpVectors(this.sweep.eye, this.camera.position, k);
+      AIM.lerpVectors(this.sweep.aim, AIM, k);
+      this.fog.near = THREE.MathUtils.lerp(near, this.fog.near, k);
+      this.fog.far = THREE.MathUtils.lerp(far, this.fog.far, k);
+      this.compose();
+      if (this.sweep.t >= 1) this.sweep = null;
+    }
+    this.camera.lookAt(AIM);
+    // The office is sharp from corner to corner; the city behind it is not.
+    const d = this.camera.position.distanceTo(AIM);
+    const fade = 8 + d * 0.5;
+    this.lens.focus.set(d, THREE.MathUtils.lerp(3 + d * 0.22, -fade, this.veil), fade, 1);
+    if (k < 1) this.lens.focus.lerp(filmFocus(d), 1 - k);
+  }
+
+  /** Ease the focus towards the menu or away from it. Runs even while the game is paused. */
+  settle(dt: number): void {
+    this.veil += (Number(this.veiled) - this.veil) * (this.calm ? 1 : 1 - Math.exp(-dt * 9));
+  }
+
+  /** How good a picture the player wants. "auto" goes by what the machine can do. */
+  setPicture(wanted: Picture): void {
+    this.wanted = wanted;
+    this.pacing = new Pace();
+    this.pacing.quality = wanted === "fast" ? 0 : 2;
+    this.lens.full = this.pacing.quality === 2;
+    this.resize();
   }
 
   /** How much further back to stand when the space left by the HUD is narrow. */
@@ -212,7 +275,7 @@ export class Stage {
   pace(seconds: number): void {
     const now = performance.now() / 1000;
     // The first seconds are loading, and always slow.
-    if (now < 5 || !this.pacing.frame(seconds, now)) return;
+    if (this.wanted !== "auto" || now < 5 || !this.pacing.frame(seconds, now)) return;
     this.lens.full = this.pacing.quality === 2;
     this.resize();
   }
@@ -336,3 +399,14 @@ function surroundings(): THREE.Scene {
 }
 
 const PROJECT = new THREE.Vector3();
+
+/** Sharp around the subject, and gently soft a long way behind it. */
+const FOCUS = new THREE.Vector4();
+function filmFocus(subject: number): THREE.Vector4 {
+  return FOCUS.set(subject, subject * 0.8 + 4, subject * 2 + 30, 0.8);
+}
+
+/** Slow away, slow to arrive. */
+function glide(t: number): number {
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}

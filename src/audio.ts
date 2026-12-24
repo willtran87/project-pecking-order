@@ -9,6 +9,9 @@ export class Sound {
   muted: boolean;
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  private music!: GainNode;
+  private effects!: GainNode;
+  private volumes = { music: 1, effects: 1 };
   private loops = new Map<Loop, GainNode>();
   private lastLay = 0;
   private ringing = 0;
@@ -38,6 +41,11 @@ export class Sound {
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.8;
     this.master.connect(ctx.destination);
+    this.music = ctx.createGain();
+    this.effects = ctx.createGain();
+    this.music.connect(this.master);
+    this.effects.connect(this.master);
+    this.volume(this.volumes.music, this.volumes.effects);
     this.load();
     await Promise.all(
       LOOPS.map(async (name) => {
@@ -48,7 +56,7 @@ export class Sound {
           source.loop = true;
           const gain = ctx.createGain();
           gain.gain.value = 0;
-          source.connect(gain).connect(this.master);
+          source.connect(gain).connect(this.music);
           source.start();
           this.loops.set(name, gain);
           if (this.wanted) this.fade(name, gain);
@@ -62,6 +70,14 @@ export class Sound {
   mute(muted: boolean): void {
     this.muted = muted;
     if (this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.8, this.ctx.currentTime, 0.05);
+  }
+
+  /** Both from 0 to 1. The ear hears the square of it as even steps. */
+  volume(music: number, effects: number): void {
+    this.volumes = { music, effects };
+    if (!this.ctx) return;
+    this.music.gain.setTargetAtTime(music ** 2, this.ctx.currentTime, 0.04);
+    this.effects.gain.setTargetAtTime(effects ** 2, this.ctx.currentTime, 0.04);
   }
 
   sleep(asleep: boolean): void {
@@ -165,7 +181,7 @@ export class Sound {
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(0.09 * volume, now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-    source.connect(filter).connect(gain).connect(this.master);
+    source.connect(filter).connect(gain).connect(this.effects);
     source.start(now, Math.random() * 0.2, 0.26);
   }
 
@@ -223,9 +239,14 @@ export class Sound {
         osc.start();
       }
       wobble.start();
-      filter.connect(chug).connect(this.motor).connect(this.master);
+      filter.connect(chug).connect(this.motor).connect(this.effects);
     }
     this.motor.gain.setTargetAtTime(level * 0.11, ctx.currentTime, ease);
+  }
+
+  /** Today's target is in the tank. */
+  enough(): void {
+    if (this.ready) [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.26, 0.07, "triangle", this.ctx!.currentTime + i * 0.09));
   }
 
   refuse(): void {
@@ -249,7 +270,7 @@ export class Sound {
       filter.frequency.value = lowpass;
       tail = osc.connect(filter);
     }
-    tail.connect(gain).connect(this.master);
+    tail.connect(gain).connect(this.effects);
     osc.start(at);
     osc.stop(at + seconds + 0.1);
   }

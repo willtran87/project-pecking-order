@@ -98,7 +98,8 @@ export class ColdOpen {
     this.world.film = null;
     this.world.tubes.root.visible = true;
     this.world.reset(this.today);
-    this.stage.setCut(null);
+    // Rise out of the last shot into the player's view. Skipping just cuts.
+    this.stage.setCut(null, this.index === this.shots.length - 1 ? 1.9 : 0);
     this.stage.setHour(0);
     this.done();
   }

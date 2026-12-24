@@ -1,7 +1,10 @@
+import type { Picture } from "./scene/stage.ts";
 import { Game, SAVE_VERSION, type GameState } from "./sim/game.ts";
 
 const KEY = "pecking-order.idle";
 const MUTE = "pecking-order.muted";
+const SETTINGS = "pecking-order.settings";
+const RESUME = "pecking-order.resume";
 
 interface Saved {
   at: number;
@@ -49,5 +52,53 @@ export function setMuted(muted: boolean): void {
     localStorage.setItem(MUTE, muted ? "1" : "0");
   } catch {
     // Fine, it just will not be remembered.
+  }
+}
+
+export interface Settings {
+  /** Both from 0 to 1. */
+  music: number;
+  effects: number;
+  picture: Picture;
+}
+
+export function loadSettings(): Settings {
+  const settings: Settings = { music: 1, effects: 1, picture: "auto" };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS) ?? "{}") as Partial<Settings>;
+    const level = (n: unknown) => (typeof n === "number" && n >= 0 && n <= 1 ? n : 1);
+    settings.music = level(saved.music);
+    settings.effects = level(saved.effects);
+    if (saved.picture === "best" || saved.picture === "fast") settings.picture = saved.picture;
+  } catch {
+    // Nothing saved, or not by us.
+  }
+  return settings;
+}
+
+export function saveSettings(settings: Settings): void {
+  try {
+    localStorage.setItem(SETTINGS, JSON.stringify(settings));
+  } catch {
+    // Fine, they just will not be remembered.
+  }
+}
+
+/** The page is about to reload by itself, so skip the title screen this once. */
+export function resumeNext(): void {
+  try {
+    sessionStorage.setItem(RESUME, "1");
+  } catch {
+    // The title screen it is.
+  }
+}
+
+export function resuming(): boolean {
+  try {
+    const yes = sessionStorage.getItem(RESUME) === "1";
+    sessionStorage.removeItem(RESUME);
+    return yes;
+  } catch {
+    return false;
   }
 }

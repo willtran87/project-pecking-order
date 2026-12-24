@@ -1,0 +1,152 @@
+// What is written on the boards.
+
+import type { Settings } from "../save.ts";
+import type { Picture } from "../scene/stage.ts";
+import { FIRST_QUOTA } from "../sim/balance.ts";
+import { eggs } from "../sim/offers.ts";
+import type { Line, Menu, Page } from "./menu.ts";
+
+export interface Desk {
+  menu: Menu;
+  thumbs: Map<string, string>;
+  /** The office on the books, or null before the first one. */
+  office(): { day: number; time: string; hens: number; held: number; quota: number } | null;
+  enter(): void;
+  open(): void;
+  watch(): void;
+  resume(): void;
+  goHome(): void;
+  settings: Settings;
+  /** Settings have changed: hear them, see them, keep them. */
+  apply(): void;
+  muted(): boolean;
+  mute(on: boolean): void;
+}
+
+const PICTURES: Record<Picture, string> = { auto: "Automatic", best: "Best", fast: "Fast" };
+
+export function titlePage(d: Desk): Page {
+  const office = d.office();
+  const lines: Line[] = office
+    ? [
+        { label: "Continue", value: () => `Day ${office.day}`, run: d.enter },
+        { label: "New office", value: () => "Day 1", run: () => d.menu.go(startOver(d)) },
+        { label: "Watch the opening", value: () => "50 seconds", run: d.watch },
+      ]
+    : [{ label: "Clock in", value: () => "Day 1", run: d.open }];
+  return { lines: [...lines, ...common(d)] };
+}
+
+export function pausePage(d: Desk): Page {
+  const office = d.office()!;
+  return {
+    head: "Paused",
+    say: `Day ${office.day}, ${office.time}. ${eggs(office.held)} of ${eggs(office.quota)} eggs.`,
+    lines: [
+      { label: "Back to work", run: d.resume },
+      ...common(d),
+      { label: "Title screen", value: () => "Saves first", run: d.goHome },
+    ],
+    leave: d.resume,
+  };
+}
+
+const common = (d: Desk): Line[] => [
+  { label: "How to play", run: () => d.menu.go(howTo(d)) },
+  { label: "Settings", run: () => d.menu.go(settingsPage(d)) },
+];
+
+function startOver(d: Desk): Page {
+  const office = d.office()!;
+  return {
+    head: "Close this office?",
+    say: `Day ${office.day} and ${office.hens === 1 ? "its one hen" : `all ${office.hens} hens`} go for good. You start again with ${eggs(FIRST_QUOTA)} eggs due.`,
+    keep: "Keep this office",
+    lines: [{ label: "Close it and start again", run: d.open, danger: true }],
+  };
+}
+
+function settingsPage(d: Desk): Page {
+  const { settings } = d;
+  const lines: Line[] = [
+    { label: "Sound", value: () => (d.muted() ? "Off" : "On"), run: () => d.mute(!d.muted()) },
+    level("Music", "music"),
+    level("Effects", "effects"),
+    {
+      label: "Picture",
+      value: () => PICTURES[settings.picture],
+      run: () => {
+        const all = Object.keys(PICTURES) as Picture[];
+        settings.picture = all[(all.indexOf(settings.picture) + 1) % all.length]!;
+        d.apply();
+      },
+    },
+  ];
+  if (document.fullscreenEnabled) {
+    lines.push({
+      label: "Full screen",
+      value: () => (document.fullscreenElement ? "On" : "Off"),
+      run: () => {
+        const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+        change.then(() => d.menu.refresh(), () => {});
+      },
+    });
+  }
+  return { head: "Settings", lines };
+
+  function level(label: string, key: "music" | "effects"): Line {
+    return {
+      label,
+      level: {
+        get: () => settings[key],
+        set: (value) => {
+          settings[key] = value;
+          if (value > 0 && d.muted()) d.mute(false);
+          d.apply();
+        },
+      },
+    };
+  }
+}
+
+function howTo(d: Desk): Page {
+  return {
+    head: "How to play",
+    body: () => {
+      const body = document.createElement("div");
+      body.className = "how";
+      const list = document.createElement("ol");
+      for (const [thumb, words] of [
+        ["rank-0", "Hens lay eggs. Spend them on more hens, promotions and things for the office."],
+        ["farmer", "At 5:00 the farmer collects. The panel at the top shows his target and your pace."],
+        ["rank-4", "If you are short, you pay the rest in hens. You choose who goes."],
+        ["golden", "Tap a hen to hurry an egg or wake her up. Tap a golden egg before it is gone."],
+      ] as const) {
+        const item = document.createElement("li");
+        const img = document.createElement("img");
+        img.src = d.thumbs.get(thumb) ?? "";
+        img.alt = "";
+        const text = document.createElement("p");
+        text.textContent = words;
+        item.append(img, text);
+        list.append(item);
+      }
+      body.append(list);
+      if (matchMedia("(hover: hover)").matches) {
+        const keys = document.createElement("dl");
+        for (const [key, does] of [["Drag or arrow keys", "Look around"], ["Wheel, + and −", "Closer or further"], ["Esc", "Pause"], ["M", "Sound on or off"]] as const) {
+          const row = document.createElement("div");
+          const dt = document.createElement("dt");
+          const dd = document.createElement("dd");
+          dt.textContent = key;
+          dd.textContent = does;
+          row.append(dt, dd);
+          keys.append(row);
+        }
+        body.append(keys);
+      }
+      return body;
+    },
+    lines: [],
+  };
+}
