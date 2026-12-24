@@ -62,6 +62,7 @@ async function boot(): Promise<void> {
     buy: (offer) => {
       if (!offer.buy()) sound.refuse();
     },
+    look: (id) => world.glance(id),
     wakeOne: () => {
       const sleeper = game.state.hens.find((h) => h.nap > 0);
       if (sleeper) poke(sleeper.id);
@@ -219,7 +220,8 @@ async function boot(): Promise<void> {
       if (target?.kind === "hen" && target.id === MABEL) startTheDay();
     } else if (target?.kind === "hen") {
       hover = target.id;
-      poke(target.id);
+      if (game.state.visit) hud.toggle(target.id);
+      else poke(target.id);
     } else {
       hover = null;
       if (target?.kind === "golden") game.catchGolden();
@@ -352,9 +354,10 @@ async function boot(): Promise<void> {
       );
     }
     if (news && (news.left -= dt) <= 0) news = null;
-    const about = hover ?? news?.id;
+    const about = hud.pointed ?? hover ?? news?.id;
     const hen = about === undefined ? undefined : game.hen(about);
-    hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null, news?.id === about ? news?.words : "");
+    const words = news?.id === about ? news?.words : hen && game.state.visit ? `Covers ${eggs(game.covers(hen))}` : "";
+    hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null, words);
     if (waiting) curtain.overMabel(world.tagPosition(MABEL));
     if (playing && !leaving && (saveWait -= dt) <= 0) {
       saveWait = 5;
