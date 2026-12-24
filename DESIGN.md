@@ -51,6 +51,7 @@ The company has its music piped in, and it is what an office had in 1990: electr
 - **The farmer brings his own music.** Harmonica, banjo and a boot on the floor, which nobody else in the building has. While the target is not covered they creep in over the company's tune, a clock starts, and the company's tune goes behind a wall. If you have enough eggs you hear none of that until he arrives.
 - **He has one tune in two moods.** Major if you paid, minor if you are short.
 - **At 5:00 the tape machine is switched off,** so the company's tune winds down in pitch. The next one starts from the top in the morning.
+- **The title screen has only the strings.** The rest of the band comes in with the player. Pausing turns the music down and does not stop it, so a tune never starts over because of a pause.
 - **Music stays under the effects.** A cluck or the till always has to be heard over a full band.
 
 Nothing is recorded. `music/voices.ts` works out every instrument when the page opens, and `music/tunes.ts` is the sheet music, written to be read and changed. `tests/music.test.ts` checks the score, since a wrong note in a text file is easy to miss.
@@ -59,9 +60,18 @@ Nothing is recorded. `music/voices.ts` works out every instrument when the page 
 
 Plain and slightly too calm. The company never says anything bad has happened. The farmer has no name: he is just "the farmer".
 
+## Title screen and menus
+
+The title screen is the player's own office, at its own time of day, seen from the street. Before the first office it is yesterday's. Hens type and lay for show, but nothing is earned and the clock stands still. `scene/front.ts` has the camera.
+
+- **Every menu is the lobby directory.** White letters on black felt in an aluminium frame, with what you get on the right. The yolk egg marks the line you are on. `ui/menu.ts` is the board, and `ui/pages.ts` is what is written on it. Add a page there before you invent another kind of panel.
+- **The camera flies in.** Continue and the end of the opening both sweep into the player's view. With reduced motion they cut.
+- **Pausing really stops the day,** including the farmer in mid stride. Sound, picture and leaving are behind the pause button, so the shop holds only the business.
+- **A question puts the harmless answer first.** "Keep this office" is above "Close it and start again".
+
 ## Cold open
 
-New players, and anyone who starts over, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the tank, the sign counts down, the farmer comes at 5:00, and he takes hens for what is missing.
+New players, and anyone who opens a new office, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the tank, the sign counts down, the farmer comes at 5:00, and he takes hens for what is missing.
 
 - **The tubes are struck for shots 9 and 10,** where the camera stands behind the desks and they would cross the farmer.
 - **It is the real game.** `sim/yesterday.ts` sets up an ordinary `Game`, and the rules decide who goes. Mabel is left because a hen hired that day covers nothing. `tests/yesterday.test.ts` fails if a balance change breaks that.
@@ -70,7 +80,7 @@ New players, and anyone who starts over, first watch 50 seconds of somebody else
 - **The first tap is Mabel.** Day 1 holds at 9:00 until the player taps her, even after a reload.
 - **Skip is there from the first second.** With reduced motion the shots are the same but the camera holds still. Phones held upright have their own framing, so change `wide` and `tall` together.
 
-While developing, open `/?coldopen` to play it again without touching your save.
+"Watch the opening" on the title screen plays it again and returns there. While developing, `/?coldopen` opens the game as a new player sees it, without touching your save.
 
 ## Not built yet
 

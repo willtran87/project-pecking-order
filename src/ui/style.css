@@ -341,7 +341,7 @@ h2,
   color: var(--ink);
 }
 
-:is(.chip, .go, .preset, .plain):hover:enabled {
+:is(.chip, .go, .preset):hover:enabled {
   filter: brightness(1.08);
 }
 
@@ -380,11 +380,40 @@ h2,
   );
 }
 
-.tabs {
+.topline {
   flex: none;
   display: flex;
-  padding: 10px 12px 0;
   gap: 4px;
+  padding: 10px 12px 0;
+}
+
+.tabs {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.pause {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -2px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.pause:hover {
+  background: rgb(255 255 255 / 0.17);
+}
+
+.pause span {
+  width: 14px;
+  height: 16px;
+  border: solid var(--paper);
+  border-width: 0 5px;
 }
 
 .tabs button {
@@ -646,26 +675,6 @@ h2,
   color: var(--paper-dim);
 }
 
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 24px;
-}
-
-.plain {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 2px solid var(--petrol-pale);
-  border-radius: 8px;
-  background: none;
-}
-
-.plain.danger {
-  border-color: var(--red);
-  background: var(--red);
-}
-
 /* ---- The farmer ---- */
 
 .visit {
@@ -816,8 +825,7 @@ h2,
   font-weight: 600;
 }
 
-.go,
-.open {
+.go {
   min-height: 48px;
   padding: 10px 24px;
   border: 0;
@@ -828,8 +836,7 @@ h2,
   font-size: 18px;
 }
 
-.go:disabled,
-.open:disabled {
+.go:disabled {
   background: #7d8b92;
   cursor: default;
 }
@@ -846,6 +853,86 @@ h2,
   height: 100%;
   background: var(--red);
   transform-origin: left;
+}
+
+/* ---- A new day: the page on the desk calendar ---- */
+
+.morning {
+  position: fixed;
+  z-index: 2;
+  top: 50%;
+  left: calc((100% - var(--shop)) / 2);
+  perspective: 900px;
+  pointer-events: none;
+}
+
+.sheet {
+  display: grid;
+  justify-items: center;
+  width: 236px;
+  margin: -150px 0 0 -118px;
+  padding: 0 18px 16px;
+  border-radius: 6px 6px 20px 6px;
+  background: linear-gradient(#fff, var(--paper) 40%);
+  box-shadow: 0 24px 50px -12px rgb(6 14 22 / 0.7), 0 3px 8px rgb(6 14 22 / 0.35);
+  color: var(--ink);
+  transform-origin: 50% 0;
+}
+
+.sheet.torn {
+  animation: torn 2.5s forwards;
+}
+
+.sheet b {
+  justify-self: stretch;
+  margin-inline: -18px;
+  padding: 7px 0 6px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(#2f5f70, var(--petrol));
+  color: var(--paper);
+  font-weight: 600;
+  font-size: 20px;
+  text-align: center;
+}
+
+.sheet i {
+  font: 400 112px / 1.12 Caprasimo, serif;
+}
+
+.sheet small {
+  font-weight: 600;
+  font-size: 19px;
+}
+
+@keyframes torn {
+  0% {
+    opacity: 0;
+    transform: translateY(-40px) rotateX(48deg);
+  }
+  11% {
+    opacity: 1;
+    transform: none;
+  }
+  76% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(70px, 260px) rotate(17deg);
+  }
+}
+
+.target.cheer {
+  animation: cheer 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@keyframes cheer {
+  30% {
+    transform: scale(1.055);
+    box-shadow: 0 0 0 4px var(--yolk), 0 0 46px rgb(255 209 102 / 0.75);
+  }
 }
 
 /* ---- Floating words ---- */
@@ -913,33 +1000,332 @@ h2,
   transform: none;
 }
 
-/* ---- Before Day 1: the gate, the film, the title ---- */
+/* ---- The title screen and every menu: a lobby directory ---- */
 
-.gate {
+.brand {
+  font: 400 min(15vw, 18.5vh, 176px) / 0.86 Caprasimo, "Cooper Black", serif;
+  letter-spacing: -0.01em;
+}
+
+.menu {
   position: fixed;
   z-index: 7;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: #070b0e;
-  transition: background-color 0.8s;
+  display: flex;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
 }
 
-.gate.lit {
-  background: transparent;
+.menu > .stripes {
+  display: none;
 }
 
-.gate .open:enabled {
-  background: var(--yolk);
-  color: var(--ink);
+.menu[data-at="title"] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: min(4.5vh, 40px);
+  /* From the top, so the name stays put while the board changes under it. */
+  padding-top: 7vh;
+  padding-left: max(5.5vw, env(safe-area-inset-left));
+  padding-bottom: 42px;
+  background: linear-gradient(96deg, rgb(10 28 37 / 0.86), rgb(10 28 37 / 0.6) 30%, transparent 62%);
 }
 
-.gate .open {
-  min-height: 60px;
-  padding: 12px 38px;
-  border-radius: 30px;
+.menu[data-at="title"] > .stripes {
+  display: block;
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.menu[data-at="title"] .brand {
+  text-shadow: 0 3px 0 rgb(9 24 32 / 0.55), 0 18px 40px rgb(9 24 32 / 0.5);
+}
+
+/* Still loading: nothing to see behind it yet. */
+.menu:has(.loading) {
+  background: var(--petrol-deep);
+}
+
+.menu[data-at="pause"] {
+  align-items: center;
+  justify-content: center;
+  background: rgb(9 26 34 / 0.55);
+  animation: dim 0.25s ease-out;
+}
+
+.menu[data-at="pause"] .brand {
+  display: none;
+}
+
+@keyframes dim {
+  from {
+    background: transparent;
+  }
+}
+
+/* Aluminium frame, black felt, white letters. */
+.board {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  padding: 11px;
+  border-radius: 9px;
+  background: linear-gradient(155deg, #e4e9e8, #a3aeb1 34%, #cfd6d6 52%, #8d999e 78%, #b9c2c3);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 -1px 0 rgb(0 0 0 / 0.25) inset, 0 26px 60px -14px rgb(5 16 22 / 0.8), 0 4px 10px rgb(5 16 22 / 0.4);
+}
+
+.board:has(.how) {
+  width: min(860px, 100%);
+}
+
+.menu[data-at="pause"] .board {
+  animation: hang 0.34s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+@keyframes hang {
+  from {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+.menu .head,
+.menu .say {
+  flex: none;
+  padding-inline: 22px;
+  background: var(--petrol);
+}
+
+.menu .head {
+  padding-top: 13px;
+  padding-bottom: 12px;
+  border-radius: 3px 3px 0 0;
+  font-size: 29px;
+  line-height: 1.1;
+}
+
+.menu .head:has(+ .say:not([hidden])) {
+  padding-bottom: 2px;
+}
+
+.menu .say {
+  padding-bottom: 13px;
+  color: #d3e0e4;
+  font-size: 17px;
+}
+
+.entries {
+  --at: 34px;
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 0;
+  border-radius: 3px;
+  background: repeating-linear-gradient(#121e25 0 3px, #1a2830 3px 4px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.65) inset;
+  scrollbar-color: #4b5f69 transparent;
+  scrollbar-width: thin;
+}
+
+.head:not([hidden]) ~ .entries {
+  border-radius: 0 0 3px 3px;
+}
+
+.entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: clamp(44px, 6vh, 52px);
+  margin: 0;
+  padding: 6px 22px 6px 54px;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font-weight: 600;
   font-size: 23px;
+  line-height: 1.15;
+  text-align: left;
+  text-shadow: 0 2px 1px rgb(0 0 0 / 0.75);
+  cursor: pointer;
+  transition: color 0.12s;
 }
+
+.entry .room {
+  flex: none;
+  color: #b4c4ca;
+  font-weight: 500;
+  font-size: 19px;
+}
+
+.entry:is(:focus, :focus-within) {
+  color: var(--yolk-lit);
+}
+
+.entry:is(:focus, :focus-within) .room {
+  color: var(--paper);
+}
+
+.entry:focus-visible {
+  outline-offset: -5px;
+}
+
+.entry:active:not(:has(input)) > span:first-child {
+  translate: 0 1px;
+}
+
+.entry.danger {
+  color: #ff9c86;
+}
+
+.entry.loading {
+  cursor: progress;
+  color: #b4c4ca;
+}
+
+/* The egg that marks the line you are on. */
+.entries::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 21px;
+  width: 17px;
+  height: 21px;
+  background: linear-gradient(120deg, var(--yolk-lit), var(--yolk) 55%, var(--yolk-deep));
+  mask: var(--egg) center / contain no-repeat;
+  opacity: 0;
+  transform: translateY(calc(var(--at) - 50%));
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+  pointer-events: none;
+}
+
+.entries.marked::before,
+.entries:has(.loading)::before {
+  opacity: 1;
+}
+
+.entries:has(.loading)::before {
+  animation: roll 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes roll {
+  from {
+    rotate: -22deg;
+  }
+  to {
+    rotate: 22deg;
+  }
+}
+
+/* The letters go up one line after another. */
+.board.changed .entries > * {
+  animation: letter 0.24s ease-out backwards;
+}
+
+.board.changed .entries > :nth-child(2) { animation-delay: 0.03s; }
+.board.changed .entries > :nth-child(3) { animation-delay: 0.06s; }
+.board.changed .entries > :nth-child(4) { animation-delay: 0.09s; }
+.board.changed .entries > :nth-child(5) { animation-delay: 0.12s; }
+.board.changed .entries > :nth-child(n + 6) { animation-delay: 0.15s; }
+
+@keyframes letter {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+.entry input {
+  appearance: none;
+  width: 46%;
+  height: 32px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--yolk) var(--level), #3a4c56 0) center / 100% 6px no-repeat;
+  cursor: pointer;
+}
+
+.entry input::-webkit-slider-thumb {
+  appearance: none;
+  width: 21px;
+  height: 26px;
+  border: 0;
+  border-radius: 50% / 58% 58% 42% 42%;
+  background: linear-gradient(120deg, #fff, #e8e2d2);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+}
+
+.entry input::-moz-range-thumb {
+  width: 21px;
+  height: 26px;
+  border: 0;
+  border-radius: 50% / 58% 58% 42% 42%;
+  background: linear-gradient(120deg, #fff, #e8e2d2);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+}
+
+.how {
+  padding: 8px 22px 4px;
+}
+
+.how ol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 30px;
+}
+
+.how li {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0;
+  font-size: 18px;
+}
+
+.how img {
+  width: 58px;
+  height: 58px;
+}
+
+.how dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 26px;
+  margin-top: 8px;
+  padding: 10px 0 6px;
+  border-top: 1px solid #3a4c56;
+}
+
+.how dt {
+  font-weight: 600;
+}
+
+.how dd {
+  color: #b4c4ca;
+}
+
+.dark {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  background: #070b0e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s;
+}
+
+.dark.on {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 0.34s;
+}
+
+/* ---- Before Day 1: the film and its title card ---- */
 
 .unseen {
   position: absolute;
@@ -977,9 +1363,8 @@ h2,
   text-align: center;
 }
 
-.title h1 {
+.title .brand {
   font-size: min(21vw, 27vh, 250px);
-  line-height: 0.88;
 }
 
 .title .stripes {
@@ -1059,7 +1444,7 @@ h2,
     height: 6px;
   }
 
-  .tabs {
+  .topline {
     padding-top: 4px;
   }
 
@@ -1100,6 +1485,85 @@ h2,
     bottom: 0;
     width: min(760px, calc(100% - 16px));
     border-radius: 14px 14px 0 0;
+  }
+}
+
+/* ---- The title screen on phones ---- */
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .menu[data-at="title"] {
+    justify-content: space-between;
+    align-items: stretch;
+    padding: max(28px, env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgb(10 28 37 / 0.78), transparent 34% 48%, rgb(10 28 37 / 0.72));
+  }
+
+  .menu[data-at="title"] .brand {
+    font-size: min(23vw, 17vh);
+    text-align: center;
+  }
+
+  .menu .board {
+    width: 100%;
+  }
+
+  .how ol {
+    grid-template-columns: 1fr;
+  }
+
+  .menu[data-at="pause"] {
+    padding-inline: 14px;
+  }
+}
+
+@media (max-height: 560px) {
+  .entry {
+    font-size: 20px;
+  }
+
+  .menu .head {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 23px;
+  }
+
+  .menu .say {
+    padding-bottom: 8px;
+    font-size: 15px;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .menu {
+    padding-block: 12px;
+  }
+
+  .menu[data-at="title"] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 26px;
+  }
+
+  .menu[data-at="title"] > .stripes {
+    height: 12px;
+  }
+
+  .menu[data-at="title"] .brand {
+    font-size: min(11.4vw, 27vh);
+  }
+
+  .board {
+    width: min(400px, 54%);
+  }
+
+  /* No room for both. */
+  .menu:has(.how) .brand {
+    display: none;
+  }
+
+  .menu .board:has(.how) {
+    width: 100%;
   }
 }
 
@@ -1145,7 +1609,7 @@ h2,
     transform: translateY(100%);
   }
 
-  .tabs {
+  .topline {
     padding-top: 4px;
   }
 
@@ -1162,6 +1626,12 @@ h2,
 
   .overtime {
     display: none;
+  }
+
+  /* In the middle of what the shop leaves of the office. */
+  .morning {
+    top: 34dvh;
+    scale: 0.72;
   }
 
   .floor {
@@ -1276,8 +1746,32 @@ h2,
   .target,
   .floor,
   .shop,
-  .gate {
+  .entries::before {
     transition: none;
+  }
+
+  .menu,
+  .menu[data-at="pause"] .board,
+  .board.changed .entries > *,
+  .entries:has(.loading)::before,
+  .target.cheer {
+    animation: none;
+  }
+
+  /* The page still comes and goes, but it does not fly. */
+  .sheet.torn {
+    animation-name: shown;
+  }
+
+  @keyframes shown {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    10%,
+    88% {
+      opacity: 1;
+    }
   }
 
   .start,

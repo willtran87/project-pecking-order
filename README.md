@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5188. Add `?speed=8` to run the clock faster while developing, or `?coldopen` to watch the opening again without touching your save.
+Then open http://localhost:5188. Add `?speed=8` to run the clock faster while developing, or `?coldopen` to see the game as a new player does, without touching your save.
 
 | Command | What it does |
 |---|---|
@@ -27,7 +27,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 
 ## How it plays
 
-New players first watch a 50 second opening: Mabel's first day, and everyone else's last. It can be skipped at any point.
+New players first watch a 50 second opening: Mabel's first day, and everyone else's last. It can be skipped at any point, and watched again from the title screen.
 
 - **Eggs are both your money and your debt.** Spend them on hens, promotions, departments and equipment. Whatever is left in the egg tank at 5:00 has to cover the farmer's target.
 - **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you.
@@ -35,7 +35,7 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 - **Meeting the target raises the next one.** It also builds a streak that makes everyone lay more.
 - **Leaving is safe.** The clock stops while the game is closed or in the background. The flock lays at half speed for up to two hours, and those eggs arrive after the farmer's next visit.
 
-Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera.
+Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `Esc` pauses, and `M` turns the sound on or off. Volume, picture quality and full screen are under Settings.
 
 ## Where things are
 
