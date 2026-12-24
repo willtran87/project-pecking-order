@@ -84,6 +84,16 @@ The title screen is the player's own office, at its own time of day, seen from t
 - **Pausing really stops the day,** including the farmer in mid stride. Sound, picture and leaving are behind the pause button, so the shop holds only the business.
 - **A question puts the harmless answer first.** "Keep this office" is above "Close it and start again".
 
+## Saves
+
+An office can hold many hours, so nothing the game does by itself may lose one.
+
+- **Every old office still opens.** To change what is saved, raise `SAVE_VERSION`, add a step to `sim/saved.ts`, and keep a real save from before the change in `tests/saves`. The tests fail without all three. The original is put aside before it is upgraded.
+- **A save is checked before it is used.** If it is damaged, the copy from the day before opens, and the title screen says so. The damaged one is put aside, not deleted.
+- **A newer version's save is left alone.** The game asks for a reload and does not offer a new office.
+- **One tab has the office.** Another one steps aside and offers "Carry on here". Before this, closing a forgotten tab could put an old day back over a new one.
+- **A file is the same save.** It goes through the same checks, and opening one asks first if there is already an office.
+
 ## Cold open
 
 New players, and anyone who opens a new office, first watch 50 seconds of somebody else's last day. It teaches the whole game without a word of explanation: eggs fill the tank, the sign counts down, the farmer comes at 5:00, and he takes hens for what is missing.
@@ -102,6 +112,8 @@ New players, and anyone who opens a new office, first watch 50 seconds of somebo
 "Watch the opening" on the title screen plays it again and returns there. While developing, `/?coldopen` opens the game as a new player sees it, without touching your save.
 
 ## Not built yet
+
+[PLAN.md](PLAN.md) says how the first three could work, and in what order.
 
 - A reason to start again: a prestige layer once all 48 desks are full
 - Content past roughly three hours of careful play

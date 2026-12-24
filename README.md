@@ -20,6 +20,7 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 - **Meeting the target raises the next one,** up to about what the office can lay in a day. It also builds a streak that makes everyone lay more.
 - **Records keeps the last 14 days.** It shows how each one stood at 5:00, who lays the most, and who left with the farmer.
 - **Leaving is safe.** The clock stops while the game is closed or in the background, or the computer is asleep. The flock lays at half speed for up to two hours, and those eggs arrive after the farmer's next visit.
+- **Your office is kept in the browser.** It is saved every few seconds. **Save file** in the menu makes a copy to keep, or to open on another computer.
 
 | Before 5:00 | At 5:00 |
 |---|---|
@@ -46,7 +47,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development server |
-| `npm test` | Tests for the rules, the music, saved settings and the shop's pictures |
+| `npm test` | Tests for the rules, the music, saved offices and settings, and the shop's pictures |
 | `npm run balance` | Plays 60 days as five kinds of player and prints how each fares. `npm run balance -- 160` plays longer |
 | `npm run build` | Type-check, then build to `site/` |
 | `npm run models` | Rebuild every model from `blender/build_kit.py` (needs Blender 5) |
@@ -61,11 +62,12 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | [src/music/](src/music) | The band. [tunes.ts](src/music/tunes.ts) is the sheet music, [voices.ts](src/music/voices.ts) the instruments |
 | [src/ui/](src/ui) | The HUD and menus, in plain DOM and CSS |
 | [src/main.ts](src/main.ts) | Loading, the main loop, and coming and going |
-| [src/save.ts](src/save.ts) | What the browser remembers |
+| [src/save.ts](src/save.ts) | What the browser remembers. [saved.ts](src/sim/saved.ts) reads and upgrades offices from older versions |
 | [scripts/](scripts) | The commands above that are not Vite |
-| [tests/](tests) | What `npm test` runs |
+| [tests/](tests) | What `npm test` runs. [saves/](tests/saves) has real offices from older versions |
 | [blender/](blender) | Model source. [build_kit.py](blender/build_kit.py) generates `public/models/kit.glb` and `pecking-order.blend` |
 | [DESIGN.md](DESIGN.md) | What the game is trying to be, and what is not built yet |
+| [PLAN.md](PLAN.md) | How it could become a longer game, stage by stage |
 
 To change a model, edit `blender/build_kit.py`, then run `npm run models` and `npm run pictures`. Edits made by hand in the `.blend` are overwritten by the next run.
 
