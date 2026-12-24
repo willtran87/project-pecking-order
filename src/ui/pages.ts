@@ -119,7 +119,7 @@ function howTo(d: Desk): Page {
       for (const [thumb, words] of [
         ["rank-0", "Hens lay eggs. Spend them on more hens, promotions and things for the office."],
         ["farmer", "At 5:00 the farmer collects. The panel at the top shows his target and your pace."],
-        ["rank-4", "If you are short, you pay the rest in hens. You choose who goes."],
+        ["rank-4", "If you are short, you pay the rest in hens. You choose who goes, in the list or at their desks."],
         ["golden", "Tap a hen to hurry an egg or wake her up. Tap a golden egg before it is gone."],
       ] as const) {
         const item = document.createElement("li");

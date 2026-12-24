@@ -58,6 +58,8 @@ export class Flock {
   readonly birds = new Map<number, Bird>();
   /** 0 = calm, 1 = everyone can see the truck and the hopper is short. */
   dread = 0;
+  /** The hens the player has picked for him, while there is still time to change it. */
+  marked: ReadonlySet<number> | null = null;
   private batches = new Map<string, Batch>();
   private pivots = new Map<string, THREE.Vector3>();
   private time = 0;
@@ -125,24 +127,31 @@ export class Flock {
     bird.arrive = () => this.patrol(bird, pod);
   }
 
-  /** The long walk. Resolves by calling `aboard` as she hops into the truck. */
-  march(bird: Bird, desk: number, truck: THREE.Vector3[], seconds: number, delay: number, aboard: () => void): void {
-    const from = bird.mode === "sit" ? wayOut(desk).slice(1) : wayOut(desk).slice(3);
-    bird.path = [...from, ...truck];
-    let length = 0;
-    let last = bird.pos;
-    for (const p of bird.path) {
-      length += last.distanceTo(p);
-      last = p;
-    }
-    bird.mode = "walk";
-    bird.asleep = false;
-    bird.wait = delay;
-    bird.speed = Math.max(3, length / Math.max(0.5, seconds - delay));
-    bird.arrive = () => {
-      bird.mode = "truck";
-      aboard();
-    };
+  /**
+   * The long walk, in single file. They all go at one pace and board `gap`
+   * seconds apart, nearest first, so nobody walks through anybody. `aboard` is
+   * called as each one hops into the truck.
+   */
+  march(line: readonly { bird: Bird; desk: number }[], truck: THREE.Vector3[], seconds: number, gap: number, aboard: (bird: Bird, i: number) => void): void {
+    const walks = line.map(({ bird, desk }) => {
+      const path = [...wayOut(desk).slice(bird.mode === "sit" ? 1 : 3), ...truck];
+      const length = path.reduce((sum, p, i) => sum + p.distanceTo(i ? path[i - 1]! : bird.pos), 0);
+      return { bird, path, length };
+    });
+    walks.sort((a, b) => a.length - b.length);
+    const due = (i: number) => Math.max(0.5, seconds - (walks.length - 1 - i) * gap);
+    const pace = Math.max(3, ...walks.map((w, i) => w.length / due(i)));
+    walks.forEach(({ bird, path, length }, i) => {
+      bird.mode = "walk";
+      bird.asleep = false;
+      bird.path = path;
+      bird.speed = pace;
+      bird.wait = due(i) - length / pace;
+      bird.arrive = () => {
+        bird.mode = "truck";
+        aboard(bird, i);
+      };
+    });
   }
 
   /** She lays: a squash, and a hop if someone tapped her. */
@@ -248,7 +257,9 @@ export class Flock {
     } else if (bird.mode === "sit") {
       // Bursts of pecking at the keyboard, then a look at the screen.
       const beat = (t * 0.42) % 1;
-      if (bird.cue !== "work" && this.dread > 0.05 && Math.sin(bird.phase * 9) < this.dread * 1.6 - 0.6) {
+      // Once some are picked, those look up and the rest have never been so busy.
+      const uneasy = this.marked ? this.marked.has(bird.id) : this.dread > 0.05 && Math.sin(bird.phase * 9) < this.dread * 1.6 - 0.6;
+      if (bird.cue !== "work" && uneasy) {
         turn = -0.35 + Math.sin(t * 2.3) * 0.25;
         nod = -0.12;
         tremble = 0.012;

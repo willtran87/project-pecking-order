@@ -227,6 +227,12 @@ interface Bit {
   feather: boolean;
 }
 
+interface Ring {
+  /** Where it hangs. Follows her. */
+  at: THREE.Vector3;
+  age: number;
+}
+
 export class Bits {
   readonly root = new THREE.Group();
   private bits: Bit[] = [];
@@ -234,6 +240,8 @@ export class Bits {
   private dust: Batch;
   private snores: { sprite: THREE.Sprite; age: number; from: THREE.Vector3 }[] = [];
   private glow: THREE.Sprite;
+  private rings = new Map<number, Ring>();
+  private hoops: Batch;
 
   constructor() {
     const shape = new THREE.SphereGeometry(1, 6, 4);
@@ -244,7 +252,9 @@ export class Bits {
     const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     this.feathers = new Batch([{ geometry: feather, material: matte }], 260, { receive: false });
     this.dust = new Batch([{ geometry: puff, material: matte }], 160, { cast: false, receive: false });
-    this.root.add(this.feathers, this.dust);
+    const red = new THREE.MeshStandardMaterial({ color: "#d8402f", emissive: "#d8402f", emissiveIntensity: 0.55, roughness: 0.5 });
+    this.hoops = new Batch([{ geometry: new THREE.TorusGeometry(0.34, 0.05, 8, 28).rotateX(Math.PI / 2), material: red }], 64, { cast: false, receive: false });
+    this.root.add(this.feathers, this.dust, this.hoops);
     const z = letter("z", "#ffffff");
     for (let i = 0; i < 36; i++) {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: z, transparent: true, depthTest: false, fog: false }));
@@ -282,12 +292,31 @@ export class Bits {
     free.from.copy(at);
   }
 
-  halo(at: THREE.Vector3 | null, time: number): void {
+  /** `far` is how many times further off than usual it is seen from. */
+  halo(at: THREE.Vector3 | null, time: number, far = 1): void {
     this.glow.visible = at !== null;
     if (at) {
       this.glow.position.set(at.x, 0.7, at.z);
-      this.glow.scale.setScalar(3 + Math.sin(time * 5) * 0.4);
+      this.glow.scale.setScalar((3 + Math.sin(time * 5) * 0.4) * Math.max(1, far));
     }
+  }
+
+  /** The ring round the tank is what he wants. These hang over who he gets. */
+  hang(over: ReadonlyMap<number, THREE.Vector3>, dt: number): void {
+    for (const id of this.rings.keys()) if (!over.has(id)) this.rings.delete(id);
+    this.hoops.begin();
+    for (const [id, at] of over) {
+      let ring = this.rings.get(id);
+      if (!ring) this.rings.set(id, (ring = { at: at.clone(), age: 0 }));
+      ring.at.copy(at);
+      ring.age += dt;
+      // Dropped over her, and it settles.
+      const t = Math.min(1, ring.age / 0.32);
+      const settle = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+      const sway = Math.sin(ring.age * 2.4 + id) * 0.07;
+      this.hoops.push(place(at.x, at.y + (1 - settle) * 0.9 + Math.sin(ring.age * 3 + id) * 0.02, at.z, 0, Math.max(0.01, settle), sway, sway));
+    }
+    this.hoops.end();
   }
 
   update(dt: number): void {
