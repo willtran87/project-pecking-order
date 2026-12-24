@@ -21,14 +21,14 @@ from shapes import Shape, make_materials  # noqa: E402
 
 # One unit is 70 cm: ceilings at 2.6 m, and desks cut down for hens. People and
 # vehicles were modelled by eye, so these bring each one to its real size.
-DALE = 0.82       # 1.95 m in his hat
+FARMER = 0.82     # 1.95 m in his hat
 TRUCK = 1.30      # 5.1 m long, 2.1 m high: an old stake-bed farm truck
 SEDAN = 1.46      # 4.5 m long, 1.4 m high
 LAMPPOST = 1.35   # 5.6 m
 TREE = 1.25       # 3.5 m
 
 # An insurance office downtown, about 1990: putty, slate, laminate, aluminium.
-# Red and straw are Dale's. He is the only farm thing in the building.
+# Red and straw are the farmer's. He is the only farm thing in the building.
 PUTTY = "#DAD8CF"
 PUTTY_DARK = "#BDBBB1"
 BONE = "#EFF0EC"
@@ -400,7 +400,7 @@ def cabinet():
 
 
 def table():
-    """A glass meeting room for four. One chair is always kept for Dale."""
+    """A glass meeting room for four. One chair is always kept for the farmer."""
     s = Shape("asset_table")
     s.cyl(0.84, 0.07, (0, 0, 0.74), PETROL_DARK, seg=30, bevel=0.02, slot="gloss")
     s.cyl(0.10, 0.68, (0, 0, 0.37), STEEL, seg=14, slot="gloss")
@@ -716,13 +716,13 @@ def truck():
 
 def farmer():
     """Two and a half hens tall. The hat hides most of his face, which is how he likes it."""
-    s = Shape("farmer_body", (0, 0, 1.45), DALE)
+    s = Shape("farmer_body", (0, 0, 1.45), FARMER)
     s.blob([
         (0.52, (0, 0.0, 1.55), (1.0, 0.86, 0.85)),
         (0.50, (0, -0.10, 1.80), (1.02, 0.92, 0.95)),
         (0.44, (0, 0.0, 2.25), (1.12, 0.72, 0.90)),
     ], DENIM, voxel=0.05, tris=900, shade=lambda co: 1.0).done(hard=False)
-    t = Shape("farmer_trim", (0, 0, 1.45), DALE)
+    t = Shape("farmer_trim", (0, 0, 1.45), FARMER)
     t.blob([
         (0.455, (0, 0.03, 2.32), (1.13, 0.74, 0.80)),
         (0.24, (-0.46, 0.0, 2.44), (1, 0.9, 0.9)),
@@ -734,7 +734,7 @@ def farmer():
     t.box((0.40, 0.05, 0.28), (0, -0.585, 1.92), DENIM_DARK, bevel=0.02, rot=(6, 0, 0))
     t.done(hard=False)
 
-    h = Shape("farmer_head", (0, 0, 2.66), DALE)
+    h = Shape("farmer_head", (0, 0, 2.66), FARMER)
     h.blob([
         (0.15, (0, 0, 2.70), (1, 1, 1.1)),
         (0.27, (0, -0.02, 2.96), (0.95, 0.95, 1.05)),
@@ -751,12 +751,12 @@ def farmer():
     h.done(hard=False)
 
     for side, x in (("l", 1), ("r", -1)):
-        a = Shape(f"farmer_arm_{side}", (x * 0.52, 0, 2.46), DALE)
+        a = Shape(f"farmer_arm_{side}", (x * 0.52, 0, 2.46), FARMER)
         a.tube([(x * 0.50, 0, 2.48), (x * 0.66, 0.0, 2.18), (x * 0.70, -0.06, 1.90)], [0.17, 0.145, 0.125], DALE_RED, sides=10)
         a.tube([(x * 0.70, -0.06, 1.92), (x * 0.70, -0.12, 1.66)], [0.10, 0.085], SKIN, sides=10)
         a.ball(0.125, (x * 0.70, -0.14, 1.56), SKIN, scale=(0.8, 1, 1.15), seg=12)
         a.done(hard=False)
-        g = Shape(f"farmer_leg_{side}", (x * 0.23, 0, 1.42), DALE)
+        g = Shape(f"farmer_leg_{side}", (x * 0.23, 0, 1.42), FARMER)
         g.tube([(x * 0.23, 0, 1.46), (x * 0.25, -0.02, 0.85), (x * 0.25, 0, 0.32)], [0.235, 0.19, 0.165], DENIM, sides=12)
         g.cyl(0.175, 0.34, (x * 0.25, 0, 0.26), "#5B3B25", r2=0.185, seg=16, bevel=0.03)
         g.ball(0.17, (x * 0.25, -0.14, 0.11), "#5B3B25", scale=(0.98, 1.55, 0.66), seg=14)
