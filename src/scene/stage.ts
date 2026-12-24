@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { Lens } from "./lens.ts";
-import { Pace } from "./pace.ts";
+import { Pace, type Habit } from "./pace.ts";
 
 interface Light {
   at: number;
@@ -91,6 +91,8 @@ export class Stage {
   veiled = false;
   private wanted: Picture = "auto";
   private inset = { right: 0, bottom: 0 };
+  /** The canvas has been emptied or reframed since it was last drawn. */
+  stale = true;
   private onTap: (x: number, y: number) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
@@ -135,6 +137,7 @@ export class Stage {
     this.renderer.setPixelRatio(this.pacing.quality === 0 ? Math.max(0.75, sharp * 0.6) : sharp);
     this.renderer.setSize(w, h, false);
     this.lens.setSize(this.renderer.domElement.width, this.renderer.domElement.height);
+    this.stale = true;
     this.compose();
   }
 
@@ -257,11 +260,18 @@ export class Stage {
     this.veil += (Number(this.veiled) - this.veil) * (this.calm ? 1 : 1 - Math.exp(-dt * 9));
   }
 
-  /** How good a picture the player wants. "auto" goes by what the machine can do. */
-  setPicture(wanted: Picture): void {
+  /** The next frame would look just like the last one, as long as the game is paused. */
+  get still(): boolean {
+    return !this.stale && Math.abs(Number(this.veiled) - this.veil) < 0.002;
+  }
+
+  /**
+   * How good a picture the player wants. "auto" goes by what the machine can do,
+   * starting from what it managed last time.
+   */
+  setPicture(wanted: Picture, habit?: Habit): void {
     this.wanted = wanted;
-    this.pacing = new Pace();
-    this.pacing.quality = wanted === "fast" ? 0 : 2;
+    this.pacing = new Pace(wanted === "auto" ? habit : { quality: wanted === "fast" ? 0 : 2, before: 0 });
     this.lens.full = this.pacing.quality === 2;
     this.resize();
   }
@@ -281,13 +291,17 @@ export class Stage {
     return Math.max(1, 1.25 / this.shape);
   }
 
-  /** Tell the stage how long the last frame took, so it can go easy on a slow machine. */
-  pace(seconds: number): void {
+  /**
+   * Tell the stage how long the last frame took, so it can go easy on a slow
+   * machine. When that changes the picture, it returns what to remember.
+   */
+  pace(seconds: number): Habit | null {
     const now = performance.now() / 1000;
     // The first seconds are loading, and always slow.
-    if (this.wanted !== "auto" || now < 5 || !this.pacing.frame(seconds, now)) return;
+    if (this.wanted !== "auto" || now < 5 || !this.pacing.frame(seconds, now)) return null;
     this.lens.full = this.pacing.quality === 2;
     this.resize();
+    return this.pacing.habit;
   }
 
   /** Build every material now, hidden ones too, so nothing stalls on first sight. */
@@ -297,6 +311,7 @@ export class Stage {
 
   render(): void {
     this.lens.render(this.scene, this.camera);
+    this.stale = false;
   }
 
   /** World position to CSS pixels. */

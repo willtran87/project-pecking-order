@@ -5,10 +5,10 @@ import type { Picture } from "../scene/stage.ts";
 import { FIRST_QUOTA } from "../sim/balance.ts";
 import { eggs } from "../sim/offers.ts";
 import type { Line, Menu, Page } from "./menu.ts";
+import { PICTURES } from "./pictures.ts";
 
 export interface Desk {
   menu: Menu;
-  thumbs: Map<string, string>;
   /** The office on the books, or null before the first one. */
   office(): { day: number; time: string; hens: number; held: number; quota: number } | null;
   enter(): void;
@@ -17,13 +17,15 @@ export interface Desk {
   resume(): void;
   goHome(): void;
   settings: Settings;
-  /** Settings have changed: hear them, see them, keep them. */
+  /** The volume has changed: hear it, keep it. */
   apply(): void;
+  /** So has the picture: see it, keep it. */
+  applyPicture(): void;
   muted(): boolean;
   mute(on: boolean): void;
 }
 
-const PICTURES: Record<Picture, string> = { auto: "Automatic", best: "Best", fast: "Fast" };
+const QUALITIES: Record<Picture, string> = { auto: "Automatic", best: "Best", fast: "Fast" };
 
 export function titlePage(d: Desk): Page {
   const office = d.office();
@@ -52,7 +54,7 @@ export function pausePage(d: Desk): Page {
 }
 
 const common = (d: Desk): Line[] => [
-  { label: "How to play", run: () => d.menu.go(howTo(d)) },
+  { label: "How to play", run: () => d.menu.go(howTo()) },
   { label: "Settings", run: () => d.menu.go(settingsPage(d)) },
 ];
 
@@ -74,11 +76,11 @@ function settingsPage(d: Desk): Page {
     level("Effects", "effects"),
     {
       label: "Picture",
-      value: () => PICTURES[settings.picture],
+      value: () => QUALITIES[settings.picture],
       run: () => {
-        const all = Object.keys(PICTURES) as Picture[];
+        const all = Object.keys(QUALITIES) as Picture[];
         settings.picture = all[(all.indexOf(settings.picture) + 1) % all.length]!;
-        d.apply();
+        d.applyPicture();
       },
     },
   ];
@@ -109,7 +111,7 @@ function settingsPage(d: Desk): Page {
   }
 }
 
-function howTo(d: Desk): Page {
+function howTo(): Page {
   return {
     head: "How to play",
     body: () => {
@@ -124,7 +126,7 @@ function howTo(d: Desk): Page {
       ] as const) {
         const item = document.createElement("li");
         const img = document.createElement("img");
-        img.src = d.thumbs.get(thumb) ?? "";
+        img.src = PICTURES.get(thumb) ?? "";
         img.alt = "";
         const text = document.createElement("p");
         text.textContent = words;

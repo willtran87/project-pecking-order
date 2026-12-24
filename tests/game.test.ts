@@ -159,6 +159,36 @@ test("missing on purpose does not pin the target low", () => {
   assert.ok(g.nextQuota(false) > 100);
 });
 
+/** Every desk, rank, rooster and asset there is. */
+function completeOffice(): Game {
+  const g = new Game();
+  while (!g.complete) {
+    g.state.eggs = Number.MAX_VALUE;
+    const bought = [g.hire(), g.lease(), g.hireRooster(), ...B.ASSETS.map((a) => g.buy(a.id)), ...B.RANKS.map((_, r) => r > 0 && g.promote(r))];
+    assert.ok(bought.some(Boolean), "stuck with something left to buy");
+  }
+  return g;
+}
+
+test("an office with nothing left to buy can always lay what he wants", () => {
+  const g = completeOffice();
+  g.state.eggs = 0;
+  for (let day = 1; day < 60; day++) {
+    runTo(g, () => g.state.day === day + 1);
+    assert.ok(g.state.quota <= g.rate * B.DAY_SECONDS * B.QUOTA_CEILING_COMPLETE, `day ${g.state.day}`);
+  }
+  assert.equal(g.state.totals.missed, 0);
+});
+
+test("an office saved with an impossible target is let off", () => {
+  const full = completeOffice();
+  full.state.quota = full.rate * B.DAY_SECONDS * 4;
+  assert.ok(new Game(full.state).state.quota <= full.rate * B.DAY_SECONDS);
+  // An ordinary one is left as it was.
+  const g = new Game();
+  assert.equal(new Game(structuredClone(g.state)).state.quota, B.FIRST_QUOTA);
+});
+
 test("nothing can be bought while the farmer is here", () => {
   const g = new Game();
   g.state.eggs = 1e6;

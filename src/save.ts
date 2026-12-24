@@ -1,10 +1,15 @@
+import type { Habit } from "./scene/pace.ts";
 import type { Picture } from "./scene/stage.ts";
 import { Game, SAVE_VERSION, type GameState } from "./sim/game.ts";
 
 const KEY = "pecking-order.idle";
 const MUTE = "pecking-order.muted";
 const SETTINGS = "pecking-order.settings";
+const PACE = "pecking-order.pace";
 const RESUME = "pecking-order.resume";
+
+/** After this long the full picture gets another chance. Machines are sometimes just busy. */
+const HABIT_LASTS = 7 * 24 * 60 * 60 * 1000;
 
 interface Saved {
   at: number;
@@ -81,6 +86,27 @@ export function saveSettings(settings: Settings): void {
     localStorage.setItem(SETTINGS, JSON.stringify(settings));
   } catch {
     // Fine, they just will not be remembered.
+  }
+}
+
+/** The picture this machine could keep up with last time, if that is worth knowing. */
+export function loadHabit(): Habit | undefined {
+  try {
+    const { quality, before, at } = JSON.parse(localStorage.getItem(PACE) ?? "{}") as Partial<Habit & { at: number }>;
+    if ((quality !== 0 && quality !== 1) || !Number.isFinite(before) || !(Date.now() - at! < HABIT_LASTS)) return undefined;
+    return { quality, before: before! };
+  } catch {
+    return undefined;
+  }
+}
+
+/** null forgets it. */
+export function saveHabit(habit: Habit | null): void {
+  try {
+    if (habit) localStorage.setItem(PACE, JSON.stringify({ ...habit, at: Date.now() }));
+    else localStorage.removeItem(PACE);
+  } catch {
+    // Fine, it will find out again.
   }
 }
 
