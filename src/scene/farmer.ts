@@ -5,14 +5,32 @@ import * as THREE from "three";
 import { VISIT } from "../sim/balance.ts";
 import type { Visit } from "../sim/game.ts";
 import type { Kit } from "./kit.ts";
-import { CHOOSE_SPOT, COUNT_SPOT, HOPPER, ROAD_Z, TRUCK_DOOR, TRUCK_PARK_X } from "./layout.ts";
+import { CHOOSE_SPOT, COUNT_SPOT, HOPPER, ROAD_Z, TRUCK_DOOR, TRUCK_PARK_X, VISITOR } from "./layout.ts";
 
 /** Seconds before 5:00 that the truck comes into view. */
 export const TRUCK_SEEN = 26;
 export const PEDAL_AFTER = 1.3;
-const WHEEL_RADIUS = 0.6;
+export const WHEEL_RADIUS = 0.6;
+export const WHEELS = [[-2.24, -1.14], [-2.24, 1.14], [2.31, -1.14], [2.31, 1.14]] as const;
+/** The truck he brings on moving day, against the usual one. */
+export const BIGGER = 1.45;
+/** On moving day he is off this long before the end of it. */
+const OFF = 4.2;
+/** Seconds for the truck to be brought round, once it is yours. */
+const BROUGHT_ROUND = 4.5;
 
-type Act = "stand" | "count" | "wait" | "point";
+type Act = "stand" | "count" | "wait" | "point" | "sit";
+
+/** What he needs to know about the day. */
+export interface Round {
+  /** Seconds until he is due. */
+  left: number;
+  visit: Visit | null;
+  /** Moving day. */
+  moving: boolean;
+  /** You bought the truck. */
+  yours: boolean;
+}
 
 /** Direction for the cold open: where the farmer walks to, and what he does there. */
 export interface Cue {
@@ -39,16 +57,16 @@ export class Farmer {
   private stride = 0;
   private time = 0;
   private lastX = -80;
+  /** Seconds since the truck changed hands. */
+  private owned = 0;
 
   constructor(kit: Kit) {
     this.truck.add(kit.make("truck"), kit.make("truck_lights"), this.bed);
-    for (const x of [-2.24, 2.31]) {
-      for (const z of [-1.14, 1.14]) {
-        const wheel = kit.make("truck_wheel");
-        wheel.position.set(x, WHEEL_RADIUS, z);
-        this.wheels.push(wheel);
-        this.truck.add(wheel);
-      }
+    for (const [x, z] of WHEELS) {
+      const wheel = kit.make("truck_wheel");
+      wheel.position.set(x, WHEEL_RADIUS, z);
+      this.wheels.push(wheel);
+      this.truck.add(wheel);
     }
     this.beams = new THREE.SpotLight("#ffe2a0", 0, 26, 0.5, 0.7, 1.1);
     this.truck.position.set(-80, -0.05, ROAD_Z);
@@ -79,49 +97,76 @@ export class Farmer {
     this.man.rotation.y = face;
   }
 
-  update(dt: number, clock: number, visit: Visit | null, lamps: number): void {
+  /** A different office has come on. Whatever is outside is there already. */
+  reset(yours: boolean): void {
+    this.cue = null;
+    this.owned = yours ? BROUGHT_ROUND : 0;
+  }
+
+  update(dt: number, round: Round, lamps: number): void {
+    const { visit, moving, yours } = round;
     this.time += dt;
     let x: number;
     let seen = true;
-    if (!visit) {
-      seen = clock < TRUCK_SEEN;
-      const p = THREE.MathUtils.clamp(1 - clock / TRUCK_SEEN, 0, 1);
+    if (yours) {
+      this.owned += dt;
+      const p = Math.min(1, this.owned / BROUGHT_ROUND);
+      x = THREE.MathUtils.lerp(-78, TRUCK_PARK_X, 1 - (1 - p) ** 2);
+    } else if (!visit) {
+      seen = round.left < TRUCK_SEEN;
+      const p = THREE.MathUtils.clamp(1 - round.left / TRUCK_SEEN, 0, 1);
       x = THREE.MathUtils.lerp(-78, TRUCK_PARK_X, 1 - (1 - p) ** 2);
     } else if (visit.stage === "leave") {
       const t = Math.max(0, (VISIT.leave - visit.left - PEDAL_AFTER) / (VISIT.leave - PEDAL_AFTER));
       x = TRUCK_PARK_X + 52 * t * t;
+    } else if (visit.stage === "gone") {
+      seen = false;
+      x = TRUCK_PARK_X + 60;
+    } else if (moving && visit.stage === "load") {
+      const t = Math.max(0, 1 - visit.left / (OFF - PEDAL_AFTER));
+      x = TRUCK_PARK_X + 56 * t * t;
     } else {
       x = TRUCK_PARK_X;
     }
     const rolled = x - this.lastX;
     this.lastX = x;
     this.truck.visible = seen;
+    this.truck.scale.setScalar(moving ? BIGGER : 1);
     const rolling = Math.abs(rolled) > 0.0005;
     this.truck.position.x = x;
-    this.truck.position.y = -0.05 + (rolling ? Math.abs(Math.sin(x * 1.9)) * 0.045 : visit ? Math.sin(this.time * 42) * 0.004 : 0);
+    this.truck.position.y = -0.05 + (rolling ? Math.abs(Math.sin(x * 1.9)) * 0.045 : visit && !yours ? Math.sin(this.time * 42) * 0.004 : 0);
     this.truck.rotation.z = rolling ? Math.sin(x * 1.3) * 0.012 : 0;
     for (const w of this.wheels) w.rotation.z -= rolled / WHEEL_RADIUS;
-    this.beams.intensity = seen ? lamps * 90 : 0;
+    this.beams.intensity = seen && !(yours && !rolling) ? lamps * 90 : 0;
     this.beams.position.set(x + 3.5, 1.5, ROAD_Z);
     this.beams.target.position.set(x + 17, -0.05, ROAD_Z);
 
-    this.moveMan(dt, visit);
+    this.moveMan(dt, yours ? null : visit, moving);
   }
 
-  private moveMan(dt: number, visit: Visit | null): void {
-    if (!visit) {
+  private moveMan(dt: number, visit: Visit | null, moving: boolean): void {
+    if (!visit || visit.stage === "gone") {
       this.man.visible = false;
       this.pos.set(TRUCK_DOOR.x, 0, TRUCK_DOOR.z);
       return;
     }
     const gone = VISIT.leave - visit.left;
-    this.man.visible = visit.stage !== "leave" || gone < PEDAL_AFTER;
+    const off = moving && visit.stage === "load" && visit.left < OFF;
+    this.man.visible = visit.stage === "leave" ? gone < PEDAL_AFTER : !(off && visit.left < OFF - PEDAL_AFTER);
     let goal: { x: number; z: number } = COUNT_SPOT;
     let face = Math.atan2(HOPPER.x - COUNT_SPOT.x, HOPPER.z - COUNT_SPOT.z);
     let act: Act = visit.stage === "count" ? "count" : "stand";
     if (this.cue) {
       goal = this.cue;
       ({ face, act } = this.cue);
+    } else if (visit.stage === "wait") {
+      // He was here already. Nobody saw him come in.
+      goal = VISITOR;
+      face = VISITOR.face;
+      act = "sit";
+      if (this.pos.x !== VISITOR.x) this.put(VISITOR.x, VISITOR.z, face);
+    } else if (off) {
+      goal = TRUCK_DOOR;
     } else if (visit.stage === "choose" || visit.stage === "load") {
       goal = CHOOSE_SPOT;
       face = visit.stage === "choose" ? Math.PI * 1.04 : -2.0;
@@ -129,7 +174,7 @@ export class Farmer {
     } else if (visit.stage === "leave") {
       goal = TRUCK_DOOR;
     }
-    const speed = this.cue?.speed ?? (visit.stage === "leave" ? 8 : 4.6);
+    const speed = this.cue?.speed ?? (visit.stage === "leave" || off ? 8 : 4.6);
     const dx = goal.x - this.pos.x;
     const dz = goal.z - this.pos.z;
     const gap = Math.hypot(dx, dz);
@@ -150,6 +195,12 @@ export class Farmer {
     const { head, armL, armR, legL, legR } = this.limbs;
     legL.rotation.x += (swing * 0.55 - legL.rotation.x) * ease;
     legR.rotation.x += (-swing * 0.55 - legR.rotation.x) * ease;
+    const sitting = !walking && act === "sit";
+    if (sitting) {
+      // Boots out, hands on his knees, in no hurry.
+      legL.rotation.x = -1.16;
+      legR.rotation.x = -1.1 - Math.max(0, Math.sin(this.time * 1.7)) * 0.05;
+    }
     let left = -swing * 0.45;
     let right = swing * 0.45;
     let nod = walking ? 0 : (this.cue?.nod ?? 0);
@@ -164,6 +215,10 @@ export class Farmer {
       look = Math.sin(this.time * 0.8) * 0.55;
       left = 0.12;
       right = 0.12;
+    } else if (sitting) {
+      left = right = -0.62;
+      look = Math.sin(this.time * 0.5) * 0.4;
+      nod = 0.06;
     } else if (!walking && act === "point") {
       // A thumb towards the truck.
       left = -1.35 + Math.sin(this.time * 4) * 0.1;
@@ -172,6 +227,6 @@ export class Farmer {
     armR.rotation.x += (right - armR.rotation.x) * ease;
     head.rotation.x += (nod - head.rotation.x) * ease;
     head.rotation.y += (look - head.rotation.y) * ease;
-    this.man.position.set(this.pos.x, walking ? Math.abs(Math.sin(this.stride)) * 0.07 : 0, this.pos.z);
+    this.man.position.set(this.pos.x, walking ? Math.abs(Math.sin(this.stride)) * 0.07 : sitting ? -0.5 : 0, this.pos.z);
   }
 }

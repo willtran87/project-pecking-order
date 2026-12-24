@@ -149,6 +149,21 @@ h2,
   background: linear-gradient(#a92f1f, var(--red));
 }
 
+/* Where he comes at noon as well. */
+.hours li.visit-too {
+  position: relative;
+  color: var(--paper);
+  opacity: 1;
+}
+
+.hours li.visit-too::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -26px;
+  background: linear-gradient(#a92f1f, var(--red));
+}
+
 .road {
   position: absolute;
   inset: 0 34px;
@@ -335,6 +350,15 @@ h2,
 
 .chip.call {
   background: linear-gradient(var(--red), #ab3120);
+}
+
+.chip.ring {
+  background: linear-gradient(#3d7185, var(--petrol));
+}
+
+.chip.seat {
+  background: linear-gradient(#fff, var(--paper));
+  color: var(--ink);
 }
 
 .chip.gold {
@@ -658,8 +682,14 @@ h2,
   color: var(--ink);
 }
 
-.row.sold .price::before {
+:is(.row.sold, .row.asks) .price::before {
   content: none;
+}
+
+/* Not for sale: it opens a board. */
+.row.asks:not([aria-disabled="true"]) .price {
+  background: linear-gradient(#fff, var(--paper) 60%);
+  box-shadow: inset 0 -3px 0 #b9c6cb, 0 2px 5px rgb(4 16 22 / 0.4);
 }
 
 .row.sold .price,
@@ -762,6 +792,30 @@ h2,
   margin-right: 6px;
   background: var(--yolk);
   border-radius: 2px;
+}
+
+.files {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 8px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px 8px 16px 8px;
+  background: linear-gradient(#24404d, var(--ink));
+  box-shadow: var(--lift);
+  font-weight: 600;
+  text-align: left;
+}
+
+.files:hover {
+  filter: brightness(1.12);
+}
+
+.files span:last-child {
+  color: var(--paper-dim);
 }
 
 .facts > div {
@@ -1290,6 +1344,65 @@ h2,
   transition: color 0.12s;
 }
 
+.entry .words {
+  min-width: 0;
+}
+
+.entry small {
+  display: block;
+  color: #b4c4ca;
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.entry img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px 8px 14px 8px;
+  background: radial-gradient(circle at 50% 38%, #7ba6b4, #47788a 70%);
+}
+
+/* A list of hens: the name goes next to her picture, not out in the middle. */
+.entry:has(img) {
+  gap: 12px;
+  padding-block: 4px;
+}
+
+.entry:has(img) .room {
+  margin-left: auto;
+  text-align: right;
+}
+
+.entry[aria-disabled="true"] {
+  color: #8da0a8;
+  cursor: default;
+}
+
+.entry[aria-disabled="true"] :is(small, .room) {
+  color: #8da0a8;
+}
+
+.entry[aria-pressed="true"] {
+  background: rgb(247 185 46 / 0.17);
+}
+
+.entry[aria-pressed="true"] .room {
+  color: var(--yolk-lit);
+  font-weight: 600;
+}
+
+.entry.stick {
+  position: sticky;
+  z-index: 1;
+  bottom: -8px;
+  margin-bottom: -8px;
+  min-height: 60px;
+  border-top: 1px solid #4b5f69;
+  background: #16232b;
+}
+
 .entry .room {
   flex: none;
   color: #b4c4ca;
@@ -1309,7 +1422,7 @@ h2,
   outline-offset: -5px;
 }
 
-.entry:active:not(:has(input)) > span:first-child {
+.entry:active:not(:has(input), [aria-disabled="true"]) > .words {
   translate: 0 1px;
 }
 
@@ -1401,6 +1514,54 @@ h2,
   border-radius: 50% / 58% 58% 42% 42%;
   background: linear-gradient(120deg, #fff, #e8e2d2);
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+}
+
+/* What is in a file, under the name and before what you can do about it. */
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  margin: 4px 22px 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #3a4c56;
+}
+
+.card img {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  margin-top: 6px;
+  border-radius: 10px 10px 22px 10px;
+  background: radial-gradient(circle at 50% 38%, #7ba6b4, #47788a 70%);
+}
+
+.card dl {
+  flex: 1;
+  min-width: 0;
+}
+
+.card dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 4px 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.card dt {
+  flex: none;
+  color: #b4c4ca;
+}
+
+.card dd {
+  font-weight: 600;
+  text-align: right;
+  text-wrap: balance;
+}
+
+.board:has(.card, .long) {
+  width: min(560px, 100%);
 }
 
 .how {

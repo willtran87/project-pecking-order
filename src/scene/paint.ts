@@ -50,14 +50,14 @@ function tiles(c: CanvasRenderingContext2D, w: number, h: number, size: number, 
 }
 
 /** Polished vinyl in the aisles: pale, cool, and waxed every Friday. */
-export function floorTiles(): THREE.CanvasTexture {
+export function floorTiles(hue = 202, depth = 11, light = 60): THREE.CanvasTexture {
   return REPEAT(canvas(1024, 1024, (c, w, h) => {
     const r = dice(11);
     const k = 128;
     for (let y = 0; y < h / k; y++) {
       for (let x = 0; x < w / k; x++) {
-        const l = ((x + y) % 2 ? 61.5 : 59) + (r() - 0.5) * 2.4;
-        c.fillStyle = `hsl(202 11% ${l}%)`;
+        const l = light + ((x + y) % 2 ? 1.5 : -1) + (r() - 0.5) * 2.4;
+        c.fillStyle = `hsl(${hue} ${depth}% ${l}%)`;
         c.fillRect(x * k, y * k, k, k);
         // Marbling, one direction to a tile.
         for (let i = 0; i < 46; i++) {
@@ -80,6 +80,47 @@ export function floorTiles(): THREE.CanvasTexture {
 }
 
 /** A department's own carpet, with a border so it reads as a place. */
+/** Old floorboards, for a building that used to be something else. */
+export function floorBoards(hue: number, depth: number, light: number): THREE.CanvasTexture {
+  return REPEAT(canvas(1024, 1024, (c, w, h) => {
+    const r = dice(29);
+    const wide = 64;
+    for (let y = 0; y < h; y += wide) {
+      let x = -r() * 300;
+      while (x < w) {
+        const long = 260 + r() * 260;
+        const l = light + (r() - 0.5) * 9;
+        // The ends that run over come back in on the other side, so it repeats without a seam.
+        for (const at of [x, x - w]) {
+          c.fillStyle = `hsl(${hue + (r() - 0.5) * 5} ${depth}% ${l}%)`;
+          c.fillRect(at, y, long, wide);
+          c.fillStyle = "rgba(40,24,12,.55)";
+          c.fillRect(at, y, 2, wide);
+        }
+        x += long;
+      }
+      for (let i = 0; i < 70; i++) {
+        c.fillStyle = r() < 0.5 ? "rgba(60,36,18,.10)" : "rgba(255,236,206,.09)";
+        c.fillRect(r() * w, y + r() * wide, 60 + r() * 200, 1 + r() * 1.5);
+      }
+      c.fillStyle = "rgba(40,24,12,.5)";
+      c.fillRect(0, y, w, 2);
+    }
+  }));
+}
+
+export function lawn(): THREE.CanvasTexture {
+  return REPEAT(canvas(512, 512, (c, w, h) => {
+    const r = dice(41);
+    c.fillStyle = "#7f9a5b";
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = r() < 0.5 ? "rgba(60,92,42,.28)" : "rgba(176,196,120,.24)";
+      c.fillRect(r() * w, r() * h, 1 + r() * 2, 2 + r() * 5);
+    }
+  }));
+}
+
 export function carpet(color: string): THREE.CanvasTexture {
   return canvas(768, 540, (c, w, h) => {
     tiles(c, w, h, 60, color, 0.07, 3);
@@ -181,13 +222,74 @@ export function mark(c: CanvasRenderingContext2D, x: number, y: number, size: nu
 }
 
 /** The name in raised letters, for the wall behind the front desk. */
-export function nameplate(): THREE.CanvasTexture {
+/** `branch` is which office it is, once there has been more than one. */
+export function nameplate(branch = "", ink = "#eef2f1"): THREE.CanvasTexture {
   return canvas(1024, 192, (c, _w, h) => {
     mark(c, 40, 16, 160, "#f7b92e");
-    c.fillStyle = "#eef2f1";
+    c.fillStyle = ink;
     c.textBaseline = "middle";
-    c.font = "118px Caprasimo";
-    c.fillText("Pecking Order", 214, h / 2 + 6, 780);
+    c.font = `${branch ? 98 : 118}px Caprasimo`;
+    c.fillText("Pecking Order", 214, h / 2 + (branch ? -26 : 6), 780);
+    if (!branch) return;
+    c.font = "600 58px 'Barlow Semi Condensed'";
+    c.fillText(branch, 220, h / 2 + 56, 780);
+  });
+}
+
+/** Engraved, for the front of the manager's desk. */
+export function deskPlate(name: string): THREE.CanvasTexture {
+  return canvas(512, 112, (c, w, h) => {
+    c.fillStyle = "#1c3b48";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#ffe6a8";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "58px Caprasimo";
+    c.fillText(name, w / 2, 44, w - 40);
+    c.font = "600 27px 'Barlow Semi Condensed'";
+    c.fillText("Office manager", w / 2, 88);
+  });
+}
+
+/** On the manager's screen: a column of figures that adds up. */
+export function ledger(): THREE.CanvasTexture {
+  return canvas(256, 192, (c, w, h) => {
+    c.fillStyle = "#0f2c33";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#8fe0b4";
+    const r = dice(5);
+    for (let y = 0; y < 7; y++) {
+      c.fillRect(18, 22 + y * 20, 50 + r() * 60, 7);
+      c.fillRect(170 + r() * 24, 22 + y * 20, 40, 7);
+    }
+    c.fillRect(160, 164, 78, 3);
+    c.fillStyle = "#f7b92e";
+    c.fillRect(176, 172, 60, 9);
+  });
+}
+
+/** Over a hen whose telephone is ringing: a receiver, and the noise it makes. */
+export function ringing(): THREE.CanvasTexture {
+  return canvas(128, 128, (c) => {
+    c.fillStyle = "#f7b92e";
+    c.beginPath();
+    c.arc(64, 64, 50, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#16242c";
+    c.lineCap = "round";
+    c.translate(64, 66);
+    c.rotate(-0.6);
+    c.lineWidth = 11;
+    c.beginPath();
+    c.arc(0, 16, 30, Math.PI * 1.18, Math.PI * 1.82);
+    c.stroke();
+    c.lineWidth = 17;
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(s * 25, 4);
+      c.lineTo(s * 27, 12);
+      c.stroke();
+    }
   });
 }
 

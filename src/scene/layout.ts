@@ -37,8 +37,14 @@ export function podCenter(pod: number): { x: number; z: number } {
   return { x, z };
 }
 
-/** Where a hen sits. She faces +Z with the desk in front of her. */
+/** The manager's desk, just inside the door, and the chair kept for the farmer. */
+export const MANAGER = { x: 2.35, z: 7.62 } as const;
+/** It faces the tank, so that he can watch it, and so that you can see he is sitting. */
+export const VISITOR = { x: 0.62, z: 7.5, face: -0.98 } as const;
+
+/** Where a hen sits. She faces +Z with the desk in front of her. The manager's desk is -1. */
 export function seat(desk: number): { x: number; z: number } {
+  if (desk < 0) return MANAGER;
   const c = podCenter(Math.floor(desk / DESKS_PER_POD));
   const i = desk % DESKS_PER_POD;
   return { x: c.x + ((i % 4) - 1.5) * 2.1 + 0.06, z: c.z - 0.25 + (i < 4 ? 1.45 : -1.45) };
@@ -64,19 +70,41 @@ export const TRUCK_DOOR = { x: TRUCK_PARK_X + 0.3, z: ROAD_Z - 2.1 } as const;
 export const COUNT_SPOT = { x: -3.9, z: 12.0 } as const;
 export const CHOOSE_SPOT = { x: 0.6, z: 10.2 } as const;
 
+/** Behind her chair, and in front of her desk, once there is a manager to walk round. */
+const BEHIND = 1.36;
+const IN_FRONT = 9.3;
+
 /** Walk from a desk to the door, along the aisles. Reverse it to come in. */
-export function wayOut(desk: number): Vector3[] {
+export function wayOut(desk: number, guarded = false): Vector3[] {
   const s = seat(desk);
+  if (desk < 0) {
+    return [new Vector3(s.x, 0, s.z), new Vector3(s.x + 0.98, 0, s.z + 0.1), new Vector3(s.x + 0.98, 0, IN_FRONT), new Vector3(DOOR.x, 0, DOOR.z)];
+  }
+  const row = s.z + (guarded ? BEHIND : 1.62);
   const c = podCenter(Math.floor(desk / DESKS_PER_POD));
   const aisleX = c.x + TILE_W / 2;
   return [
     new Vector3(s.x, 0, s.z),
     new Vector3(s.x + 0.98, 0, s.z + 0.1),
-    new Vector3(s.x + 0.98, 0, s.z + 1.62),
-    new Vector3(aisleX, 0, s.z + 1.62),
-    new Vector3(aisleX, 0, 8.7),
+    new Vector3(s.x + 0.98, 0, row),
+    new Vector3(aisleX, 0, row),
+    new Vector3(aisleX, 0, guarded && aisleX > DOOR.x ? IN_FRONT : 8.7),
     new Vector3(DOOR.x, 0, DOOR.z),
   ];
+}
+
+/** The gap between the north departments and the south ones, clear from side to side. */
+const CROSSING = 1.4;
+
+/** From one desk to another, without walking through anybody's. */
+export function wayAcross(from: number, to: number): Vector3[] {
+  const out = wayOut(from, true);
+  const into = wayOut(to, true).reverse();
+  // To or from the manager's desk it is past the door.
+  if (from < 0 || to < 0) return [...out.slice(1, -1), ...into.slice(1)];
+  const [a, b] = [out[3]!, into[2]!];
+  const cross = a.x === b.x ? [] : [new Vector3(a.x, 0, CROSSING), new Vector3(b.x, 0, CROSSING)];
+  return [...out.slice(1, 4), ...cross, ...into.slice(2)];
 }
 
 /** Assets line the north wall in price order. `w` and `d` are the taped-out footprint. */

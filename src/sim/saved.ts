@@ -2,7 +2,9 @@
 // It may be damaged, or not an office at all, so nothing is taken on trust.
 
 import * as B from "./balance.ts";
-import { SAVE_VERSION, type GameState, type Hen, type Visit, type VisitStage } from "./game.ts";
+import { LAST_OFFICE, POLICIES, topRankIn } from "./company.ts";
+import { MANAGER_DESK, SAVE_VERSION, type Company, type GameState, type Hen, type Visit, type VisitStage } from "./game.ts";
+import { TRAITS } from "./traits.ts";
 
 type Loose = Record<string, unknown>;
 
@@ -16,6 +18,29 @@ export const UPGRADES: Readonly<Record<number, (s: Loose) => void>> = {
   // Offices from before the days were written down.
   1: (s) => {
     s.days ??= [];
+  },
+  // Offices from before the manager, the traits and moving. Everyone in them is
+  // ordinary, and the company has never been anywhere else.
+  2: (s) => {
+    const plain = (x: unknown) => Object.assign(record(x), { trait: null, keeps: null, from: 0 });
+    list(s.hens).forEach(plain);
+    if (s.visit) list(record(s.visit).taken).forEach(plain);
+    Object.assign(s, {
+      company: { office: 0, shares: 0, policies: [], origin: s.seed, past: [] },
+      manager: null,
+      managed: false,
+      handed: false,
+      next: null,
+      names: s.nextHen,
+      quiet: [],
+      noon: null,
+      calls: [],
+      slow: [0, 0, 0, 0, 0, 0],
+      trained: false,
+      letGo: false,
+      moving: null,
+      truck: false,
+    });
   },
 };
 
@@ -33,14 +58,23 @@ export function readState(raw: unknown): GameState | Problem {
   }
 }
 
-const STAGES: readonly VisitStage[] = ["arrive", "count", "choose", "load", "leave"];
+const STAGES: readonly VisitStage[] = ["wait", "arrive", "count", "choose", "load", "leave", "gone", "nobody"];
 
 function office(s: Loose): GameState {
   const pods = whole(s.pods, 1, B.MAX_PODS);
-  const hens = list(s.hens).map(hen);
+  const firm = company(record(s.company));
+  const top = topRankIn(firm.office);
+  const hens = list(s.hens).map((x) => hen(x, top));
+  const manager = s.manager === null ? null : hen(s.manager, top);
+  const moving = s.moving === null ? null : agreement(record(s.moving));
+  const now = s.visit === null ? null : visit(record(s.visit), top, moving !== null);
   const desks = pods * B.DESKS_PER_POD;
-  if (!hens.length || !different(hens.map((h) => h.id)) || !different(hens.map((h) => h.desk))) throw new Error("hens");
-  if (hens.some((h) => h.desk >= desks)) throw new Error("desks");
+  const everyone = manager ? [...hens, manager] : hens;
+  if (!hens.length || !different(everyone.map((h) => h.id)) || !different(everyone.map((h) => h.desk))) throw new Error("hens");
+  // On moving day the ones who are coming have already got up, whatever desk they had.
+  if (now?.stage !== "gone" && now?.stage !== "load" && hens.some((h) => h.desk < 0 || h.desk >= desks)) throw new Error("desks");
+  if (manager && manager.desk !== MANAGER_DESK) throw new Error("manager");
+  if (moving && (!now || moving.keep.some((id) => !everyone.some((h) => h.id === id)))) throw new Error("moving");
   const roosters = list(s.roosters);
   const assets = record(s.assets);
   const totals = record(s.totals);
@@ -59,8 +93,8 @@ function office(s: Loose): GameState {
     golden: amount(s.golden),
     phone: amount(s.phone),
     phoneDue: amount(s.phoneDue, -1),
-    visit: s.visit === null ? null : visit(record(s.visit)),
-    nextHen: Math.max(whole(s.nextHen), ...hens.map((h) => h.id + 1)),
+    visit: now,
+    nextHen: Math.max(whole(s.nextHen), ...everyone.map((h) => h.id + 1)),
     totals: {
       laid: amount(totals.laid),
       met: whole(totals.met),
@@ -70,37 +104,81 @@ function office(s: Loose): GameState {
     },
     departed: list(s.departed).map((x) => {
       const d = record(x);
-      return { name: words(d.name), rank: whole(d.rank, 0, B.TOP_RANK), day: whole(d.day) };
+      return { name: words(d.name), rank: whole(d.rank, 0, top), day: whole(d.day) };
     }),
     days: list(s.days).map((x) => {
       const d = record(x);
       return { day: whole(d.day), quota: amount(d.quota), held: amount(d.held), taken: whole(d.taken) };
     }),
     seed: whole(s.seed) >>> 0 || 1,
+    company: firm,
+    manager,
+    managed: manager !== null && s.managed === true,
+    handed: manager !== null && s.handed === true,
+    next: s.next === null ? null : { name: words(record(s.next).name), trait: oneOf(TRAITS, record(s.next).trait) },
+    names: whole(s.names),
+    quiet: list(s.quiet).map((pod) => whole(pod, 0, B.MAX_PODS - 1)),
+    noon: s.noon === null ? null : { held: amount(record(s.noon).held), taken: whole(record(s.noon).taken), met: record(s.noon).met === true },
+    calls: list(s.calls).map((x) => ({ hen: whole(record(x).hen), left: amount(record(x).left) })),
+    slow: Array.from({ length: B.MAX_PODS }, (_, pod) => amount(list(s.slow)[pod] ?? 0)),
+    trained: s.trained === true,
+    letGo: s.letGo === true,
+    moving,
+    truck: s.truck === true,
   };
 }
 
-function hen(x: unknown): Hen {
+function company(c: Loose): Company {
+  return {
+    office: whole(c.office, 0, LAST_OFFICE),
+    shares: whole(c.shares),
+    policies: policies(c.policies),
+    origin: whole(c.origin),
+    past: list(c.past).map((x) => {
+      const p = record(x);
+      return {
+        office: whole(p.office, 0, LAST_OFFICE), days: whole(p.days), laid: amount(p.laid), lost: whole(p.lost), shares: whole(p.shares), brought: list(p.brought).map(words),
+      };
+    }),
+  };
+}
+
+function policies(x: unknown): Company["policies"] {
+  const all = list(x).map((id) => oneOf(POLICIES, id)!);
+  if (new Set(all).size !== all.length) throw new Error("policies");
+  return all;
+}
+
+function agreement(m: Loose): NonNullable<GameState["moving"]> {
+  return { keep: list(m.keep).map((id) => whole(id)), policy: oneOf(POLICIES, m.policy)! };
+}
+
+function hen(x: unknown, top: number): Hen {
   const h = record(x);
   return {
     id: whole(h.id),
     name: words(h.name),
-    rank: whole(h.rank, 0, B.TOP_RANK),
-    dawnRank: whole(h.dawnRank, -1, B.TOP_RANK),
-    desk: whole(h.desk),
+    rank: whole(h.rank, 0, top),
+    dawnRank: whole(h.dawnRank, -1, top),
+    desk: whole(h.desk, MANAGER_DESK),
     lay: amount(h.lay),
     nap: amount(h.nap),
     pokeWait: amount(h.pokeWait),
     laid: amount(h.laid),
     days: whole(h.days),
+    trait: oneOf(TRAITS, h.trait),
+    keeps: h.keeps === null ? null : words(h.keeps),
+    from: whole(h.from, 0, LAST_OFFICE),
   };
 }
 
-function visit(v: Loose): Visit {
+function visit(v: Loose, top: number, moving: boolean): Visit {
   const stage = STAGES.find((name) => name === v.stage);
   const shortfall = amount(v.shortfall);
   // He never asks anyone to choose when nothing is owed.
   if (!stage || (stage === "choose" && shortfall === 0)) throw new Error("stage");
+  // Nobody would ever come for an empty office that was not moving.
+  if (stage === "gone" && !moving) throw new Error("gone");
   return {
     stage,
     left: amount(v.left),
@@ -108,7 +186,7 @@ function visit(v: Loose): Visit {
     paid: amount(v.paid),
     shortfall,
     picked: list(v.picked).map((id) => whole(id)),
-    taken: list(v.taken).map(hen),
+    taken: list(v.taken).map((x) => hen(x, top)),
     nextQuota: amount(v.nextQuota),
   };
 }
@@ -140,6 +218,14 @@ function amount(x: unknown, min = 0, max = Number.MAX_VALUE): number {
 function whole(x: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number {
   if (typeof x !== "number" || !Number.isSafeInteger(x) || x < min || x > max) throw new Error("not a whole number");
   return x;
+}
+
+/** Null, or the name of something there really is. */
+function oneOf<T extends string>(all: readonly { id: T }[], x: unknown): T | null {
+  if (x === null) return null;
+  const found = all.find((a) => a.id === x);
+  if (!found) throw new Error("no such thing");
+  return found.id;
 }
 
 function different(all: readonly number[]): boolean {
