@@ -547,6 +547,36 @@ h2,
   filter: saturate(0.55) brightness(0.86);
 }
 
+/* Nothing to decide here: it is in the office already, or cannot be had yet. */
+.row[data-size="small"] {
+  grid-template-columns: 42px 1fr auto;
+  min-height: 56px;
+  margin-bottom: 6px;
+  padding-block: 6px;
+}
+
+.row[data-size="small"] img {
+  width: 42px;
+  height: 42px;
+}
+
+.row[data-size="small"] .name {
+  font-size: 17px;
+}
+
+.row[data-size="small"]:not(.sold) .detail {
+  display: none;
+}
+
+.row.sold:not([aria-disabled="true"]) {
+  background: #234a5a;
+  box-shadow: none;
+}
+
+.row.sold:not([aria-disabled="true"]):hover {
+  background: #2a5567;
+}
+
 .row .text,
 .row .detail,
 .row .note {
@@ -632,7 +662,8 @@ h2,
   content: none;
 }
 
-.row.sold .price {
+.row.sold .price,
+.row.sold:not([aria-disabled="true"]) .price {
   background: none;
   box-shadow: none;
   white-space: normal;
