@@ -1,0 +1,13 @@
+{
+  "name": "Pecking Order",
+  "short_name": "Pecking Order",
+  "description": "Fill a downtown office with corporate chickens. The farmer collects at 5:00.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1c3b48",
+  "theme_color": "#274e5d",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

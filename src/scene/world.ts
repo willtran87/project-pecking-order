@@ -9,7 +9,7 @@ import { Bits, Eggs } from "./effects.ts";
 import { Farmer, TRUCK_SEEN } from "./farmer.ts";
 import { Flock, HEN_COLORS, type Bird } from "./flock.ts";
 import { FINISH, type Kit } from "./kit.ts";
-import { DOOR, HOPPER, HOPPER_LINE, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
+import { DOOR, HOPPER, HOPPER_LINE, PLAN, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
 import { Office, picture, setGlow, type DeskLook } from "./office.ts";
 import { posterArt, starArt } from "./paint.ts";
 import type { Stage } from "./stage.ts";
@@ -202,7 +202,18 @@ export class World {
       this.stage.setShot({ x: -1.6, z: 8.6, distance: 34 });
       this.marchOut(v.taken, v.left);
     }
-    if (stage === "leave") this.stage.setShot({ x: 0.5, z: 10.4, distance: 34 });
+    if (stage === "leave") {
+      this.stage.setShot({ x: 0.5, z: 10.4, distance: 34 });
+      if (v.shortfall === 0 && !this.stage.calm) this.wave();
+    }
+  }
+
+  /** Everybody still has a desk. It goes round the room from the street end. */
+  private wave(): void {
+    for (const hen of this.game.state.hens) {
+      const at = seat(hen.desk);
+      this.after(0.35 + (DOOR.z - at.z) * 0.07 + (at.x - PLAN.west) * 0.025, () => this.flock.bump(hen.id, true));
+    }
   }
 
   private marchOut(taken: Hen[], seconds: number): void {
@@ -255,7 +266,7 @@ export class World {
     this.city.update(this.stage.lamps, this.film !== null);
 
     const looks: DeskLook[] = [];
-    for (const hen of s.hens) looks[hen.desk] = { screen: s.visit ? "off" : hen.nap > 0 ? "nap" : "on" };
+    for (const hen of s.hens) looks[hen.desk] = { screen: s.visit ? "off" : hen.nap > 0 ? "nap" : "on", settled: hen.dawnRank >= 0 };
     this.office.update(dt, looks, this.stage.lamps, s.phone > 0);
     const left = s.quota - Math.floor(s.eggs);
     if (this.film?.sign) this.office.setDue(...this.film.sign);

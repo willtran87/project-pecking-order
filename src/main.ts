@@ -119,7 +119,7 @@ async function boot(): Promise<void> {
   function home(): void {
     playing = paused = stage.veiled = false;
     sound.hush(false);
-    hover = null;
+    hover = news = null;
     curtain.cut();
     curtain.dismissMabel();
     curtain.controls(false);
@@ -210,6 +210,8 @@ async function boot(): Promise<void> {
   }
 
   let hover: number | null = null;
+  /** Whoever has just been hired or promoted, with her name over her for a moment. */
+  let news: { id: number; words: string; left: number } | null = null;
   stage.tapped = (x, y) => {
     if (!playing) return;
     const target = world.pick(x, y);
@@ -321,6 +323,9 @@ async function boot(): Promise<void> {
       world.on(e);
       hud.on(e);
       sound.on(e, short);
+      if (e.type === "hire") news = { id: e.hen, words: "New today", left: 2.4 };
+      if (e.type === "promote") news = { id: e.hen, words: "Just promoted", left: 2 };
+      if (e.type === "visit") news = null;
     }
     game.events.length = 0;
     // Once a day, when the tank first holds what he wants.
@@ -346,8 +351,10 @@ async function boot(): Promise<void> {
         s.day,
       );
     }
-    const hen = hover === null ? undefined : game.hen(hover);
-    hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null);
+    if (news && (news.left -= dt) <= 0) news = null;
+    const about = hover ?? news?.id;
+    const hen = about === undefined ? undefined : game.hen(about);
+    hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null, news?.id === about ? news?.words : "");
     if (waiting) curtain.overMabel(world.tagPosition(MABEL));
     if (playing && !leaving && (saveWait -= dt) <= 0) {
       saveWait = 5;

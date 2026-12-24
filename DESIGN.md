@@ -39,8 +39,12 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **Nothing tall stands south or east of the office.** The player's camera is up there. `scene/city.ts` keeps those buildings for the cold open only.
 - **Colour belongs to the departments.** Each has its own strong carpet and partitions. The floor, walls and furniture between them stay pale and quiet so the hens stand out.
 - **Things touch the ground, and the city is out of focus.** `scene/lens.ts` adds contact shadows, soft focus and glow after the scene is drawn. It cost about 2 ms a frame at 1600 by 900 on an RTX 3090. `scene/pace.ts` drops it on machines that cannot keep up, and puts it back if that did not help.
-- **Desks are lived in.** An occupied desk has a program on its screen and something personal: a cactus, a photo, a lamp, binders. An empty one is dark and bare. The wall clock tells the game's time.
-- **In the shop, what you can afford comes forward.** Its row is lighter and its price is a yolk button with an egg on it. An egg on a tab means there is something in there you can buy now.
+- **Desks are lived in.** An occupied desk has a program on its screen. After her first night a hen brings something from home: a cactus, a photo, a lamp, binders. So a bare desk with a hen at it is somebody hired today, who covers nothing at 5:00. An empty one is dark and bare. The wall clock tells the game's time.
+- **In the shop, what you can afford comes forward.** Its row is lighter and its price is a yolk button with an egg on it. An egg on a tab means there is something in there you can buy now. What cannot be bought at any price sinks below what can.
+- **Nothing in the shop moves under a hand.** Rows change places only when no pointer, finger or keyboard focus is on them, or a second tap would buy something else. `ui/order.ts` has the rule.
+- **Hens are people.** Whoever has just been hired or promoted has her name over her for two seconds. Records names the best layer and the one who has been there longest.
+- **Records measures days against their targets.** Targets grow a thousandfold in a month, so the chart shows how full the tank was at 5:00 and never plain eggs.
+- **A met target goes round the room.** Every hen hops in turn as the farmer drives off. With reduced motion they stay in their seats.
 
 ## Sound
 

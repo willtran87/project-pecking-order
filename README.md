@@ -33,6 +33,7 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 - **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you.
 - **Falling short costs hens.** You choose who goes: many juniors, or a few seniors. The farmer always leaves you one.
 - **Meeting the target raises the next one.** It also builds a streak that makes everyone lay more.
+- **Records keeps the last 14 days.** It shows how each one stood at 5:00, who lays the most, and who left with the farmer.
 - **Leaving is safe.** The clock stops while the game is closed or in the background. The flock lays at half speed for up to two hours, and those eggs arrive after the farmer's next visit.
 
 Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `Esc` pauses, and `M` turns the sound on or off. Volume, picture quality and full screen are under Settings.
