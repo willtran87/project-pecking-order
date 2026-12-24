@@ -139,7 +139,7 @@ export const CALL_SLOWS_FOR = 15;
 export const CALL_SLOWS_TO = 0.5;
 
 /** His truck, for sale at head office. The last thing you buy. */
-export const TRUCK_PRICE = 7_000_000_000_000;
+export const TRUCK_PRICE = 3_000_000_000_000;
 
 /** Asking for somebody else costs this much of hiring her. */
 export const PASS_FACTOR = 0.25;

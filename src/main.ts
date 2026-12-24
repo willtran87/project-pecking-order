@@ -13,7 +13,7 @@ import { Front } from "./scene/front.ts";
 import { Stage } from "./scene/stage.ts";
 import { World } from "./scene/world.ts";
 import { AWAY_MIN_SECONDS, DAY_SECONDS } from "./sim/balance.ts";
-import { Game } from "./sim/game.ts";
+import { Game, type Hen } from "./sim/game.ts";
 import { eggs } from "./sim/offers.ts";
 import { traitOf } from "./sim/traits.ts";
 import { MABEL, yesterday } from "./sim/yesterday.ts";
@@ -43,6 +43,8 @@ async function boot(): Promise<void> {
   const curtain = new Curtain();
   const sound = new Sound(store.isMuted());
   const settings = store.loadSettings();
+  const sizeText = () => document.documentElement.style.setProperty("--text", String(store.TEXT_SIZES[settings.text]));
+  sizeText();
   sound.volume(settings.music, settings.effects);
   sound.load();
   loadPictures();
@@ -133,6 +135,11 @@ async function boot(): Promise<void> {
       // Asking for a picture is also asking for another try at it.
       store.saveHabit(null);
       stage.setPicture(settings.picture);
+      store.saveSettings(settings);
+    },
+    applyText: () => {
+      sizeText();
+      hud.resized();
       store.saveSettings(settings);
     },
     muted: () => sound.muted,
@@ -357,6 +364,14 @@ async function boot(): Promise<void> {
     if (at) hud.floater(at.x, at.y + 10, game.state.eggs - before);
   }
 
+  /** From the keyboard: wake somebody, or hurry the best layer who is ready for it. */
+  function hurry(): void {
+    if (waiting) return startTheDay();
+    const ready = game.state.hens.filter((h) => h.pokeWait <= 0);
+    const hen = ready.find((h) => h.nap > 0) ?? ready.reduce<Hen | null>((best, h) => (!best || h.rank > best.rank ? h : best), null);
+    if (hen) poke(hen.id);
+  }
+
   /** A hen was held or right clicked: here is her file. */
   function openFileOf(id: number): void {
     openBoard(() => (id === game.state.manager?.id ? managerPage(floor) : cardPage(floor, id)));
@@ -416,13 +431,13 @@ async function boot(): Promise<void> {
     if (e.key === "m" || e.key === "M") {
       desk.mute(!sound.muted);
       menu.refresh();
-      if (playing && !paused) hud.toast(sound.muted ? "Sound off. Press M to turn it on." : "Sound on.");
+      if (playing && !paused) hud.toast(sound.muted ? "Sound off. Press M to turn it on." : "Sound on.", true);
     }
   });
 
   addEventListener("keydown", (e) => {
     if (!playing || paused) return;
-    if (e.target instanceof HTMLElement && e.target.closest("input, [role=tablist]")) return;
+    if (e.target instanceof HTMLElement && e.target.closest(e.key.startsWith("Arrow") ? "input, [role=tablist]" : "input")) return;
     const step = 1.4;
     if (e.key === "ArrowLeft") stage.nudge(-step, step * 0.7);
     else if (e.key === "ArrowRight") stage.nudge(step, -step * 0.7);
@@ -430,6 +445,9 @@ async function boot(): Promise<void> {
     else if (e.key === "ArrowDown") stage.nudge(step * 0.7, step);
     else if (e.key === "+" || e.key === "=") stage.nudge(0, 0, -0.1);
     else if (e.key === "-") stage.nudge(0, 0, 0.1);
+    else if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    else if (e.key === "h" || e.key === "H") hurry();
+    else if (e.key >= "1" && e.key <= "3") hud.turnTo(Number(e.key));
   });
 
   // ---- Coming and going ---------------------------------------------------
@@ -527,10 +545,10 @@ async function boot(): Promise<void> {
       const hen = "hen" in e ? game.hen(e.hen) : undefined;
       world.on(e);
       hud.on(e);
-      sound.on(e, short, hen?.trait ?? null);
+      sound.on(e, short, hen && { trait: hen.trait, rank: hen.rank, first: game.isFirst(hen) });
       // A line about what she is like takes longer to read.
       if (e.type === "hire" && hen) fresh = { id: e.hen, words: `New today. ${about(game, hen)}`.trim(), left: hen.trait ? 5 : 2.4 };
-      if (e.type === "promote") fresh = { id: e.hen, words: "Just promoted", left: 2 };
+      if (e.type === "promote") fresh = { id: e.hen, words: hen && game.isFirst(hen) ? "The first one here" : "Just promoted", left: hen && game.isFirst(hen) ? 4 : 2 };
       if (e.type === "visit") fresh = null;
       // The first 5:00 that was nobody's.
       if (e.type === "newDay" && game.state.truck && game.state.days.at(-1)?.day === game.state.day - 2) openBoard(endPage(floor));

@@ -3,7 +3,8 @@
 
 import * as B from "../sim/balance.ts";
 import type { DayRecord, Game, GameEvent, Hen, PayStyle, Visit } from "../sim/game.ts";
-import { dueAt, eggs, offers, outlook, rate, type Offer, type Question } from "../sim/offers.ts";
+import { goals } from "../sim/goals.ts";
+import { daysUntil, dueAt, eggs, offers, outlook, rate, type Offer, type Question } from "../sim/offers.ts";
 import { traitOf } from "../sim/traits.ts";
 import { byUse, heldStill } from "./order.ts";
 import { about, count, names } from "./people.ts";
@@ -28,7 +29,8 @@ export interface HudActions {
   inset(right: number, bottom: number): void;
 }
 
-type Tab = "flock" | "office" | "records";
+const TABS = ["flock", "office", "records"] as const;
+type Tab = (typeof TABS)[number];
 
 interface Row {
   root: HTMLButtonElement;
@@ -73,6 +75,10 @@ export class Hud {
   pointed: number | null = null;
   private visitKey = "";
   private toastTimer = 0;
+  /** Lines that came in while another was up. */
+  private toasts: string[] = [];
+  /** Choices and goals the player knows about already. Null until the first look round an office. */
+  private known: Set<string> | null = null;
   /** What the big number reads. It rolls to the truth instead of jumping. */
   private reading = -1;
   /** A mouse is over the shop, or something in it was tapped just now. */
@@ -99,6 +105,8 @@ export class Hud {
   private visit = $(".visit");
   private tag = $(".tag");
   private toastBox = $(".toast");
+  private floor = $(".floor");
+  private news = $(".news");
   private wake = $<HTMLButtonElement>(".wake");
   private call = $<HTMLButtonElement>(".call");
   private gold = $<HTMLButtonElement>(".gold");
@@ -153,6 +161,13 @@ export class Hud {
     new ResizeObserver(measure).observe($(".shop"));
     addEventListener("resize", measure);
     measure();
+    // On a phone all three share the strip above the shop, and a line of news must not sit on a button.
+    const strip = new ResizeObserver(() => {
+      const note = this.visit.classList.contains("note") && !this.visit.hidden ? this.visit.offsetHeight + 8 : 0;
+      this.toastBox.style.setProperty("--over", `${Math.max(this.floor.offsetHeight, note)}px`);
+    });
+    strip.observe(this.floor);
+    strip.observe(this.visit);
     this.show("flock");
   }
 
@@ -161,7 +176,8 @@ export class Hud {
     this.visitKey = "";
     this.visit.hidden = true;
     this.morning.hidden = true;
-    this.toastBox.classList.remove("on");
+    this.hush();
+    this.known = null;
     this.seen.clear();
     this.reading = -1;
     this.seating = null;
@@ -171,6 +187,12 @@ export class Hud {
   }
 
   // ---- Shop ---------------------------------------------------------------
+
+  /** The first, second or third of them, from the keyboard. */
+  turnTo(n: number): void {
+    const tab = TABS[n - 1];
+    if (tab && tab !== this.tab) this.show(tab);
+  }
 
   private show(tab: Tab): void {
     this.tab = tab;
@@ -244,6 +266,7 @@ export class Hud {
       // A choice that can wait for ever is not news. One that has just opened up is.
       $(`#tab-${tab}`).toggleAttribute("data-news", all.some((o) => o.group === tab && this.affordable(o) && !this.seen.has(`${o.key} opened`)));
     }
+    this.look(all);
     if (this.tab === "records") return;
     const list = all.filter((o) => o.group === this.tab);
     // Assets show up a little before they can be afforded, not all at once.
@@ -282,6 +305,18 @@ export class Hud {
     this.rows = new Map(shown.map((o) => [o.key, this.rows.get(o.key)!]));
   }
 
+  /** Says it once when a choice opens up or a goal is reached, but not about how things already were. */
+  private look(all: readonly Offer[]): void {
+    const now = new Map<string, string>();
+    for (const o of all) {
+      if (!o.asks || o.blocked) continue;
+      now.set(o.asks, o.asks === "manager" ? "One of your hens can be office manager now. Look under Flock." : "You can move to a bigger office. Look under Office.");
+    }
+    for (const goal of goals(this.game)) if (goal.at >= goal.of) now.set(goal.id, goal.said);
+    if (this.known) for (const [id, said] of now) if (!this.known.has(id)) this.toast(said);
+    this.known = new Set([...(this.known ?? []), ...now.keys()]);
+  }
+
   private affordable(offer: Offer): boolean {
     const s = this.game.state;
     return offer.price !== null && !offer.blocked && !s.visit && s.eggs >= offer.price;
@@ -309,12 +344,16 @@ export class Hud {
     else if (canBuy) {
       const o = outlook(this.game, offer);
       if (o.kind === "short") {
-        note = `Leaves you ${eggs(Math.max(1, o.by))} short`;
+        note = o.more === null ? `Leaves you ${eggs(Math.max(1, o.by))} short` : `Puts you ${eggs(Math.max(1, o.more))} further behind`;
         tone = "bad";
       } else if (o.kind === "pays") {
         note = "Pays for itself today";
         tone = "good";
       }
+    } else if (offer.key === "truck" && !sold) {
+      const days = daysUntil(this.game, offer.price!);
+      // Before that it is only a number to be sad about.
+      if (days !== null && days < 100) note = days === 1 ? "You could have it tomorrow" : `${days} days away at this rate`;
     }
     say(row.note, note);
     row.note.dataset.tone = tone;
@@ -355,7 +394,23 @@ export class Hud {
       return `${hen.name}, ${days(hen.days)}`;
     });
     fact("Hens taken", () => String(s.totals.lost));
-    this.panel.append(facts);
+    this.panel.append(el("h2", "", "Goals for this office"));
+    const aims = el("dl", "facts goals");
+    for (const { id, name } of goals(this.game)) {
+      const div = el("div");
+      const out = el("dd");
+      div.append(el("dt", "", name), out);
+      aims.append(div);
+      this.facts.push({ out, value: () => {
+        const goal = goals(this.game).find((other) => other.id === id)!;
+        const done = goal.at >= goal.of;
+        div.classList.toggle("done", done);
+        return done ? "Done" : `${goal.at} of ${goal.of}`;
+      } });
+    }
+    for (const { out, value } of this.facts) say(out, value());
+    this.panel.append(aims);
+    this.panel.append(el("h2", "", "So far"), facts);
 
     this.panel.append(el("h2", "", "Gone with the farmer"));
     if (s.departed.length === 0) {
@@ -512,6 +567,7 @@ export class Hud {
       this.visit.hidden = true;
       this.pointed = null;
       this.boxes.clear();
+      if (v?.stage === "arrive" && !this.game.state.moving && !this.game.state.truck) this.tell("The farmer is here.");
       if (v?.stage === "choose") this.askWho();
       if (v?.stage === "leave") this.farewell();
       if (v?.stage === "wait") this.note("The farmer is in the chair by the door", `He is ${eggs(v.shortfall)} eggs short. He says there is no hurry.`);
@@ -533,6 +589,12 @@ export class Hud {
     const title = el("h2", "", head);
     title.id = "visit-title";
     this.visit.replaceChildren(title, el("p", "", words));
+    this.tell(`${head}. ${words}`);
+  }
+
+  /** What anybody can see, for those who listen instead. */
+  private tell(words: string): void {
+    this.news.textContent = words;
   }
 
   private askWho(): void {
@@ -683,7 +745,9 @@ export class Hud {
     const s = this.game.state;
     say($(".morning b"), "Day");
     say($(".morning i"), String(s.day));
-    say($(".morning small"), s.truck ? "Nothing due" : `${eggs(this.game.due.amount)} due at ${dueAt(this.game)}`);
+    const due = s.truck ? "Nothing due" : `${eggs(this.game.due.amount)} due at ${dueAt(this.game)}`;
+    say($(".morning small"), due);
+    this.tell(`Day ${s.day}. ${due}.`);
     this.morning.hidden = false;
     replay(this.sheet, "torn");
   }
@@ -696,13 +760,40 @@ export class Hud {
   /** The target is met, with the day still running. */
   cheer(): void {
     replay($(".target"), "cheer");
+    this.tell(`You have the ${eggs(this.game.due.amount)} he wants.`);
   }
 
-  toast(text: string): void {
+  /** A line about something that has just happened. Two at once take turns, unless it cannot wait. */
+  toast(text: string, now = false): void {
+    if (now) this.hush();
+    if (!this.toastTimer) this.read(text);
+    else if (this.toastBox.textContent !== text && !this.toasts.includes(text)) this.toasts.push(text);
+  }
+
+  private read(text: string): void {
     this.toastBox.textContent = text;
     this.toastBox.classList.add("on");
+    const next = () => {
+      const waiting = this.toasts.shift();
+      if (waiting !== undefined) this.read(waiting);
+      return waiting !== undefined;
+    };
+    // Long enough to be read, and longer if nobody is waiting.
+    this.toastTimer = window.setTimeout(() => {
+      if (!next()) this.toastTimer = window.setTimeout(() => next() || this.hush(), 1500);
+    }, 2700);
+  }
+
+  private hush(): void {
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastBox.classList.remove("on"), 4200);
+    this.toastTimer = 0;
+    this.toasts = [];
+    this.toastBox.classList.remove("on");
+  }
+
+  /** The words have changed size. */
+  resized(): void {
+    this.tagWidth = 0;
   }
 
   /** "+12" over a hen the player tapped. */
