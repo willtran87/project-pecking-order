@@ -231,3 +231,35 @@ test("the phone stalls the farmer, the copier seeds the day, the nest pays out",
   runTo(g, () => g.state.day === 2);
   assert.ok(g.state.eggs >= g.state.quota * B.COPIER_SHARE);
 });
+
+test("each day is written down as it stood at 5:00, and old ones make room", () => {
+  const g = new Game();
+  g.state.eggs = 1000;
+  g.state.clock = 0.1;
+  runTo(g, () => g.state.day === 2);
+  const [first] = g.state.days;
+  assert.equal(first!.quota, B.FIRST_QUOTA);
+  assert.ok(first!.held >= 1000);
+  assert.equal(first!.taken, 0);
+
+  g.state.eggs = 0;
+  g.state.clock = 0.1;
+  runTo(g, () => g.state.day === 3);
+  const short = g.state.days[1]!;
+  assert.ok(short.held < short.quota);
+  assert.ok(short.taken > 0);
+
+  for (let day = 3; day < 20; day++) {
+    g.state.eggs = 1e9;
+    g.state.clock = 0.1;
+    runTo(g, () => g.state.day === day + 1);
+  }
+  assert.equal(g.state.days.length, B.DAYS_KEPT);
+  assert.equal(g.state.days.at(-1)!.day, 19);
+});
+
+test("an office saved before the days were written down still opens", () => {
+  const { days: _, ...old } = Game.fresh(1);
+  const g = new Game(old as ReturnType<typeof Game.fresh>);
+  assert.deepEqual(g.state.days, []);
+});

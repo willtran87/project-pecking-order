@@ -2,8 +2,9 @@
 // jumps under a pointer or loses keyboard focus.
 
 import * as B from "../sim/balance.ts";
-import type { Game, GameEvent, PayStyle } from "../sim/game.ts";
+import type { DayRecord, Game, GameEvent, PayStyle } from "../sim/game.ts";
 import { eggs, offers, outlook, rate, type Offer } from "../sim/offers.ts";
+import { byUse, heldStill } from "./order.ts";
 
 export interface HudActions {
   buy(offer: Offer): void;
@@ -58,6 +59,15 @@ export class Hud {
   private chosen = new Set<number>();
   private visitKey = "";
   private toastTimer = 0;
+  /** What the big number reads. It rolls to the truth instead of jumping. */
+  private reading = -1;
+  /** A mouse is over the shop, or something in it was tapped just now. */
+  private over = false;
+  private touched = -Infinity;
+  /** How much of the window the shop takes, on the right and at the bottom. */
+  private inset = { right: 0, bottom: 0 };
+  private tagWidth = 0;
+  private facts: { out: HTMLElement; value: () => string }[] = [];
   private morning = $(".morning");
   private sheet = $(".morning .sheet");
   private hours: HTMLElement[] = [];
@@ -106,11 +116,20 @@ export class Hud {
       if (e.target === this.sheet) this.morning.hidden = true;
     });
 
+    this.panel.addEventListener("pointerenter", (e) => (this.over = e.pointerType === "mouse"));
+    this.panel.addEventListener("pointerleave", () => (this.over = false));
+    // Down until it is up again, which may be somewhere else.
+    this.panel.addEventListener("pointerdown", () => (this.touched = Infinity));
+    for (const type of ["pointerup", "pointercancel"]) {
+      addEventListener(type, () => (this.touched = Math.min(this.touched, performance.now())));
+    }
+
     const measure = () => {
       // Offsets ignore transforms, so this holds while the shop is sliding in.
       const shop = $(".shop");
-      if (shop.offsetWidth >= innerWidth) this.actions.inset(0, shop.offsetHeight);
-      else this.actions.inset(shop.offsetWidth, 0);
+      const across = shop.offsetWidth >= innerWidth;
+      this.inset = across ? { right: 0, bottom: shop.offsetHeight } : { right: shop.offsetWidth, bottom: 0 };
+      this.actions.inset(this.inset.right, this.inset.bottom);
     };
     new ResizeObserver(measure).observe($(".shop"));
     addEventListener("resize", measure);
@@ -125,6 +144,7 @@ export class Hud {
     this.morning.hidden = true;
     this.toastBox.classList.remove("on");
     this.seen.clear();
+    this.reading = -1;
     this.show("flock");
   }
 
@@ -141,6 +161,7 @@ export class Hud {
     this.panel.replaceChildren();
     this.panel.scrollTop = 0;
     this.rows.clear();
+    this.facts = [];
     if (tab === "records") this.records();
     else this.updateShop();
   }
@@ -209,8 +230,10 @@ export class Hud {
       }
       return false;
     });
-    // Things already bought sink to the bottom.
-    shown.sort((a, b) => Number(a.price === null) - Number(b.price === null));
+    const listed = shown.map((o) => ({ key: o.key, sold: o.price === null, blocked: o.blocked !== null }));
+    const busy = this.over || performance.now() - this.touched < 1500 || this.panel.querySelector(":focus-visible") !== null;
+    const order = busy ? heldStill([...this.rows.keys()], listed) : byUse(listed);
+    shown.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     shown.forEach((offer, i) => {
       let row = this.rows.get(offer.key);
       if (!row) {
@@ -225,6 +248,8 @@ export class Hud {
       row.root.remove();
       this.rows.delete(key);
     }
+    // The map remembers the order on screen, for the next time it has to hold still.
+    this.rows = new Map(shown.map((o) => [o.key, this.rows.get(o.key)!]));
   }
 
   private affordable(offer: Offer): boolean {
@@ -267,16 +292,28 @@ export class Hud {
 
   private records(): void {
     const s = this.game.state;
+    if (s.days.length > 0) this.panel.append(this.daysChart(s.days));
     const facts = el("dl", "facts");
-    const fact = (name: string, value: string) => {
+    const fact = (name: string, value: () => string) => {
       const div = el("div");
-      div.append(el("dt", "", name), el("dd", "", value));
+      const out = el("dd", "", value());
+      div.append(el("dt", "", name), out);
       facts.append(div);
+      this.facts.push({ out, value });
     };
-    fact("Eggs laid", eggs(s.totals.laid));
-    fact("Targets met", `${s.totals.met} of ${s.totals.met + s.totals.missed}`);
-    fact("Best streak", `${s.totals.bestStreak} ${s.totals.bestStreak === 1 ? "day" : "days"}`);
-    fact("Hens taken", String(s.totals.lost));
+    const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+    fact("Eggs laid", () => eggs(s.totals.laid));
+    fact("Targets met", () => `${s.totals.met} of ${s.totals.met + s.totals.missed}`);
+    fact("Best streak", () => days(s.totals.bestStreak));
+    fact("Best layer", () => {
+      const hen = s.hens.reduce((a, b) => (b.laid > a.laid ? b : a));
+      return `${hen.name}, ${eggs(hen.laid)}`;
+    });
+    fact("Longest here", () => {
+      const hen = s.hens.reduce((a, b) => (b.days > a.days ? b : a));
+      return `${hen.name}, ${days(hen.days)}`;
+    });
+    fact("Hens taken", () => String(s.totals.lost));
     this.panel.append(facts);
 
     this.panel.append(el("h2", "", "Gone with the farmer"));
@@ -293,22 +330,82 @@ export class Hud {
     }
   }
 
+  /**
+   * How full the tank was at 5:00, each day against its own target. The targets
+   * grow a thousandfold in a month, so eggs themselves would not fit one scale.
+   */
+  private daysChart(days: readonly DayRecord[]): HTMLElement {
+    const chart = el("section", "days");
+    const share = (d: DayRecord) => d.held / d.quota;
+    const top = Math.min(3, Math.max(1.3, ...days.map(share)));
+    const head = el("h2", "", "In the tank at 5:00");
+    const out = el("p", "readout");
+    const plot = el("div", "plot");
+    plot.style.setProperty("--line", String(1 / top));
+    plot.append(el("span", "due", "Target"));
+    const words = (d: DayRecord) => {
+      const went = d.taken === 0 ? "" : d.taken === 1 ? ". 1 hen went" : `. ${d.taken} hens went`;
+      return `Day ${d.day}: ${eggs(d.held)} of ${eggs(d.quota)}${went}`;
+    };
+    const bars = days.map((d) => {
+      const bar = el("button", d.held >= d.quota ? "bar" : "bar short");
+      bar.type = "button";
+      bar.setAttribute("aria-label", words(d));
+      bar.style.setProperty("--tall", String(Math.min(share(d), top) / top));
+      bar.append(el("span"));
+      return bar;
+    });
+    const read = (i: number) => {
+      say(out, words(days[i]!));
+      bars.forEach((b, j) => {
+        b.classList.toggle("on", i === j);
+        b.tabIndex = i === j ? 0 : -1;
+      });
+    };
+    bars.forEach((bar, i) => {
+      bar.addEventListener("pointerenter", () => read(i));
+      bar.addEventListener("focus", () => read(i));
+      bar.addEventListener("click", () => read(i));
+      bar.addEventListener("keydown", (e) => {
+        const to = e.key === "ArrowLeft" ? i - 1 : e.key === "ArrowRight" ? i + 1 : -1;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+        if (!bars[to]) return;
+        read(to);
+        bars[to].focus();
+      });
+    });
+    plot.addEventListener("pointerleave", () => read(days.length - 1));
+    plot.append(...bars);
+    read(days.length - 1);
+    chart.append(head, plot);
+    if (days.some((d) => d.held < d.quota)) {
+      const key = el("p", "key");
+      key.append(el("span", "met", "Met"), el("span", "short", "Short"));
+      chart.append(key);
+    }
+    chart.append(out);
+    return chart;
+  }
+
   // ---- Every frame or so --------------------------------------------------
 
   update(): void {
     const s = this.game.state;
     const quota = s.visit?.quota ?? s.quota;
     const held = Math.floor(s.eggs);
-    say(this.eggsOut, eggs(held));
-    say(this.of, `of ${eggs(quota)} due at 5:00`);
+    say(this.eggsOut, eggs(this.roll(held)));
+    // Once he has been paid, what is in the tank is the player's.
+    const collected = s.visit !== null && s.visit.stage !== "arrive";
+    say(this.of, collected ? "left in the tank" : s.visit ? `of ${eggs(quota)} due now` : `of ${eggs(quota)} due at 5:00`);
     say($(".day"), `Day ${s.day}`);
     say($(".time"), s.visit ? "5:00" : clockTime(s.clock));
 
     const projected = Math.floor(this.game.projected);
     const spare = projected - quota;
-    this.fill.style.transform = `scaleX(${Math.min(1, held / quota)})`;
-    this.forecast.style.transform = `scaleX(${Math.min(1, projected / quota)})`;
-    this.gauge.setAttribute("aria-label", `${eggs(held)} of ${eggs(quota)} eggs`);
+    const towards = s.visit?.paid ?? held;
+    this.fill.style.transform = `scaleX(${Math.min(1, towards / quota)})`;
+    this.forecast.style.transform = `scaleX(${s.visit ? 0 : Math.min(1, projected / quota)})`;
+    this.gauge.setAttribute("aria-label", `${eggs(towards)} of ${eggs(quota)} eggs`);
     const box = $(".target");
     box.dataset.mood = s.visit ? "visit" : held >= quota ? "ready" : spare >= 0 ? "pace" : "short";
     if (s.visit) say(this.pace, s.visit.shortfall > 0 ? `The farmer is ${eggs(s.visit.shortfall)} short` : "The farmer has his eggs");
@@ -339,8 +436,17 @@ export class Hud {
     this.call.hidden = s.phone <= 0;
     this.gold.hidden = s.golden <= 0;
 
+    for (const fact of this.facts) say(fact.out, fact.value());
     this.updateShop();
     this.updateVisit();
+  }
+
+  /** Big changes roll past; what the hens lay just ticks up. */
+  private roll(held: number): number {
+    const gap = held - this.reading;
+    if (this.reading < 0 || Math.abs(gap) <= Math.max(12, held * 0.02)) this.reading = held;
+    else this.reading += Math.trunc(gap * 0.5);
+    return this.reading;
   }
 
   // ---- The farmer ---------------------------------------------------------
@@ -450,14 +556,15 @@ export class Hud {
           : `${gone} hens have left the company`;
     const title = el("h2", "", news);
     title.id = "visit-title";
-    const next = el("p", "", `Tomorrow the farmer wants ${eggs(v.nextQuota)}.`);
+    const spare = Math.floor(this.game.state.eggs);
+    const next = el("p", "", `Tomorrow the farmer wants ${eggs(v.nextQuota)}.${met && spare > 0 ? ` You start with ${eggs(spare)}.` : ""}`);
     this.visit.replaceChildren(title, next);
   }
 
   // ---- Bits and pieces ----------------------------------------------------
 
   on(e: GameEvent): void {
-    if (e.type === "phone") this.toast("The front desk phone is ringing. It's the farmer.");
+    if (e.type === "phone") this.toast("The phone is ringing. It's the farmer.");
     if (e.type === "phoneAnswered") this.toast("You kept the farmer talking for 15 seconds.");
     if (e.type === "golden") this.toast("A golden egg rolled out of the nest.");
     if (e.type === "goldenCaught") this.toast(`Golden egg: ${eggs(e.amount)} eggs`);
@@ -497,11 +604,18 @@ export class Hud {
     $(".floaters").append(node);
   }
 
-  nameTag(hen: { name: string; rank: number; laid: number; nap: number } | null, at: { x: number; y: number } | null): void {
-    this.tag.hidden = !hen || !at;
-    if (!hen || !at) return;
-    say(this.tag, `${hen.name}, ${B.RANKS[hen.rank]!.name.toLowerCase()}. ${hen.nap > 0 ? "Asleep" : `${eggs(hen.laid)} laid`}`);
-    this.tag.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(-50%, -100%)`;
+  nameTag(hen: { name: string; rank: number; laid: number; nap: number } | null, at: { x: number; y: number } | null, news = ""): void {
+    const width = innerWidth - this.inset.right;
+    // She may be out of the picture, or behind the shop.
+    const seen = hen && at && at.x > 0 && at.x < width && at.y > 0 && at.y < innerHeight - this.inset.bottom;
+    this.tag.hidden = !seen;
+    if (!seen) return;
+    const before = this.tag.textContent;
+    say(this.tag, `${hen.name}, ${B.RANKS[hen.rank]!.name.toLowerCase()}. ${news || (hen.nap > 0 ? "Asleep" : `${eggs(hen.laid)} laid`)}`);
+    if (this.tag.textContent !== before || !this.tagWidth) this.tagWidth = this.tag.offsetWidth;
+    const half = this.tagWidth / 2 + 8;
+    const x = Math.min(Math.max(at.x, half), width - half);
+    this.tag.style.transform = `translate(${Math.round(x)}px, ${Math.round(at.y)}px) translate(-50%, -100%)`;
   }
 }
 

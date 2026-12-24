@@ -69,6 +69,9 @@ export const QUOTA_AFTER_MISS = 0.8;
 /** A hen handed to the farmer covers this many seconds of her own output. */
 export const HEN_COVERS_SECONDS = 60;
 
+/** How many days the office keeps on file. */
+export const DAYS_KEPT = 14;
+
 export const VISIT = {
   arrive: 2.6,
   count: 2.4,

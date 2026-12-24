@@ -40,6 +40,16 @@ export interface Visit {
   nextQuota: number;
 }
 
+/** How one day stood when the farmer pulled up. */
+export interface DayRecord {
+  day: number;
+  quota: number;
+  /** Eggs in the tank at 5:00. */
+  held: number;
+  /** Hens he left with. */
+  taken: number;
+}
+
 export interface GameState {
   version: number;
   day: number;
@@ -62,6 +72,8 @@ export interface GameState {
   totals: { laid: number; met: number; missed: number; lost: number; bestStreak: number };
   /** Most recent birds the farmer took, newest first. */
   departed: { name: string; rank: number; day: number }[];
+  /** The last DAYS_KEPT days, oldest first. */
+  days: DayRecord[];
   seed: number;
 }
 
@@ -84,6 +96,8 @@ export class Game {
 
   constructor(state?: GameState, seed = 1) {
     this.state = state ?? Game.fresh(seed);
+    // Offices saved before the days were written down.
+    this.state.days ??= [];
   }
 
   static fresh(seed: number): GameState {
@@ -106,6 +120,7 @@ export class Game {
       nextHen: 0,
       totals: { laid: 0, met: 0, missed: 0, lost: 0, bestStreak: 0 },
       departed: [],
+      days: [],
       seed: seed >>> 0 || 1,
     };
     for (let i = 0; i < B.START_HENS; i++) {
@@ -508,7 +523,10 @@ export class Game {
       s.streak = 0;
       s.totals.missed++;
     }
-    s.visit!.nextQuota = this.nextQuota(met);
+    const v = s.visit!;
+    s.days.push({ day: s.day, quota: v.quota, held: v.paid + Math.floor(s.eggs), taken: v.taken.length });
+    s.days.splice(0, s.days.length - B.DAYS_KEPT);
+    v.nextQuota = this.nextQuota(met);
     this.enter("leave", B.VISIT.leave);
   }
 
