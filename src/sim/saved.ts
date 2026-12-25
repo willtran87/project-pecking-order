@@ -3,7 +3,8 @@
 
 import * as B from "./balance.ts";
 import { LAST_OFFICE, POLICIES, catalogueIn, topRankIn } from "./company.ts";
-import { MANAGER_DESK, SAVE_VERSION, type Company, type GameState, type Hen, type Visit, type VisitStage } from "./game.ts";
+import { MANAGER_DESK, SAVE_VERSION, usual, type Company, type GameState, type Hen, type Terms, type Visit, type VisitStage } from "./game.ts";
+import { MEMOS, type Memo } from "./memos.ts";
 import { TRAITS } from "./traits.ts";
 
 type Loose = Record<string, unknown>;
@@ -45,6 +46,10 @@ export const UPGRADES: Readonly<Record<number, (s: Loose) => void>> = {
   // Offices from before the later ones had equipment of their own. Nothing in them
   // changes, but an older version would throw the new things away without a word.
   3: () => {},
+  // Offices from before the memos.
+  4: (s) => {
+    Object.assign(s, { memo: null, memoDue: -1, memoDay: 0, filed: [], today: usual(), tomorrow: usual() });
+  },
 };
 
 export type Problem = "unreadable" | "newer";
@@ -61,6 +66,20 @@ export function readState(raw: unknown): GameState | Problem {
   }
 }
 
+/** Whether there is somebody here for it to be about, and everything the paper says. */
+function stands({ id, hen, name, trait }: Memo, hens: readonly Hen[]): boolean {
+  const her = hens.find((h) => h.id === hen);
+  if (hen !== null && !her) return false;
+  switch (id) {
+    case "fox": return her !== undefined;
+    case "agency": return name !== null && trait !== null;
+    case "course": return her !== undefined && trait !== null;
+    case "cake": return her !== undefined && name !== null;
+    case "noise": return her?.trait === "loud" && name !== null;
+    default: return true;
+  }
+}
+
 const STAGES: readonly VisitStage[] = ["wait", "arrive", "count", "choose", "load", "leave", "gone", "nobody"];
 
 function office(s: Loose): GameState {
@@ -73,6 +92,7 @@ function office(s: Loose): GameState {
   const now = s.visit === null ? null : visit(record(s.visit), top, moving !== null);
   const desks = pods * B.DESKS_PER_POD;
   const everyone = manager ? [...hens, manager] : hens;
+  const asked = s.memo === null ? null : memo(record(s.memo), top);
   if (!hens.length || !different(everyone.map((h) => h.id)) || !different(everyone.map((h) => h.desk))) throw new Error("hens");
   // On moving day the ones who are coming have already got up, whatever desk they had.
   if (now?.stage !== "gone" && now?.stage !== "load" && hens.some((h) => h.desk < 0 || h.desk >= desks)) throw new Error("desks");
@@ -107,7 +127,7 @@ function office(s: Loose): GameState {
     },
     departed: list(s.departed).map((x) => {
       const d = record(x);
-      return { name: words(d.name), rank: whole(d.rank, 0, top), day: whole(d.day) };
+      return { name: words(d.name), rank: whole(d.rank, 0, top), day: whole(d.day), ...(d.to === "fox" || d.to === "agency" ? { to: d.to } : {}) };
     }),
     days: list(s.days).map((x) => {
       const d = record(x);
@@ -128,7 +148,32 @@ function office(s: Loose): GameState {
     letGo: s.letGo === true,
     moving,
     truck: s.truck === true,
+    // One that makes no sense is no reason to turn the office away. It would have lapsed by itself.
+    memo: asked && stands(asked, hens) ? asked : null,
+    memoDue: amount(s.memoDue, -1),
+    memoDay: whole(s.memoDay),
+    filed: list(s.filed).map((id) => oneOf(MEMOS, id)!),
+    today: terms(record(s.today)),
+    tomorrow: terms(record(s.tomorrow)),
   };
+}
+
+function memo(m: Loose, top: number): Memo {
+  const id = oneOf(MEMOS, m.id);
+  if (!id) throw new Error("memo");
+  return {
+    id,
+    hen: m.hen === null ? null : whole(m.hen),
+    name: m.name === null ? null : words(m.name),
+    eggs: amount(m.eggs),
+    trait: oneOf(TRAITS, m.trait),
+    rank: whole(m.rank, 0, top),
+  };
+}
+
+function terms(t: Loose): Terms {
+  // Nothing is ever agreed that comes near these.
+  return { asks: amount(t.asks, 0.25, 4), stop: amount(t.stop, 0, B.DAY_SECONDS), awake: t.awake === true, tired: t.tired === true, bet: amount(t.bet) };
 }
 
 function company(c: Loose): Company {

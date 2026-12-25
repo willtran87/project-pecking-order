@@ -3,7 +3,7 @@
 
 import * as B from "../sim/balance.ts";
 import * as C from "../sim/company.ts";
-import { beside, podOf, type Game, type Hen, type Report } from "../sim/game.ts";
+import { NAME_LENGTH, beside, podOf, tidyName, type Game, type Hen, type Report } from "../sim/game.ts";
 import { eggs, halfway, rate, where } from "../sim/offers.ts";
 import { traitOf } from "../sim/traits.ts";
 import type { Line, Menu, Page } from "./menu.ts";
@@ -16,6 +16,8 @@ export interface Floor {
   leave(): void;
   /** Close it, and let the player point at a desk for her. */
   point(id: number): void;
+  /** To the memo on the desk. */
+  answer(yes: boolean): void;
   moveOut(keep: number[], policy: C.PolicyId): void;
   saveFile(): void;
 }
@@ -83,7 +85,7 @@ export function peoplePage(f: Floor): Page {
   const all = everybody(g).sort(seniorFirst);
   return {
     head: "Personnel files",
-    say: `${count(all.length, "hen")}. Open a file to promote her, or to change her desk.`,
+    say: `${count(all.length, "hen")}. Open a file to promote her, or to change her desk or her name.`,
     lines: all.map((hen) => person(hen, hen.desk < 0 ? "By the door" : B.DEPARTMENTS[podOf(hen)]!, () => f.menu.go(() => cardPage(f, hen.id)))),
     out: BACK,
     leave: f.leave,
@@ -140,6 +142,7 @@ export function cardPage(f: Floor, id: number): Page {
       },
     });
   }
+  lines.push({ label: "Change her name", run: () => f.menu.go(namePage(f, id)) });
   const known = about(g, hen);
   return {
     head: hen.name,
@@ -149,6 +152,30 @@ export function cardPage(f: Floor, id: number): Page {
     out: BACK,
     leave: f.leave,
   };
+}
+
+function namePage(f: Floor, id: number): () => Page {
+  const g = f.game();
+  const hen = g.hen(id)!;
+  let typed = hen.name;
+  const wrong = () => {
+    const name = tidyName(typed);
+    const other = g.nameTaken(id, name);
+    return !name ? "She needs a name" : other ? `There is a ${other} here already` : "";
+  };
+  const change = () => {
+    if (wrong()) return;
+    g.rename(id, typed);
+    f.menu.back();
+  };
+  return () => ({
+    head: `What is ${hen.name} called?`,
+    say: "It goes on her file, and wherever else she turns up.",
+    lines: [
+      { label: "Name", text: { get: () => typed, set: (value) => (typed = value), most: NAME_LENGTH, enter: change } },
+      { label: "Put it on file", note: wrong, off: () => wrong() !== "", run: change },
+    ],
+  });
 }
 
 function seatPage(f: Floor, id: number): Page {
