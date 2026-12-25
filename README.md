@@ -2,9 +2,9 @@
 
 An idle game about running a downtown office full of chickens. Hens lay eggs at their desks all day. At 5:00 the farmer drives in to collect. If you are short, you make up the difference in chickens.
 
-**[Play it in your browser](https://willtran87.github.io/project-pecking-order/)**. There is nothing to install, and your office is saved in that browser. After the first visit it also opens without a connection. It has a layout for phones, not yet tested on a real one.
+**[Play it in your browser](https://willtran87.github.io/project-pecking-order/)**. There is nothing to install, and your office is saved in that browser. After the first visit it also opens without a connection. It has been played through in Chrome, in Firefox and in the engine behind Safari. It has a layout for phones, not yet tested on a real one.
 
-![The title screen: the player's own office at sunset, with the farmer's red truck parked outside](media/title.jpg)
+![The title screen: the player's own office at sunset, with the farmer's red truck parked outside and 4 of 24 service awards earned](media/title.jpg)
 
 Built with [three.js](https://threejs.org) and [Blender](https://www.blender.org). Everything in it, the music included, was made for this game, apart from the two typefaces.
 
@@ -30,31 +30,45 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 
 | Before 5:00 | At 5:00 |
 |---|---|
-| ![Late afternoon, with the target covered and the farmer's truck pulling in](media/evening.jpg) | ![The farmer waiting while the player picks which hens to hand over](media/farmer.jpg) |
-| The target is covered, but promoting Mabel would leave you short. | He is 3,060 eggs short, so somebody goes. The red rings are over whoever is picked. |
+| ![Late afternoon, with the target covered and the farmer's truck pulling up outside](media/evening.jpg) | ![The farmer waiting while the player picks which hens to hand over](media/farmer.jpg) |
+| The target is covered, but promoting Nell would leave you 554K short. | He is 12,833 eggs short, so somebody goes. The red rings are over whoever is picked. |
 
 | Moving day | The night shift |
 |---|---|
-| ![Nearly forty hens file into the farmer's truck past rows of empty desks, while three stay in their seats](media/moving.jpg) | ![The fifth office at night, lamps on, with 48 hens at work](media/night.jpg) |
-| Three hens stay with you. The other 38 go with the farmer. | The fifth office opens at 9:00 at night. |
+| ![Forty-five hens file into the farmer's truck past rows of empty desks, while three stay in their seats](media/moving.jpg) | ![The fifth office at night, lamps on, with 48 hens at work](media/night.jpg) |
+| Three hens stay with you. The other 45 go with the farmer. | The fifth office opens at 9:00 at night. |
+
+| A hen's file | While you were out |
+|---|---|
+| ![Henrietta's file: executive vice president, a fast learner, 119 days here, with choices to change her desk, her job or her name](media/file.jpg) | ![Hilda's report: 206 days worked, the farmer had his eggs every day, and nobody has gone](media/report.jpg) |
+| Henrietta has been here since the first office. She learns fast, so promoting her costs less. | Nine hours away. Hilda, the manager, worked eight of them and lost nobody. |
 
 ![Head office with everything bought: a row of equipment along the north wall, a bronze hen and a putting green on the pavement, and a reserved space for the farmer's truck](media/head.jpg)
 
-Head office, with nearly everything in it. The space is reserved, so the farmer comes at 1:00 instead of noon.
+Head office, with everything in it. The space is reserved, so the farmer comes at 1:00 instead of noon. Only his truck is left to buy, and he says it is not for sale.
 
 ![Two hens in top hats playing table tennis with an egg, and two more talking by the water cooler](media/break.jpg)
 
 The hens use what you buy. The table is the size it is, so every shot is a jump.
 
-![A memo from Fox and Partners, who would like to hire Henrietta away for 2.5 million eggs](media/memo.jpg)
+![A memo from Fox and Partners, who would like to hire Henrietta away for 17 million eggs](media/memo.jpg)
 
 The office will be short at noon, and Fox and Partners would pay well for Henrietta.
 
+| Records | Service awards |
+|---|---|
+| ![Records: how full the tank was at 5:00 on each of the last 14 days, and the goals for this office](media/records.jpg) | ![The service awards, 13 of 24, each with the office and the day it was earned](media/awards.jpg) |
+| Every day against its target, and what is left to do here. | What has been earned, where and when. |
+
 | On a computer | On a phone |
 |---|---|
-| <img src="media/office.jpg" width="560" alt="Three departments at work in the morning, with the shop on the right"> | <img src="media/phone.jpg" width="190" alt="The same office on a phone held upright, with the shop underneath and the farmer on the phone"> |
+| <img src="media/office.jpg" width="560" alt="Four departments in the morning, the newest still nearly empty, with the shop on the right"> | <img src="media/phone.jpg" width="190" alt="The office a day later on a phone held upright, with the shop underneath and the farmer on the phone"> |
 
 Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `H` hurries an egg, `1`, `2` and `3` turn to Flock, Office and Records, `Esc` pauses, and `M` turns the sound on or off. A controller works too: the stick or D-pad moves the outline, and How to play lists the rest of its buttons. Volume, picture quality, text size, how much moves and full screen are under Settings.
+
+| With a controller | Settings |
+|---|---|
+| ![How to play, with a controller's buttons listed under the rules](media/controls.jpg) | ![Settings: sound, music, effects, picture, text, motion and full screen](media/settings.jpg) |
 
 ## Run it
 
@@ -89,6 +103,8 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | [src/main.ts](src/main.ts) | Loading, the main loop, and coming and going |
 | [src/save.ts](src/save.ts) | What the browser remembers. [saved.ts](src/sim/saved.ts) reads and upgrades offices from older versions |
 | [scripts/](scripts) | The commands above that are not Vite, and [offline.ts](scripts/offline.ts), which makes the built game open without a connection |
+| [public/](public) | What is served as it is: the models, the icons, and the [licences](public/licences.txt) that Credits links to |
+| [media/](media) | The pictures in these documents |
 | [tests/](tests) | What `npm test` runs. [saves/](tests/saves) has real offices from older versions |
 | [blender/](blender) | Model source, one script to a subject: [hens](blender/hens.py), [farmer and truck](blender/farmer.py), [office](blender/office.py), [what the later offices sell](blender/later.py), [building](blender/building.py), [street](blender/street.py). [build_kit.py](blender/build_kit.py) turns them into `public/models/kit.glb` and `pecking-order.blend` |
 | [DESIGN.md](DESIGN.md) | What the game is trying to be, and what is not built yet |
@@ -104,6 +120,8 @@ Every pull request is tested and built by [checks.yml](.github/workflows/checks.
 ```powershell
 gh workflow run pages.yml --ref master
 ```
+
+The version is the one in [package.json](package.json), and the game shows it under Credits. 1.0.0 went live on 25 December 2026.
 
 ## The Godot version
 
