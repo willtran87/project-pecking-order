@@ -64,9 +64,12 @@ These were never part of this plan, and matter just as much:
 
 - A screen reader test by somebody who uses one. What it should say is built, but only checked by reading what is sent to it
 - Testing on real phones, older laptops and fast-refresh screens
-- More music
 
-Built since: separate volumes for music and effects, text size, playing entirely by keyboard, a check of the colours for colour-blind players, a fuss when somebody is the first to reach a rank, six goals for each office, service awards that are kept for good, a safer way to buy many things at once, a browser tab that says how the day is going, equipment of their own for offices 2 to 6, hens who use it on their breaks, a flock that watches when somebody is taken, memos that ask for a decision, and names of your own for the hens.
+Built since: separate volumes for music and effects, text size, playing entirely by keyboard, a check of the colours for colour-blind players, a fuss when somebody is the first to reach a rank, six goals for each office, service awards that are kept for good, a safer way to buy many things at once, a browser tab that says how the day is going, equipment of their own for offices 2 to 6, hens who use it on their breaks, a flock that watches when somebody is taken, memos that ask for a decision, names of your own for the hens, seven tunes instead of four, playing with a controller, playing without a connection, a setting for less motion, credits and licences, and a page that says what to do when the game cannot start or breaks.
+
+A run of 17 hours at high speed, over three offices, found nothing that piles up: memory stays at about 12 MB.
+
+It has been played by script, not by hand, in Chrome, Firefox and the engine Safari is built on (that one has no sound on Windows, so sound in Safari is untested), with simulated fingers at phone size, and on a processor slowed to a sixth, where the picture simplifies itself and the clock still keeps true time. Real phones, real controllers and people who use screen readers are still to come.
 
 ## Decided along the way
 

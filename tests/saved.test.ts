@@ -213,6 +213,34 @@ test("If the save is damaged, the copy from the day before opens", async () => {
   assert.equal(opened((await openTab()).load()).fromBackup, false);
 });
 
+test("An office that keeps breaking the game can be put aside for yesterday's copy", async () => {
+  store.clear();
+  const g = played(3);
+  store.save(g);
+  while (g.state.day < 6) playOn(g, 5);
+  store.save(g);
+  // Coming back in and saving again must not write over the copy with the office that is broken.
+  const tab = await openTab();
+  const again = opened(tab.load());
+  playOn(again.game, 1);
+  assert.equal(tab.save(again.game), "saved");
+  const spare = tab.spareDay();
+  assert.ok(spare !== null && spare < 6, `the copy is from day ${spare}`);
+  const bad = kept.get(KEY);
+  tab.replaceBroken("spare");
+  assert.equal(kept.get(`${KEY}.damaged`), bad);
+  // The tab that broke cannot put its office back on the way out.
+  assert.equal(tab.save(again.game), "elsewhere");
+  const next = await openTab();
+  assert.equal(opened(next.load()).game.state.day, spare);
+  // It has a copy of its own now, but one from the same day is no way out.
+  next.save(new Game(JSON.parse(kept.get(KEY)!).state));
+  assert.ok(kept.has(`${KEY}.backup`));
+  assert.equal(next.spareDay(), null);
+  next.replaceBroken("nothing");
+  assert.equal((await openTab()).load(), null);
+});
+
 test("With no good copy the player is told, and what is there is not thrown away", () => {
   kept.set(KEY, "{");
   assert.equal(store.load(), "unreadable");

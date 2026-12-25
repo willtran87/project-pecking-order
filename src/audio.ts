@@ -19,6 +19,8 @@ const STEPS = [0, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 export class Sound {
   muted: boolean;
   private ctx: AudioContext | null = null;
+  /** This browser has no sound to give, so nobody asks again. */
+  private silent = false;
   private master!: GainNode;
   private music!: GainNode;
   private effects!: GainNode;
@@ -59,8 +61,15 @@ export class Sound {
 
   /** Browsers only allow sound after a tap or key press. */
   start(): void {
-    if (this.ctx) return void this.ctx.resume();
-    const ctx = (this.ctx = new AudioContext());
+    if (this.ctx) return void this.ctx.resume().catch(() => {});
+    if (this.silent) return;
+    let ctx: AudioContext;
+    try {
+      ctx = this.ctx = new AudioContext();
+    } catch {
+      this.silent = true;
+      return;
+    }
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.8;
     this.master.connect(ctx.destination);
@@ -96,11 +105,10 @@ export class Sound {
   }
 
   sleep(asleep: boolean): void {
-    if (asleep) void this.ctx?.suspend();
-    else void this.ctx?.resume();
+    void (asleep ? this.ctx?.suspend() : this.ctx?.resume())?.catch(() => {});
   }
 
-  /** `ease` is how long a change takes, roughly, in seconds. `day` picks the tune. */
+  /** `ease` is how long a change takes, roughly, in seconds. `day` picks the tune, counted on from the number of the office. */
   mix(levels: Levels, ringing: boolean, ease = 0.6, day = 1): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;

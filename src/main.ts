@@ -10,7 +10,7 @@ import { ASIDE, FULL, Frames, STILL } from "./scene/frames.ts";
 import { Kit } from "./scene/kit.ts";
 import { TRUCK_SEEN } from "./scene/farmer.ts";
 import { Front } from "./scene/front.ts";
-import { Stage } from "./scene/stage.ts";
+import { NoGraphics, Stage } from "./scene/stage.ts";
 import { World } from "./scene/world.ts";
 import { AWAY_MIN_SECONDS, DAY_SECONDS } from "./sim/balance.ts";
 import { won } from "./sim/awards.ts";
@@ -22,22 +22,47 @@ import { Curtain } from "./ui/curtain.ts";
 import { awardsPage, held } from "./ui/awards.ts";
 import { awayHeading, heading } from "./ui/heading.ts";
 import { Hud } from "./ui/hud.ts";
-import { Menu, type Board } from "./ui/menu.ts";
+import { Menu, type Board, type Page } from "./ui/menu.ts";
 import { choose, download } from "./ui/files.ts";
 import { memoPage } from "./ui/memo.ts";
-import { badFilePage, elsewherePage, newerPage, pausePage, replacePage, titlePage, type Desk } from "./ui/pages.ts";
+import { badFilePage, brokenPage, elsewherePage, newerPage, noGraphicsPage, notLoadedPage, pausePage, replacePage, titlePage, type Desk } from "./ui/pages.ts";
 import { about, arrivalPage, cardPage, companyPage, endPage, managerPage, movePage, peoplePage, reportPage, type Floor } from "./ui/people.ts";
+import { Pad } from "./ui/pad.ts";
 import { loadPictures } from "./ui/pictures.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
 const NAME = document.title;
+const reload = () => location.reload();
+
+/** The office this browser has, to a file. Null if it has none. */
+function rescue(): (() => void) | null {
+  const text = store.asSaved();
+  return text === null ? null : () => download("pecking-order.json", text);
+}
+
+/** What to show when the game has broken, and what can be done about it. */
+function broken(): Page {
+  const day = store.spareDay();
+  const instead = (by: "spare" | "nothing") => () => {
+    store.replaceBroken(by);
+    reload();
+  };
+  const ways = store.brokeAgain() ? { spare: day === null ? null : { day, open: instead("spare") }, fresh: instead("nothing") } : null;
+  return brokenPage(() => {
+    store.resumeNext();
+    reload();
+  }, rescue(), ways);
+}
+
+/** Everything the game is made of is here, so whatever fails from now on is not the connection. */
+let arrived = false;
 
 async function boot(): Promise<void> {
   // Development only: ?coldopen plays the opening again and leaves the save alone.
   const rehearsal = import.meta.env.DEV && new URLSearchParams(location.search).has("coldopen");
   const found = rehearsal ? null : store.load();
   const menu = new Menu();
-  if (found === "newer") return menu.alone(newerPage(() => location.reload()));
+  if (found === "newer") return menu.alone(newerPage(reload));
   const saved = found === "unreadable" ? null : found;
   let game = saved?.office.game ?? new Game(undefined, Date.now());
   /** Something to tell the player on the title screen, until they have been in. */
@@ -50,18 +75,28 @@ async function boot(): Promise<void> {
   const settings = store.loadSettings();
   const sizeText = () => document.documentElement.style.setProperty("--text", String(store.TEXT_SIZES[settings.text]));
   sizeText();
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const isCalm = () => settings.motion === "less" || (settings.motion === "auto" && still.matches);
+  document.documentElement.toggleAttribute("data-calm", isCalm());
   sound.volume(settings.music, settings.effects);
   sound.load();
   loadPictures();
 
   const stage = new Stage(canvas);
+  const calmDown = () => {
+    stage.calm = isCalm();
+    document.documentElement.toggleAttribute("data-calm", stage.calm);
+  };
+  calmDown();
+  still.addEventListener("change", calmDown);
   const [kit] = await Promise.all([
-    Kit.load(`${import.meta.env.BASE_URL}models/kit.glb`),
+    Kit.load(`${import.meta.env.BASE_URL}models/kit.glb?${__KIT__.mark}`, (bytes) => menu.loading(bytes / __KIT__.bytes)),
     // Signs are drawn on canvases, which do not wait for fonts by themselves.
     document.fonts.load("40px Caprasimo"),
     document.fonts.load("600 40px 'Barlow Semi Condensed'"),
     document.fonts.load("500 40px 'Barlow Semi Condensed'"),
   ]);
+  arrived = true;
   const world = new World(stage, kit, game);
   world.breaks.heard = (what) => sound.idle(what);
   stage.warm();
@@ -159,7 +194,12 @@ async function boot(): Promise<void> {
       hud.resized();
       store.saveSettings(settings);
     },
+    applyMotion: () => {
+      calmDown();
+      store.saveSettings(settings);
+    },
     muted: () => sound.muted,
+    pad: () => pad.names,
     mute: (on) => {
       sound.mute(on);
       store.setMuted(on);
@@ -479,14 +519,28 @@ async function boot(): Promise<void> {
   });
   canvas.addEventListener("pointerleave", () => (hover = null));
 
+  /** Out of whatever is open. False if nothing is. */
+  function stepBack(): boolean {
+    if (film) film.finish();
+    else if (menu.open) menu.back();
+    else if (seating !== null) seat(null);
+    else return false;
+    return true;
+  }
+
+  const pad = new Pad({
+    met: (names) => playing && !paused && hud.toast(`Controller found. ${names.press} presses, ${names.back} goes back, and the rest is under How to play.`, true),
+    back: () => void stepBack(),
+    pause: () => stepBack() || pause(true),
+    hurry: () => playing && !paused && hurry(),
+    turn: (by) => playing && !paused && hud.turn(by),
+    // Along the screen, which the office stands at an angle to.
+    look: (x, y, zoom) => playing && !paused && stage.nudge((x * 0.82 + y * 0.57) * 14, (y * 0.82 - x * 0.57) * 14, -zoom * 0.9),
+  });
+
   addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "Escape") {
-      if (film) film.finish();
-      else if (menu.open) menu.back();
-      else if (seating !== null) seat(null);
-      else pause(true);
-    }
+    if (e.key === "Escape" && !stepBack()) pause(true);
     if ((e.key === "m" || e.key === "M") && !(e.target instanceof HTMLInputElement && e.target.type === "text")) {
       desk.mute(!sound.muted);
       menu.refresh();
@@ -627,7 +681,7 @@ async function boot(): Promise<void> {
     if (front.on) {
       front.update(dt);
       // Only the strings. The rest of the band comes in with the player.
-      return sound.mix({ ambient: 0.9, base: 0, momentum: 0, pressure: 0, review: 0 }, false, 0.6, game.state.day);
+      return sound.mix({ ambient: 0.9, base: 0, momentum: 0, pressure: 0, review: 0 }, false, 0.6, game.state.day + game.state.company.office);
     }
     // The film has ended and the title screen is about to come up.
     if (!playing) return world.update(dt);
@@ -663,7 +717,7 @@ async function boot(): Promise<void> {
           : { ambient: 0.7, base: 0.9, momentum: Math.min(0.7, s.hens.length / 30), pressure: late, review: 0 },
         s.phone > 0,
         0.6,
-        s.day,
+        s.day + s.company.office,
       );
     }
     if ((titleWait -= dt) <= 0) {
@@ -684,11 +738,26 @@ async function boot(): Promise<void> {
     }
   }
 
+  /** The game has broken. Stop before it can save whatever is left of the office over the good one. */
+  function giveUp(error: unknown): void {
+    console.error(error);
+    stage.renderer.setAnimationLoop(null);
+    leaving = true;
+    playing = false;
+    sound.sleep(true);
+    curtain.controls(false);
+    curtain.cut();
+    menu.alone(broken());
+  }
+
   if (straightIn) enter(0);
   else home();
 
-  stage.renderer.setAnimationLoop((now) => {
+  let padded = performance.now();
+  function frame(now: number): void {
     catchUp();
+    pad.update(Math.min(0.1, (now - padded) / 1000));
+    padded = now;
     const rate = paused && stage.still ? STILL : document.hasFocus() ? FULL : ASIDE;
     // An emptied canvas cannot wait for its turn.
     const gap = frames.next(now, stage.stale ? Infinity : rate);
@@ -700,6 +769,13 @@ async function boot(): Promise<void> {
     // Only frames drawn as fast as they come say anything about the machine.
     const habit = rate === FULL ? stage.pace(gap) : null;
     if (habit) store.saveHabit(habit);
+  }
+  stage.renderer.setAnimationLoop((now) => {
+    try {
+      frame(now);
+    } catch (error) {
+      giveUp(error);
+    }
   });
 
   if (import.meta.env.DEV) {
@@ -707,7 +783,10 @@ async function boot(): Promise<void> {
   }
 }
 
+// Playing without a connection. Only the built game has the file for it, and it is no loss if it fails.
+if (import.meta.env.PROD) navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+
 boot().catch((error: unknown) => {
   console.error(error);
-  new Menu().alone({ lines: [{ label: "The office did not load. Try again", run: () => location.reload() }] });
+  new Menu().alone(arrived ? broken() : (error instanceof NoGraphics ? noGraphicsPage : notLoadedPage)(reload, rescue()));
 });

@@ -48,9 +48,10 @@ function blocksLight(p: Piece): boolean {
 export class Kit {
   private parts = new Map<string, { pieces: Piece[]; pivot: THREE.Vector3 }>();
 
-  static async load(url: string): Promise<Kit> {
+  /** `heard` is told how many bytes have come in so far. */
+  static async load(url: string, heard: (bytes: number) => void = () => {}): Promise<Kit> {
     const kit = new Kit();
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const gltf = await new GLTFLoader().loadAsync(url, (e) => heard(e.loaded));
     for (const node of gltf.scene.children) {
       const pieces: Piece[] = [];
       node.traverse((o) => {

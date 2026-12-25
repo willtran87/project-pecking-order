@@ -75,11 +75,15 @@ const ELEVATION = THREE.MathUtils.degToRad(37);
 const A = new THREE.Color();
 const B = new THREE.Color();
 
+/** This browser has no 3D graphics to offer, and trying again will not help. */
+export class NoGraphics extends Error {}
+
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, NEAR, 220);
-  readonly calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Less motion: cuts where there would be a sweep, and nothing that sways. */
+  calm = false;
   /** 0..1+, drives lamps and headlights. */
   lamps = 0;
 
@@ -111,7 +115,11 @@ export class Stage {
   private onAsk: (x: number, y: number) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    } catch (cause) {
+      throw new NoGraphics("No WebGL 2", { cause });
+    }
     this.lens = new Lens(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
