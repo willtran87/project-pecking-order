@@ -4,7 +4,7 @@ import * as B from "./balance.ts";
 import type { AssetId } from "./balance.ts";
 import * as C from "./company.ts";
 import { podOf, type Game, type Hen } from "./game.ts";
-import { traitOf } from "./traits.ts";
+import { traitOf, type Where } from "./traits.ts";
 
 /** Something the player has to think about first, on a page of its own. */
 export type Question = "manager" | "move";
@@ -69,7 +69,7 @@ export function offers(g: Game): Offer[] {
       key: "pass",
       group: "flock",
       title: "See somebody else",
-      detail: like ? `${next.name}: ${like.effect(g.place.open ? "the floor" : "her department", halfway(g)).toLowerCase()}` : `${next.name} is ordinary`,
+      detail: like ? `${next.name}: ${like.effect(where(g, "her department")).toLowerCase()}` : `${next.name} is ordinary`,
       price: g.passPrice,
       blocked: null,
       brings: none,
@@ -94,7 +94,7 @@ export function offers(g: Game): Offer[] {
         : `Lays ${rate(def.rate * g.multiplier)}, up from ${rate(below.rate * g.multiplier)}`,
       price: g.promotePrice(r, hen),
       blocked: hen ? null : `No ${below.plural.toLowerCase()} to promote`,
-      brings: hen ? (seconds) => (g.henRate(hen, r) - g.henRate(hen)) * g.uptime(hen) * g.working(podOf(hen), seconds) : none,
+      brings: hen ? (seconds) => (g.henRate(hen, r) - g.henRate(hen)) * g.uptime(hen) * g.working(podOf(hen), seconds) + g.expected(seconds) * g.example(r) : none,
       owned: count > 0 ? `Have ${count}` : "",
       rank: r,
       buy: () => g.promote(r),
@@ -135,16 +135,17 @@ export function offers(g: Game): Offer[] {
   });
 
   const bossPod = g.roosterPod;
-  /** What waking her sooner, or letting her doze less often, does to her day. */
-  const rested = (h: Hen, k: number, every: number, lasts: number) => g.henRate(h) * (every === Infinity ? k - 1 : (k * every) / (every + lasts) - g.uptime(h));
-  const watched = bossPod === null ? 0 : s.hens.filter((h) => podOf(h) === bossPod)
-    .reduce((n, h) => n + rested(h, 1 + B.ROOSTER_BONUS, g.naps(h).every, B.ROOSTER_WAKES_AFTER), 0);
+  /** What it does for each hen to lay more, and to be woken sooner. */
+  const watched = bossPod === null ? 0 : s.hens.filter((h) => podOf(h) === bossPod).reduce((n, h) => {
+    const { every } = g.naps(h);
+    return n + g.henRate(h) * ((1 + g.roosterBonus) * (every === Infinity ? 1 : every / (every + B.ROOSTER_WAKES_AFTER)) - g.uptime(h));
+  }, 0);
   const roosters = s.roosters.filter(Boolean).length;
   list.push({
     key: "rooster",
     group: "office",
     title: "Hire a rooster",
-    detail: "Wakes one department and makes it lay 15% more. Lays nothing",
+    detail: `Wakes one department and makes it lay ${Math.round(g.roosterBonus * 100)}% more. Lays nothing`,
     price: roosters === B.MAX_PODS ? null : (g.roosterPrice ?? B.ROOSTER_PRICES[roosters]!),
     blocked: bossPod === null && roosters < B.MAX_PODS ? "Every department has one" : null,
     brings: bossPod === null ? none : (seconds) => watched * g.working(bossPod, seconds),
@@ -152,19 +153,11 @@ export function offers(g: Game): Offer[] {
     buy: () => g.hireRooster(),
   });
 
-  for (const a of B.ASSETS) {
+  /** Eggs, at once, from having bought this. Whatever does something else brings nothing by itself. */
+  const from = (id: AssetId) => (seconds: number) =>
+    id === "nest" ? (g.expected(seconds) * B.GOLDEN_SECONDS) / (B.GOLDEN_EVERY + B.GOLDEN_LASTS / 2) : g.with(id, () => g.expected(seconds)) - g.expected(seconds);
+  for (const a of g.catalogue) {
     const owned = g.has(a.id);
-    /** Against what the flock lays now. */
-    let more = 0;
-    if (a.id === "coffee") more = B.COFFEE_BONUS - 1;
-    if (a.id === "mainframe") more = B.MAINFRAME_BONUS - 1;
-    if (a.id === "wall") more = g.streakBonus / (1 + g.streakBonus);
-    if (a.id === "nest") more = B.GOLDEN_SECONDS / (B.GOLDEN_EVERY + B.GOLDEN_LASTS / 2);
-    if (a.id === "cooler") {
-      let gain = 0;
-      for (const h of s.hens) gain += rested(h, 1, g.naps(h).every * B.COOLER_NAP_FACTOR, g.naps(h).lasts);
-      more = gain / g.rate;
-    }
     list.push({
       key: a.id,
       group: "office",
@@ -172,7 +165,7 @@ export function offers(g: Game): Offer[] {
       detail: a.effect,
       price: owned ? null : g.assetPrice(a.id),
       blocked: null,
-      brings: owned || more === 0 ? none : (seconds) => g.expected(seconds) * more,
+      brings: owned ? none : from(a.id),
       owned: "",
       asset: a.id,
       buy: () => g.buy(a.id),
@@ -223,6 +216,20 @@ export function outlook(g: Game, offer: Offer): Outlook {
   return offer.brings(g.state.clock) >= offer.price ? { kind: "pays" } : { kind: "fine" };
 }
 
+/**
+ * What holding a button in the shop down buys next. It never goes past what there is in
+ * the tank, or cuts it too fine for his next visit ("tight"). That has to be somebody's
+ * own idea, each time.
+ */
+export function holdOn(g: Game, key: string): Offer | "tight" | null {
+  // Nobody can read about somebody else that fast.
+  const offer = key === "pass" ? undefined : offers(g).find((o) => o.key === key);
+  if (!offer || offer.asks || offer.price === null || offer.blocked || g.state.visit || g.state.eggs < offer.price) return null;
+  const { amount, left } = g.due;
+  const change = offer.brings(left) - offer.price;
+  return change < 0 && g.projected + change < amount * B.HOLD_MARGIN ? "tight" : offer;
+}
+
 /** Whole days until there is enough for this, at today's pace. Null if that day is not coming. */
 export function daysUntil(g: Game, price: number): number | null {
   const s = g.state;
@@ -230,10 +237,25 @@ export function daysUntil(g: Game, price: number): number | null {
   return spare > 0 ? Math.max(1, Math.ceil((price - s.eggs) / spare)) : null;
 }
 
+/** When he comes for the first half, where he comes twice. */
+export const firstAt = (g: Game): string => (g.has("parking") ? "1:00" : "noon");
 /** When he comes next. */
-export const dueAt = (g: Game): string => (g.due.noon ? "noon" : "5:00");
+export const dueAt = (g: Game): string => (g.due.noon ? firstAt(g) : "5:00");
 /** The middle of the working day, which on the night shift is midnight. */
 export const halfway = (g: Game): string => (g.place.night ? "midnight" : "noon");
+
+/** What a trait depends on here. `pod` is what to call a department. */
+export function where(g: Game, pod: string): Where {
+  return { around: g.place.open ? "the floor" : pod, noon: halfway(g), company: g.companyBonus, hushed: g.has("noise") };
+}
+
+/** The time, with this many seconds of the day to go. */
+export function clockTime(left: number): string {
+  const hours = B.DAY_CLOSES_AT - (left / B.DAY_SECONDS) * (B.DAY_CLOSES_AT - B.DAY_OPENS_AT);
+  const minutes = Math.floor((hours * 60) / 5) * 5;
+  const h = Math.floor(minutes / 60);
+  return `${((h + 11) % 12) + 1}:${String(minutes % 60).padStart(2, "0")}`;
+}
 
 export function eggs(n: number): string {
   const v = Math.floor(n);

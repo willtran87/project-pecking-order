@@ -1,9 +1,9 @@
 // Turns game state and events into the 3D office. Nothing here changes the game.
 
 import * as THREE from "three";
-import { DAY_SECONDS, DESKS_PER_POD, NOON, VISIT, type AssetId } from "../sim/balance.ts";
+import { DAY_SECONDS, DESKS_PER_POD, NOON, VISIT, WALLBOARD_BONUS, type AssetId } from "../sim/balance.ts";
 import { MANAGER_DESK, podOf, type Game, type GameEvent, type Hen } from "../sim/game.ts";
-import { eggs as eggText } from "../sim/offers.ts";
+import { dueAt, eggs as eggText } from "../sim/offers.ts";
 import { City } from "./city.ts";
 import { Bits, Eggs } from "./effects.ts";
 import { BIGGER, Farmer, TRUCK_SEEN } from "./farmer.ts";
@@ -189,18 +189,27 @@ export class World {
         this.after(0.25, () => this.bits.burst(this.office.assetPosition(e.id, 0.15), "#cfd6d8", 14, false));
         return;
       case "golden": {
-        const c = podCenter(Math.floor(Math.random() * s.pods));
-        this.eggs.golden = new THREE.Vector3(c.x + TILE_W / 2 - 0.1, 0, c.z + (Math.random() - 0.5) * 4.5);
+        const pod = Math.floor(Math.random() * s.pods);
+        const c = podCenter(pod);
+        let along = (Math.random() - 0.5) * 4.5;
+        // The polisher will not go past a rooster. Every department can be reached from
+        // the north, and the ones along the north wall from the south as well.
+        if (this.office.polisher) along = (c.z < 0 && Math.random() < 0.5 ? 1 : -1) * (1.2 + Math.random());
+        this.eggs.golden = new THREE.Vector3(c.x + TILE_W / 2 - 0.1, 0, c.z + along);
         return;
       }
       case "goldenGone":
         this.eggs.golden = null;
         return;
+      case "callPassed":
+        this.bits.burst(this.office.assetPosition("switchboard", 1.6).setX(-13.5), "#ffd166", 6);
+        return;
+      case "goldenSwept":
       case "goldenCaught": {
         const at = this.eggs.golden;
         this.eggs.golden = null;
         if (!at) return;
-        this.bits.burst(at.clone().setY(0.6), "#ffc02e", 22);
+        this.bits.burst(at.clone().setY(0.6), "#ffc02e", e.type === "goldenSwept" ? 10 : 22);
         for (let i = 0; i < 12; i++) this.after(i * 0.05, () => this.eggs.send(at.clone().setY(0.5), this.tubes.nearest(at), { golden: true }));
         return;
       }
@@ -378,8 +387,9 @@ export class World {
       };
     }
     this.office.update(dt, looks, this.stage.lamps, s.phone > 0);
+    this.office.polisher?.update(dt, this.eggs.golden, s.golden);
     const due = this.game.due;
-    const at = due.noon ? "noon" : "5:00";
+    const at = dueAt(this.game);
     const left = due.amount - Math.floor(s.eggs);
     if (this.film?.sign) this.office.setDue(...this.film.sign);
     else if (s.truck) this.office.setDue("Due at 5:00", "Nothing");
@@ -389,6 +399,10 @@ export class World {
     if (this.game.has("wall")) {
       const best = s.hens.reduce((a, b) => (b.laid > a.laid ? b : a));
       this.office.setStar(best.name, HEN_COLORS[best.rank]!);
+    }
+    if (this.game.has("wallboard")) {
+      const top = this.game.atTheTop;
+      this.office.setWallboard("At the top", `${top} of ${s.hens.length}`, "Everybody lays", `+${Math.round(top * WALLBOARD_BONUS * 100)}%`, "Eggs a second", eggText(this.game.rate));
     }
 
     const near = s.visit ? (s.visit.shortfall > 0 && s.visit.stage !== "leave" ? 1 : 0) : s.truck ? 0 : THREE.MathUtils.clamp(1 - due.left / TRUCK_SEEN, 0, 1);

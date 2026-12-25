@@ -39,9 +39,11 @@ interface Option {
   go: () => boolean;
 }
 
-/** A guess at what each thing is worth, as a share of what the flock lays. */
-const WORTH: Record<B.AssetId, number> = {
+/** A guess at what these are worth, as a share of what the flock lays. For the rest it is
+ *  what they add to the flock as it stands, which is what the shop goes by too. */
+const WORTH: Partial<Record<B.AssetId, number>> = {
   coffee: 0.3, cooler: 0.1, poster: 0.06, copier: 0.05, phone: 0.06, cabinet: 0.07, table: 0.03, nest: 0.25, mainframe: 0.75, wall: 0.2,
+  parking: 0.05, switchboard: 0.05, polisher: 0.05, green: 0.3,
 };
 
 export function options(g: Game): Option[] {
@@ -54,7 +56,7 @@ export function options(g: Game): Option[] {
   for (let r = 1; r <= g.topRank; r++) {
     const hen = g.candidate(r);
     if (!hen) continue;
-    list.push({ price: g.promotePrice(r, hen), gain: (g.henRate(hen, r) - g.henRate(hen)) * g.uptime(hen), go: () => g.promote(r, hen.id) });
+    list.push({ price: g.promotePrice(r, hen), gain: g.lifts(hen, r), go: () => g.promote(r, hen.id) });
   }
   if (g.podPrice !== null && g.state.hens.length >= g.desks - 1) {
     list.push({ price: g.podPrice, gain: avg * 4, go: () => g.lease() });
@@ -62,8 +64,11 @@ export function options(g: Game): Option[] {
   if (g.roosterPrice !== null) {
     list.push({ price: g.roosterPrice, gain: (base / g.state.pods) * 0.35, go: () => g.hireRooster() });
   }
-  for (const a of B.ASSETS) {
-    if (!g.has(a.id)) list.push({ price: g.assetPrice(a.id), gain: base * WORTH[a.id], go: () => g.buy(a.id) });
+  for (const a of g.catalogue) {
+    if (g.has(a.id)) continue;
+    const guess = WORTH[a.id];
+    const gain = guess === undefined ? g.with(a.id, () => g.rate) - base : base * guess;
+    list.push({ price: g.assetPrice(a.id), gain, go: () => g.buy(a.id) });
   }
   return list.sort((a, b) => a.price / a.gain - b.price / b.gain);
 }

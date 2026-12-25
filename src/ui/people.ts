@@ -4,7 +4,7 @@
 import * as B from "../sim/balance.ts";
 import * as C from "../sim/company.ts";
 import { beside, podOf, type Game, type Hen, type Report } from "../sim/game.ts";
-import { eggs, halfway, rate } from "../sim/offers.ts";
+import { eggs, halfway, rate, where } from "../sim/offers.ts";
 import { traitOf } from "../sim/traits.ts";
 import type { Line, Menu, Page } from "./menu.ts";
 import { PICTURES } from "./pictures.ts";
@@ -35,8 +35,7 @@ const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slic
 export function about(g: Game, hen: Hen): string {
   const trait = traitOf(hen);
   if (!trait) return "";
-  const around = g.place.open ? "the floor" : hen.desk < 0 ? "her department" : B.DEPARTMENTS[podOf(hen)]!;
-  return `${trait.name}: ${lower(trait.effect(around, halfway(g)))}.`;
+  return `${trait.name}: ${lower(trait.effect(where(g, hen.desk < 0 ? "her department" : B.DEPARTMENTS[podOf(hen)]!)))}.`;
 }
 
 function facts(rows: readonly (readonly [string, string])[], thumb?: string): HTMLElement {
@@ -261,7 +260,7 @@ export function reportPage(f: Floor, report: Report, overtime: number): Page {
 // ---- Moving day -----------------------------------------------------------
 
 /** What shares do, in words. */
-const shares = (n: number): string => `${count(n, "share")}: every hen lays ${Math.round(n * C.SHARE_BONUS * 100)}% more`;
+const shares = (n: number, each = C.SHARE_BONUS): string => `${count(n, "share")}: every hen lays ${Math.round(n * each * 100)}% more`;
 
 export function movePage(f: Floor): Page {
   const g = f.game();
@@ -344,11 +343,13 @@ function leavePage(f: Floor, keep: number[], policy: C.PolicyDef): Page {
 export function arrivalPage(f: Floor): Page {
   const g = f.game();
   const { company, hens } = g.state;
+  const fresh = C.newIn(company.office);
   const rows: [string, string][] = [
     ["With you", names(hens.map((h) => h.name))],
     ["Shares", shares(company.shares)],
     ["Agreed", names(company.policies.map((id, i) => (i ? lower : String)(C.POLICIES.find((p) => p.id === id)!.name)))],
     ["At the top here", B.RANKS[g.topRank]!.name],
+    ["New in the shop", names(fresh.map((a, i) => (i ? lower : String)(a.name)))],
   ];
   return { head: g.place.name, say: g.place.rule, body: () => facts(rows), lines: [{ label: "Clock in", run: f.leave }], leave: f.leave };
 }
@@ -369,7 +370,7 @@ export function companyPage(f: Floor): Page {
     say: `${g.place.name}, office ${company.office + 1} of ${C.OFFICES.length}. ${g.place.rule}`,
     body: () => facts([
       ...history(g),
-      ["Shares", shares(company.shares)],
+      ["Shares", shares(company.shares, g.shareBonus)],
       ...company.policies.map((id): [string, string] => {
         const p = C.POLICIES.find((policy) => policy.id === id)!;
         return [p.name, p.effect];

@@ -151,7 +151,7 @@ h2,
   background: linear-gradient(#a92f1f, var(--red));
 }
 
-/* Where he comes at noon as well. */
+/* Where he comes for the first half, at noon or at 1:00. */
 .hours li.visit-too {
   position: relative;
   color: var(--paper);
@@ -525,6 +525,7 @@ h2,
 }
 
 .row img {
+  -webkit-touch-callout: none;
   width: 60px;
   height: 60px;
   border-radius: 8px 8px 16px 8px;
@@ -1566,7 +1567,53 @@ h2,
   text-wrap: balance;
 }
 
-.board:has(.card, .long) {
+/* What has been given, and what there is to be had. */
+.awards {
+  padding: 0 22px 6px;
+}
+
+.awards > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 7px 0 8px;
+  border-bottom: 1px solid #2c3d46;
+  color: #9aacb4;
+  line-height: 1.2;
+}
+
+.awards dt {
+  font-weight: 600;
+  font-size: calc(20px * var(--text));
+}
+
+.awards small {
+  display: block;
+  font-weight: 500;
+  font-size: calc(16px * var(--text));
+}
+
+.awards dd {
+  flex: none;
+  max-width: 45%;
+  font-size: calc(16px * var(--text));
+  text-align: right;
+}
+
+.awards .given {
+  color: #c3d0d5;
+}
+
+.awards .given dt {
+  color: var(--good);
+}
+
+.awards .given small {
+  color: #c3d0d5;
+}
+
+.board:has(.card, .long, .awards) {
   width: min(560px, 100%);
 }
 

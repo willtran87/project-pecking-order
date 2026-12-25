@@ -2,7 +2,7 @@
 // It may be damaged, or not an office at all, so nothing is taken on trust.
 
 import * as B from "./balance.ts";
-import { LAST_OFFICE, POLICIES, topRankIn } from "./company.ts";
+import { LAST_OFFICE, POLICIES, catalogueIn, topRankIn } from "./company.ts";
 import { MANAGER_DESK, SAVE_VERSION, type Company, type GameState, type Hen, type Visit, type VisitStage } from "./game.ts";
 import { TRAITS } from "./traits.ts";
 
@@ -42,6 +42,9 @@ export const UPGRADES: Readonly<Record<number, (s: Loose) => void>> = {
       truck: false,
     });
   },
+  // Offices from before the later ones had equipment of their own. Nothing in them
+  // changes, but an older version would throw the new things away without a word.
+  3: () => {},
 };
 
 export type Problem = "unreadable" | "newer";
@@ -88,7 +91,7 @@ function office(s: Loose): GameState {
     hens,
     pods,
     roosters: Array.from({ length: B.MAX_PODS }, (_, i) => roosters[i] === true),
-    assets: Object.fromEntries(B.ASSETS.filter((a) => assets[a.id] === true).map((a) => [a.id, true])),
+    assets: Object.fromEntries(catalogueIn(firm.office).filter((a) => assets[a.id] === true).map((a) => [a.id, true])),
     overtime: amount(s.overtime),
     golden: amount(s.golden),
     phone: amount(s.phone),

@@ -144,7 +144,7 @@ export interface Report {
 export type GameEvent =
   | { type: "lay"; hen: number; amount: number; poked: boolean }
   | { type: "hire" | "promote" | "nap" | "wake"; hen: number }
-  | { type: "call" | "callTaken" | "callMissed"; hen: number }
+  | { type: "call" | "callTaken" | "callMissed" | "callPassed"; hen: number }
   | { type: "seat"; hens: number[] }
   | { type: "manager"; hen: number; before: number | null }
   | { type: "truck" }
@@ -152,23 +152,26 @@ export type GameEvent =
   | { type: "rooster"; pod: number }
   | { type: "asset"; id: AssetId }
   | { type: "golden" | "goldenGone" | "phone" | "phoneGone" | "phoneAnswered" }
-  | { type: "goldenCaught"; amount: number }
+  /** By the player, or by the polisher after it had lain there long enough. */
+  | { type: "goldenCaught" | "goldenSwept"; amount: number }
   | { type: "visit"; stage: VisitStage }
   | { type: "afternoon" }
   | { type: "newDay"; overtime: number };
 
 /** Raising this needs a step in saved.ts, or older offices will not open. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** What reaches a hen from the ones around her. */
 interface Floor {
   hens: Hen[];
   count: number;
-  /** By department: how much good company there is, and whether anybody is loud. */
+  /** By department: how much good company there is. */
   company: number[];
+  /** By desk: somebody near her is loud, and somebody near her wakes her. */
   loud: boolean[];
-  /** By desk: somebody near her wakes her. */
   woken: boolean[];
+  /** How many are at the top rank, over the whole office. */
+  top: number;
 }
 
 export class Game {
@@ -269,7 +272,26 @@ export class Game {
       && hens.length === this.desks
       && hens.every((h) => h.rank === this.topRank)
       && roosters.every(Boolean)
-      && B.ASSETS.every((a) => this.has(a.id));
+      && this.catalogue.every((a) => this.has(a.id));
+  }
+
+  /** The equipment this office sells. */
+  get catalogue(): B.AssetDef[] {
+    return C.catalogueIn(this.state.company.office);
+  }
+
+  /** What `read` would come to if this had been bought. */
+  with<T>(id: AssetId, read: () => T): T {
+    const { state, floor } = this;
+    const { assets } = state;
+    state.assets = { ...assets, [id]: true };
+    this.floor = null;
+    try {
+      return read();
+    } finally {
+      state.assets = assets;
+      this.floor = floor;
+    }
   }
 
   get streakBonus(): number {
@@ -278,10 +300,39 @@ export class Game {
   }
 
   get multiplier(): number {
-    let m = (1 + this.streakBonus) * (1 + C.SHARE_BONUS * this.state.company.shares);
+    let m = (1 + this.streakBonus) * (1 + this.shareBonus * this.state.company.shares);
     if (this.has("coffee")) m *= B.COFFEE_BONUS;
     if (this.has("mainframe")) m *= B.MAINFRAME_BONUS;
+    if (this.has("wallboard")) m *= 1 + B.WALLBOARD_BONUS * this.around.top;
+    if (this.has("statue")) m *= B.STATUE_BONUS;
     return m;
+  }
+
+  /** What each share is worth. */
+  get shareBonus(): number {
+    return this.has("ticker") ? B.TICKER_BONUS : C.SHARE_BONUS;
+  }
+
+  /** How much more a department with a rooster lays. */
+  get roosterBonus(): number {
+    return this.has("speakers") ? B.SPEAKERS_BONUS : B.ROOSTER_BONUS;
+  }
+
+  /** What good company is worth to everybody near it. */
+  get companyBonus(): number {
+    return COMPANY_BONUS * (this.has("tennis") ? B.TENNIS_FACTOR : 1);
+  }
+
+  /** Extra eggs per second, all told, from having her at this rank. */
+  lifts(hen: Hen, rank: number): number {
+    const hers = (this.henRate(hen, rank) - this.henRate(hen)) * this.uptime(hen);
+    return hers + this.rate * this.example(rank);
+  }
+
+  /** How much more everybody lays when one more hen gets to this rank. */
+  example(rank: number): number {
+    if (rank !== this.topRank || !this.has("wallboard")) return 0;
+    return B.WALLBOARD_BONUS / (1 + B.WALLBOARD_BONUS * this.around.top);
   }
 
   /** Who is near whom. Worked out again only when somebody has come, gone or moved. */
@@ -289,26 +340,27 @@ export class Game {
     const { hens } = this.state;
     if (this.floor?.hens === hens && this.floor.count === hens.length) return this.floor;
     const company = Array.from({ length: B.MAX_PODS }, () => 0);
-    const loud = company.map(() => false);
+    const loud: boolean[] = [];
     const woken: boolean[] = [];
     const all = this.place.open === true;
     const pods = [...company.keys()];
+    const near = (hen: Hen) => (all ? hens : hens.filter((h) => podOf(h) === podOf(hen))).map((h) => h.desk);
+    const hushed = this.has("noise");
     for (const hen of hens) {
-      const reach = all ? pods : [podOf(hen)];
-      if (hen.trait === "company") for (const pod of reach) company[pod]!++;
-      if (hen.trait === "loud") for (const pod of reach) loud[pod] = true;
-      if (hen.trait === "light") for (const desk of all ? hens.map((h) => h.desk) : beside(hen.desk)) woken[desk] = true;
+      if (hen.trait === "company") for (const pod of all ? pods : [podOf(hen)]) company[pod]!++;
+      if (hen.trait === "loud") for (const desk of hushed ? beside(hen.desk) : near(hen)) loud[desk] = true;
+      if (hen.trait === "light") for (const desk of all ? near(hen) : beside(hen.desk)) woken[desk] = true;
     }
-    return (this.floor = { hens, count: hens.length, company, loud, woken });
+    return (this.floor = { hens, count: hens.length, company, loud, woken, top: this.atTheTop });
   }
 
   /** Eggs per second for one hen while she is awake. */
   henRate(hen: Hen, rank = hen.rank): number {
     const pod = podOf(hen);
-    const boss = this.state.roosters[pod] ? 1 + B.ROOSTER_BONUS : 1;
+    const boss = this.state.roosters[pod] ? 1 + this.roosterBonus : 1;
     // Nobody is good company for herself.
     const company = this.around.company[pod]! - (hen.trait === "company" ? 1 : 0);
-    const near = 1 + COMPANY_BONUS * Math.max(0, company);
+    const near = 1 + this.companyBonus * Math.max(0, company);
     return B.RANKS[rank]!.rate * boss * near * (traitOf(hen)?.lays ?? 1) * this.multiplier;
   }
 
@@ -316,9 +368,10 @@ export class Game {
   naps(hen: Hen): { every: number; lasts: number } {
     if (hen.trait === "light") return { every: Infinity, lasts: 0 };
     const pod = podOf(hen);
-    const often = (this.place.drowsy ?? 1) * (this.around.loud[pod] ? LOUD_NAPS : 1);
+    const often = (this.place.drowsy ?? 1) * (this.around.loud[hen.desk] ? LOUD_NAPS : 1);
+    const rested = (this.has("cooler") ? B.COOLER_NAP_FACTOR : 1) * (this.has("vending") ? B.VENDING_NAP_FACTOR : 1);
     return {
-      every: (B.NAP_EVERY * (this.has("cooler") ? B.COOLER_NAP_FACTOR : 1)) / often,
+      every: (B.NAP_EVERY * rested) / often,
       lasts: this.state.roosters[pod] || this.around.woken[hen.desk] ? B.ROOSTER_WAKES_AFTER : B.NAP_LASTS,
     };
   }
@@ -367,7 +420,12 @@ export class Game {
     if (!this.place.twice || truck) return { amount: quota, left: clock, noon: false };
     const half = Math.ceil(quota / 2);
     if (noon) return { amount: quota - half, left: clock, noon: false };
-    return { amount: half, left: Math.max(0, clock - B.NOON), noon: true };
+    return { amount: half, left: Math.max(0, clock - this.firstVisit), noon: true };
+  }
+
+  /** Seconds still to go when he comes for the first half, where he comes twice. */
+  get firstVisit(): number {
+    return this.has("parking") ? B.LATE_LUNCH : B.NOON;
   }
 
   /** Eggs we expect to be holding when he comes, if nothing more is bought. */
@@ -486,6 +544,7 @@ export class Game {
     this.state.trained = true;
     hen.rank = toRank;
     hen.nap = 0;
+    this.floor = null;
     this.events.push({ type: "promote", hen: hen.id });
     return true;
   }
@@ -505,8 +564,9 @@ export class Game {
   }
 
   buy(id: AssetId): boolean {
-    if (this.has(id) || !this.spend(this.assetPrice(id))) return false;
+    if (this.has(id) || !this.catalogue.some((a) => a.id === id) || !this.spend(this.assetPrice(id))) return false;
     this.state.assets[id] = true;
+    this.floor = null;
     this.events.push({ type: "asset", id });
     return true;
   }
@@ -600,18 +660,22 @@ export class Game {
 
   catchGolden(): boolean {
     if (this.state.golden <= 0 || !this.open) return false;
+    this.bringIn("goldenCaught");
+    return true;
+  }
+
+  private bringIn(type: "goldenCaught" | "goldenSwept"): void {
     this.state.golden = 0;
     const amount = Math.max(1, this.rate * B.GOLDEN_SECONDS);
     this.earn(amount);
-    this.events.push({ type: "goldenCaught", amount });
-    return true;
+    this.events.push({ type, amount });
   }
 
   answerPhone(): boolean {
     if (this.state.phone <= 0 || !this.open) return false;
     this.state.phone = 0;
-    // Once he has been at noon, it does not get to be morning again.
-    const latest = this.state.noon ? B.NOON : B.DAY_SECONDS;
+    // Once he has been for the first half, it does not get to be morning again.
+    const latest = this.state.noon ? this.firstVisit : B.DAY_SECONDS;
     this.state.clock = Math.min(latest, this.state.clock + B.PHONE_STALLS_FOR);
     this.events.push({ type: "phoneAnswered" });
     return true;
@@ -624,10 +688,14 @@ export class Game {
     if (!hen || !this.open || !s.calls.some((c) => c.hen === id)) return false;
     s.calls = s.calls.filter((c) => c.hen !== id);
     this.events.push({ type: "callTaken", hen: id });
-    let amount = 0;
-    for (const h of s.hens) if (podOf(h) === podOf(hen)) amount += this.henRate(h) * B.CALL_SECONDS;
-    this.layEggs(hen, Math.max(1, amount), true);
+    this.layEggs(hen, this.callWorth(hen), true);
     return true;
+  }
+
+  private callWorth(hen: Hen): number {
+    let amount = 0;
+    for (const h of this.state.hens) if (podOf(h) === podOf(hen)) amount += this.henRate(h) * B.CALL_SECONDS;
+    return Math.max(1, amount);
   }
 
   private earn(amount: number): void {
@@ -690,7 +758,10 @@ export class Game {
 
     if (s.golden > 0) {
       s.golden = Math.max(0, s.golden - dt);
-      if (s.golden === 0) this.events.push({ type: "goldenGone" });
+      if (s.golden === 0) {
+        if (this.has("polisher")) this.bringIn("goldenSwept");
+        else this.events.push({ type: "goldenGone" });
+      }
     } else if (this.has("nest") && this.random() < dt / B.GOLDEN_EVERY) {
       s.golden = B.GOLDEN_LASTS;
       this.events.push({ type: "golden" });
@@ -701,12 +772,10 @@ export class Game {
     const before = s.clock;
     s.clock -= dt;
     if (s.managed && Math.floor(before / B.MANAGER_LOOKS_EVERY) !== Math.floor(s.clock / B.MANAGER_LOOKS_EVERY)) doTheBooks(this);
-    if (before > B.NOON && s.clock <= B.NOON) {
-      s.quiet = [];
-      if (this.place.twice && !s.noon && !s.truck) {
-        s.clock = B.NOON;
-        return this.startVisit();
-      }
+    if (before > B.NOON && s.clock <= B.NOON) s.quiet = [];
+    if (this.place.twice && !s.noon && !s.truck && before > this.firstVisit && s.clock <= this.firstVisit) {
+      s.clock = this.firstVisit;
+      return this.startVisit();
     }
     if (s.phone > 0) {
       s.phone = Math.max(0, s.phone - dt);
@@ -730,6 +799,11 @@ export class Game {
       call.left -= dt;
       const hen = call.left <= 0 && s.hens.find((h) => h.id === call.hen);
       if (!hen) continue;
+      if (this.has("switchboard")) {
+        this.events.push({ type: "callPassed", hen: hen.id });
+        this.layEggs(hen, this.callWorth(hen) * B.SWITCHBOARD_SHARE, false);
+        continue;
+      }
       s.slow[podOf(hen)] = B.CALL_SLOWS_FOR;
       this.events.push({ type: "callMissed", hen: hen.id });
     }
@@ -952,13 +1026,18 @@ export class Game {
     const s = this.state;
     const t = Math.min(1, s.day / B.QUOTA_SHARE_DAYS);
     const share = B.QUOTA_SHARE_START + (B.QUOTA_SHARE_END - B.QUOTA_SHARE_START) * t;
-    let next = share * this.rate * B.DAY_SECONDS * this.place.asks;
+    let next = share * this.rate * B.DAY_SECONDS * this.asks;
     next = Math.min(next, s.quota * B.QUOTA_MAX_GROWTH);
     // A miss still follows output. Otherwise missing on purpose every day
     // would pin the target near zero for the price of one hen.
     next = met ? Math.max(next, s.quota * B.QUOTA_MIN_GROWTH) : next * B.QUOTA_AFTER_MISS;
     if (this.has("cabinet")) next *= B.CABINET_FACTOR;
     return Math.min(this.mostHeAsks(s.handed || this.alone), tidy(Math.max(B.FIRST_QUOTA / 2, next)));
+  }
+
+  /** What he wants here, against Downtown. */
+  private get asks(): number {
+    return this.place.asks * (this.has("green") ? B.GREEN_FACTOR : 1);
   }
 
   /** Targets grow every day whether or not the office does, so they need a ceiling. */
@@ -968,7 +1047,7 @@ export class Game {
     let laid = 0;
     // A department that will lay nothing until noon is not asked for its morning.
     for (const h of hens) laid += this.henRate(h) * this.uptime(h) * (quiet.includes(podOf(h)) ? B.NOON : B.DAY_SECONDS);
-    return Math.max(B.FIRST_QUOTA / 2, tidy(laid * share * this.place.asks, Math.floor));
+    return Math.max(B.FIRST_QUOTA / 2, tidy(laid * share * this.asks, Math.floor));
   }
 
   private newDay(): void {
@@ -1002,14 +1081,18 @@ export class Game {
    * is not a way to stall him either.
    */
   away(seconds: number): number {
-    if (seconds < B.AWAY_MIN_SECONDS) return 0;
-    const amount = this.rate * B.AWAY_RATE * Math.min(seconds, B.AWAY_CAP_SECONDS);
+    const amount = this.overtimeFor(seconds);
     this.state.overtime += amount;
     return amount;
   }
 
+  /** What the flock lays if the player is gone this long, without a manager's days. */
+  overtimeFor(seconds: number): number {
+    return seconds < B.AWAY_MIN_SECONDS ? 0 : this.rate * B.AWAY_RATE * Math.min(seconds, B.AWAY_CAP_SECONDS);
+  }
+
   /** Whether the manager can carry on by herself from here. Nobody is owed and nobody is packing. */
-  private get sheCanRun(): boolean {
+  get sheCanRun(): boolean {
     const { manager, visit, moving } = this.state;
     return manager !== null && moving === null && !(visit && visit.shortfall > 0);
   }
