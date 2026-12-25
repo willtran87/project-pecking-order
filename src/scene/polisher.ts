@@ -3,11 +3,9 @@
 
 import * as THREE from "three";
 import type { Kit } from "./kit.ts";
-import { ASSET_SPOTS, CROSSING, podCenter } from "./layout.ts";
+import { ASSET_SPOTS, CROSSING, STRIP, podCenter } from "./layout.ts";
 
 const HOME = ASSET_SPOTS.polisher;
-/** Behind the last row of chairs, and in front of everything along the north wall. */
-const STRIP = -4.85;
 /** The only aisle with no rooster standing in it. */
 const AISLE = 14.0;
 const NORTH = podCenter(1).z;

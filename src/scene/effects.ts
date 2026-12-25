@@ -55,6 +55,8 @@ export class Eggs {
   /** Eggs lying in the truck bed. */
   loaded = 0;
   golden: THREE.Vector3 | null = null;
+  /** Somebody is playing with these. */
+  toys: readonly { x: number; y: number; z: number; spin: number }[] = [];
   private time = 0;
 
   constructor(kit: Kit) {
@@ -160,6 +162,7 @@ export class Eggs {
     this.flights = this.flights.filter((f) => f.t < 1);
 
     this.ride(dt);
+    for (const { x, y, z, spin } of this.toys) this.batch.push(place(x, y, z, spin * 0.4, 1.25, spin), SHELL);
 
     if (this.golden) {
       const bounce = Math.abs(Math.sin(this.time * 4));

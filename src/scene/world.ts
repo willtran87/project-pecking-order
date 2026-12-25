@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { DAY_SECONDS, DESKS_PER_POD, NOON, VISIT, WALLBOARD_BONUS, type AssetId } from "../sim/balance.ts";
 import { MANAGER_DESK, podOf, type Game, type GameEvent, type Hen } from "../sim/game.ts";
 import { dueAt, eggs as eggText } from "../sim/offers.ts";
+import { Breaks } from "./breaks.ts";
 import { City } from "./city.ts";
 import { Bits, Eggs } from "./effects.ts";
 import { BIGGER, Farmer, TRUCK_SEEN } from "./farmer.ts";
@@ -30,6 +31,7 @@ export class World {
   readonly eggs: Eggs;
   readonly tubes: Tubes;
   readonly farmer: Farmer;
+  readonly breaks: Breaks;
   /** Set during the cold open, which keeps its own time and its own sign. */
   film: { hour: number; sign?: readonly [string, string] } | null = null;
   private city: City;
@@ -54,6 +56,8 @@ export class World {
     this.eggs = new Eggs(kit);
     this.tubes = new Tubes(kit);
     this.farmer = new Farmer(kit);
+    this.breaks = new Breaks(this.flock);
+    this.eggs.toys = this.breaks.eggs;
     this.spot.visible = false;
     stage.scene.add(this.spot, this.city.root, this.office.root, this.flock.root, this.eggs.batch, this.tubes.root, this.bits.root, this.farmer.root);
     this.reset(game);
@@ -67,6 +71,7 @@ export class World {
     this.riders = [];
     this.later = [];
     this.eggs.clear();
+    this.breaks.clear();
     this.farmer.reset(s.truck);
     this.stage.setShot(null);
     this.stage.setNight(game.place.night === true);
@@ -108,7 +113,9 @@ export class World {
         if (!bird || !hen) return;
         this.flock.bump(e.hen, e.poked);
         const at = this.flock.headOf(bird, TMP).clone();
-        this.eggs.send(at.setY(at.y - 0.2), this.tubes.entry(hen.desk));
+        // On her break it still counts. Only one she is asked for has to be seen to go in.
+        const out = this.breaks.has(e.hen);
+        if (!out || e.poked) this.eggs.send(at.setY(at.y - 0.2), out ? this.tubes.nearest(at) : this.tubes.entry(hen.desk));
         if (e.poked) this.bits.burst(at, HEN_COLORS[bird.rank]!, 5);
         return;
       }
@@ -135,12 +142,12 @@ export class World {
           const hen = this.game.hen(id);
           if (!hen) continue;
           this.office.vacated.delete(hen.desk);
-          this.flock.reseat(id, hen.desk);
+          if (!this.breaks.recall(id, hen.desk)) this.flock.reseat(id, hen.desk);
         }
         return;
       case "manager": {
         this.seatManager();
-        this.flock.reseat(e.hen, MANAGER_DESK);
+        if (!this.breaks.recall(e.hen, MANAGER_DESK)) this.flock.reseat(e.hen, MANAGER_DESK);
         const before = e.before === null ? undefined : this.game.hen(e.before);
         if (before) this.flock.reseat(before.id, before.desk);
         this.bits.burst(new THREE.Vector3(seat(MANAGER_DESK).x, 0.9, seat(MANAGER_DESK).z + 0.7), "#ffd166", 14);
@@ -163,8 +170,13 @@ export class World {
       case "wake": {
         const bird = this.flock.birds.get(e.hen);
         if (bird) bird.asleep = e.type === "nap";
+        // She can do that at her desk.
+        if (e.type === "nap") this.breaks.recall(e.hen);
         return;
       }
+      case "call":
+        this.breaks.recall(e.hen);
+        return;
       case "lease": {
         this.office.setPods(s.pods, true);
         this.tubes.setPods(s.pods, true);
@@ -184,6 +196,7 @@ export class World {
       case "asset":
         this.office.addAsset(e.id, true);
         this.frame();
+        this.breaks.tryOut(e.id);
         // A quick look at the new thing, which may be behind the shop panel.
         if (!this.stage.calm) this.glance(e.id);
         this.after(0.25, () => this.bits.burst(this.office.assetPosition(e.id, 0.15), "#cfd6d8", 14, false));
@@ -249,6 +262,7 @@ export class World {
   private onVisit(stage: string): void {
     const v = this.game.state.visit;
     if (!v) return;
+    this.breaks.over();
     if (stage === "arrive" || stage === "wait" || stage === "nobody") {
       this.eggs.golden = null;
       for (const bird of this.flock.birds.values()) bird.asleep = false;
@@ -376,7 +390,10 @@ export class World {
       const pod = podOf(hen);
       const quiet = morning && s.quiet.includes(pod);
       const bird = this.flock.birds.get(hen.id);
-      if (bird) bird.quiet = quiet;
+      if (bird) {
+        bird.quiet = quiet;
+        bird.misses = this.office.vacated.has(hen.desk ^ 1) ? (hen.desk % 2 ? -1 : 1) : 0;
+      }
       looks[hen.desk] = {
         // Nothing gets done in a quiet department, and less in one that let a call go.
         screen: s.visit || quiet ? "off" : hen.nap > 0 || s.slow[pod]! > 0 ? "nap" : "on",
@@ -415,6 +432,9 @@ export class World {
     const his = choosing ? s.visit!.picked : !this.film && s.visit?.stage === "load" ? s.visit.taken.map((h) => h.id) : [];
 
     this.farmer.update(dt, { left: due.left, visit: s.visit, moving: s.moving !== null, yours: s.truck }, this.stage.lamps);
+    this.flock.watching = this.leavers();
+    const busy = this.film !== null || this.stage.calm || s.visit !== null || s.moving !== null || short > 0;
+    this.breaks.update(dt, this.game, busy ? 0 : s.truck ? Infinity : due.left);
     const truck = this.farmer.truck.position;
     for (const r of this.riders) r.bird.pos.set(truck.x + r.x, truck.y + r.y, truck.z + r.z);
     this.flock.update(dt);
@@ -442,6 +462,23 @@ export class World {
     // As easy to spot across six departments as it would be in one.
     this.bits.halo(this.eggs.golden, this.time, 47 / this.stage.pixelsPerUnit);
     this.bits.update(dt);
+  }
+
+  /** Whereabouts they are, on their way out, or null if nobody is. */
+  private leavers(): THREE.Vector3 | null {
+    const { visit } = this.game.state;
+    if (this.film || !visit?.taken.length || (visit.stage !== "load" && visit.stage !== "leave")) return null;
+    const to = new THREE.Vector3();
+    let n = 0;
+    for (const { id } of visit.taken) {
+      const bird = this.flock.birds.get(id);
+      if (bird?.mode !== "walk") continue;
+      to.add(bird.pos);
+      n++;
+    }
+    if (n) to.divideScalar(n);
+    else to.copy(this.farmer.truck.position);
+    return this.flock.watching ? this.flock.watching.clone().lerp(to, 0.12) : to;
   }
 
   /** What is under the pointer? Generous, so small birds are easy to hit. */
