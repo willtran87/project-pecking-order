@@ -96,6 +96,9 @@ export function wayOut(desk: number, guarded = false): Vector3[] {
 /** The gap between the north departments and the south ones, clear from side to side. */
 export const CROSSING = 1.4;
 
+/** Behind the last row of chairs, and in front of everything along the north wall. */
+export const STRIP = -4.85;
+
 /** From one desk to another, without walking through anybody's. */
 export function wayAcross(from: number, to: number): Vector3[] {
   const out = wayOut(from, true);
