@@ -213,6 +213,11 @@ export class Hud {
     if (tab && tab !== this.tab) this.show(tab);
   }
 
+  /** The next one along, or the one before. */
+  turn(by: 1 | -1): void {
+    this.show(TABS[(TABS.indexOf(this.tab) + by + TABS.length) % TABS.length]!);
+  }
+
   private show(tab: Tab): void {
     this.tab = tab;
     for (const b of document.querySelectorAll<HTMLButtonElement>(".tabs button")) {
@@ -286,7 +291,13 @@ export class Hud {
       if (what.price === null) return what.asset && this.actions.look(what.asset);
       if (buy(what)) this.tapped(what.key);
     });
-    root.addEventListener("pointerdown", (e) => e.button === 0 && press(0));
+    root.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      // A browser ties a finger to what it first touched, so sliding off would go on buying.
+      const under = e.target as Element;
+      if (under.hasPointerCapture(e.pointerId)) under.releasePointerCapture(e.pointerId);
+      press(0);
+    });
     for (const type of ["pointerup", "pointerleave", "pointercancel", "keyup", "blur"] as const) root.addEventListener(type, stop);
     root.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
@@ -336,7 +347,7 @@ export class Hud {
       return false;
     });
     const listed = shown.map((o) => ({ key: o.key, sold: o.price === null, blocked: o.blocked !== null }));
-    const busy = this.over || performance.now() - this.touched < 1500 || this.panel.querySelector(":focus-visible") !== null;
+    const busy = this.over || performance.now() - this.touched < 1500 || this.panel.querySelector(":focus-visible, :root[data-pad] :focus") !== null;
     const order = busy ? heldStill([...this.rows.keys()], listed) : byUse(listed);
     shown.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     shown.forEach((offer, i) => {
@@ -643,6 +654,7 @@ export class Hud {
     if (key !== this.visitKey) {
       this.visitKey = key;
       this.visit.hidden = true;
+      this.visit.replaceChildren();
       this.pointed = null;
       this.boxes.clear();
       if (v?.stage === "arrive" && !this.game.state.moving && !this.game.state.truck) this.tell("The farmer is here.");
@@ -710,7 +722,7 @@ export class Hud {
       li.append(label);
       label.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && (this.pointed = hen.id));
       label.addEventListener("pointerleave", () => (this.pointed = null));
-      box.addEventListener("focus", () => box.matches(":focus-visible") && (this.pointed = hen.id));
+      box.addEventListener("focus", () => box.matches(":focus-visible, :root[data-pad] :focus") && (this.pointed = hen.id));
       box.addEventListener("blur", () => (this.pointed = null));
       list.append(li);
     }

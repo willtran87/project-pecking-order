@@ -1,4 +1,4 @@
-// The sheet music. One company tune per working day, then round again, and one
+// The sheet music. One company tune per working day, then round again, and two
 // for the farmer.
 //
 // Each line is a bar: its chords, then its melody. The melody is cut into equal
@@ -14,7 +14,7 @@ import type { VoiceName } from "./voices.ts";
 export type Line = readonly [chords: string, melody: string];
 
 /** How the rhythm section plays. The patterns are in arrange.ts. */
-export type Feel = "bossa" | "soft" | "waltz" | "groove" | "stomp";
+export type Feel = "bossa" | "soft" | "waltz" | "groove" | "walk" | "stomp";
 
 export interface Tune {
   name: string;
@@ -211,7 +211,113 @@ const OUT_OF_OFFICE: Tune = {
   order: [["intro", null], ["a", "flute"], ["a", "vibes"], ["b", "nylon"], ["a", "flute"], ["b", "vibes"], ["a", "nylon"]],
 };
 
-export const PROGRAMME: readonly Tune[] = [PLEASE_HOLD, CASUAL_FRIDAY, CARPET_TILE, OUT_OF_OFFICE];
+/** For whoever is still here. Mostly gaps. */
+const OVERTIME: Tune = {
+  name: "Overtime",
+  feel: "soft",
+  bpm: 76,
+  beats: 4,
+  steps: 16,
+  swing: 0.54,
+  parts: {
+    intro: [
+      ["Am9", "  . . . . . . . . . . . . . . . ."],
+      ["Fmaj9", ". . . . . . . . . . . . . . . ."],
+    ],
+    a: [
+      ["Am9", "  E5 - - - - - D5 - C5 - - - - - B4 -"],
+      ["Fmaj9", "A4 - - - - - - - . . . . C5 - D5 -"],
+      ["Dm9", "  F5 - - - - - E5 - D5 - - - - - A4 -"],
+      ["G13", "  B4 - - - - - - - . . . . D5 - E5 -"],
+      ["Cmaj9", "G5 - - - - - E5 - D5 - - - - - B4 -"],
+      ["Fmaj9", "C5 - - - - - A4 - - - - - . . . ."],
+      ["Bm7b5 E7b9", "D5 - - - F5 - E5 - G#4 - - - B4 - - -"],
+      ["Am9", "  A4 - - - - - - - - - - - . . . ."],
+    ],
+    b: [
+      ["Fmaj9", "A5 - - - - - G5 - E5 - - - - - C5 -"],
+      ["G13", "  D5 - - - - - E5 - B4 - - - - - - -"],
+      ["Em7", "  G5 - - - - - F#5 - D5 - - - - - B4 -"],
+      ["Am9", "  C5 - - - - - E5 - A4 - - - - - - -"],
+      ["Dm9", "  F5 - - - - - E5 - A4 - - - - - C5 -"],
+      ["G9sus", "D5 - - - - - C5 - G4 - - - - - A4 -"],
+      ["Cmaj9", "E5 - - - - - D5 - B4 - - - - - G4 -"],
+      ["E7b13", "C5 - - - B4 - - - G#4 - - - - - - -"],
+    ],
+  },
+  order: [["intro", null], ["a", "vibes"], ["b", "nylon"], ["a", "flute"], ["b", "vibes"], ["a", "nylon"]],
+};
+
+const ANY_OTHER_BUSINESS: Tune = {
+  name: "Any Other Business",
+  feel: "groove",
+  bpm: 108,
+  beats: 4,
+  steps: 16,
+  swing: 0.52,
+  parts: {
+    intro: [
+      ["Gmaj9", ". . . . . . . . . . . . . . . ."],
+      ["C9", "   . . . . . . . . . . . . . . . ."],
+    ],
+    a: [
+      ["Gmaj9", ".  . B4 .  D5 - .  B4 D5 - E5 - D5 - B4 -"],
+      ["Em7", "  G5 - -  E5 -  - D5 -  -  - -  - .  . B4 -"],
+      ["Am9", "  .  . C5 .  E5 - .  C5 E5 - G5 - E5 - C5 -"],
+      ["D13", "  F#5 - - E5 -  - A4 -  -  - -  - .  . .  ."],
+      ["Gmaj9", ".  . B4 .  D5 - .  E5 F#5 - - - D5 - B4 -"],
+      ["C9", "   E5 - -  G5 -  - A5 -  -  - G5 - E5 - D5 -"],
+      ["Am9 D13", "C5 - - E5 - - G5 - F#5 - - D5 - - C5 -"],
+      ["G69", "  B4 - -  -  G4 - -  -  -  - -  - .  . .  ."],
+    ],
+    b: [
+      ["Cmaj9", "G5 - - - - - E5 - D5 - -  - B4 - -   -"],
+      ["Bm7", "  A4 - - - - - -  - .  . B4 . D5 . F#5 ."],
+      ["Am9", "  E5 - - - - - D5 - C5 - -  - B4 - -   -"],
+      ["Gmaj9", "D5 - - - - - -  - .  . B4 . D5 . G5  ."],
+      ["F#m7b5", "A5 - - - - - G5 - E5 - - - C5 - - -"],
+      ["B7b13", " D#5 - - - - - F#5 - B4 - - - A4 - - -"],
+      ["Em7", "  G5 - - F#5 - - E5 - - - - - . . B4 -"],
+      ["Am9 D9sus", "C5 - - - E5 - - - A5 - - - G5 - - -"],
+    ],
+  },
+  order: [["intro", null], ["a", "vibes"], ["a", "flute"], ["b", "nylon"], ["a", "flute"], ["b", "vibes"], ["a", "nylon"]],
+};
+
+const LAST_MEETING: Tune = {
+  name: "Minutes of the Last Meeting",
+  feel: "walk",
+  bpm: 126,
+  beats: 4,
+  steps: 8,
+  swing: 0.64,
+  parts: {
+    a: [
+      ["Fmaj9", "C5  -  A4 C5  -  D5 C5 - "],
+      ["Dm9", "  A4  -  -  -   .  A4 C5 D5"],
+      ["Gm9", "  F5  -  D5 F5  -  G5 F5 - "],
+      ["C13", "  E5  -  -  -   .  C5 D5 E5"],
+      ["Am7", "  G5  -  E5 G5  -  A5 G5 - "],
+      ["D7b9", " F#5 -  -  D5  -  C5 A4 - "],
+      ["Gm9 C13", "Bb4 - D5 - E5 - C5 -"],
+      ["F69", "  A4  -  -  -   .  .  .  . "],
+    ],
+    b: [
+      ["Bbmaj9", "D5 - - F5 - - A5 -"],
+      ["Eb9", "   G5 - - F5 - Eb5 - -"],
+      ["Fmaj9", " C5 - - E5 - - G5 -"],
+      ["D7b9", "  F#5 - - Eb5 - - C5 -"],
+      ["Gm9", "   Bb4 - - D5 - - F5 -"],
+      ["Em7b5 A7b13", "E5 - D5 - C#5 - F5 -"],
+      ["Dm9 G13", "E5 - D5 - B4 - D5 -"],
+      ["Gm9 C13", "D5 - Bb4 - A4 - G4 -"],
+    ],
+  },
+  order: [["a", "vibes"], ["a", "nylon"], ["b", "flute"], ["a", "vibes"], ["a", "flute"], ["b", "nylon"], ["a", "vibes"]],
+};
+
+/** One a day. Each office starts one further on, which puts "Overtime" first on the night shift. */
+export const PROGRAMME: readonly Tune[] = [PLEASE_HOLD, CASUAL_FRIDAY, CARPET_TILE, OUT_OF_OFFICE, OVERTIME, ANY_OTHER_BUSINESS, LAST_MEETING];
 
 const FARMER = { feel: "stomp", bpm: 84, beats: 4, steps: 8, swing: 0.62, order: [["a", "harp"]] } as const;
 
