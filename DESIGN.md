@@ -36,8 +36,13 @@ Moving office asks the same question once for the whole flock: of everybody here
 
 ## Six offices
 
-| ![The night shift: 48 hens at their desks under strip lights](media/night.jpg) | ![Head office with everything bought, from the vending machine to the bronze hen](media/head.jpg) |
-|---|---|
+| 1. Downtown | 2. Business park | 3. Call centre |
+|---|---|---|
+| ![Downtown: terrazzo, pale walls and strong carpets](media/office.jpg) | ![The business park: a lawn across the road, pale partitions and a reserved space for the truck](media/park.jpg) | ![The call centre: a car park behind, and a yellow receiver over every hen whose phone is ringing](media/calls.jpg) |
+
+| 4. Open plan | 5. Night shift | 6. Head office |
+|---|---|---|
+| ![Open plan: a wooden floor and no partitions](media/plan.jpg) | ![The night shift: 48 hens at their desks under strip lights](media/night.jpg) | ![Head office with everything bought, from the switchboard to the bronze hen](media/head.jpg) |
 
 | Office | What is different | New at the top | New in the shop |
 |---|---|---|---|
@@ -56,7 +61,7 @@ Moving office asks the same question once for the whole flock: of everybody here
 
 ## Hens with traits
 
-![A hen's personnel file: her rank, trait, desk, neighbours and what she has laid](media/file.jpg)
+![A hen's personnel file: her rank, trait, desk, neighbours and what she has laid, and what can be changed](media/file.jpg)
 
 About one hen in three has a trait, and keeps it for good. Each one has to change a decision: who goes up (fast learner, set in her ways), where she sits (good company, loud, light sleeper) or who goes (his favourite, hard to place, well liked). "Lays 5% more" would not.
 
@@ -151,6 +156,8 @@ Plain and slightly too calm. The company never says anything bad has happened. T
 
 ## Playing without a mouse, or without seeing it
 
+![How to play, as somebody holding a controller sees it](media/controls.jpg)
+
 - **Everything can be done from the keyboard.** `H` wakes a hen or hurries the best one who is ready. `1`, `2` and `3` are the three tabs. A question from the farmer takes the focus, with the answer he would accept already filled in.
 - **A controller moves the same outline.** The stick or D-pad goes to the next thing on the screen in that direction, and one button presses it, so there is no second interface to keep up. How to play shows the buttons by the names on the controller in hand. `ui/pad.ts` has the rules.
 - **Less motion is a setting too.** It follows the computer unless the player says otherwise. Everything that moves for show asks `stage.calm`, or is switched off under `:root[data-calm]` in `style.css`.
@@ -175,7 +182,6 @@ An office can hold many hours, so nothing the game does by itself may lose one.
 
 - **When the game breaks, it stops.** An error in the middle of a frame ends the day at once and saves nothing more, because the save from a few seconds before is good and what is left in memory may not be. The page that comes up can go back in, or save the office to a file. So can the pages for a browser without 3D graphics and for a load that failed. If it breaks twice in a quarter of an hour, it is probably the office itself, so the page also offers yesterday's copy, or a new office if there is none.
 - **It opens without a connection.** `scripts/offline.ts` writes `sw.js` when the game is built. The page itself always comes from the network if there is one, so an update is never held back. The models have a mark in their address that changes with them, or a browser could put new code together with old models for ten minutes after an update.
-
 - **Every old office still opens.** To change what is saved, raise `SAVE_VERSION`, add a step to `sim/saved.ts`, and keep a real save from before the change in `tests/saves`. The tests fail without all three. The original is put aside before it is upgraded.
 - **A save is checked before it is used.** If it is damaged, the copy from the day before opens, and the title screen says so. The damaged one is put aside, not deleted.
 - **A newer version's save is left alone.** The game asks for a reload and does not offer a new office.

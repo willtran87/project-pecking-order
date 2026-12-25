@@ -1,6 +1,6 @@
 # The longer game
 
-This was a proposal on 24 December 2026. All of it is now built except stage 5, a week with real players, which needs real players. [DESIGN.md](DESIGN.md) describes the game as it is. This file keeps what was planned, what came out differently, and what nobody knows yet.
+This was a proposal on 24 December 2026. All of it is now built except stage 5, a week with real players, which needs real players. Version 1.0.0 went live on 25 December 2026. [DESIGN.md](DESIGN.md) describes the game as it is. This file keeps what was planned, what came out differently, and what nobody knows yet.
 
 The aim is a browser game that would not look out of place next to paid games on Steam. The name stays, and there is no plan to sell it.
 

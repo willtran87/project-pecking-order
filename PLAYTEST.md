@@ -6,7 +6,7 @@ Everything about the longer game has been judged by simulated players. This is h
 
 ## Before you start
 
-- **Put the longer game live first.** Players use the ordinary link.
+- **The longer game is live,** as version 1.0.0, since 25 December 2026. Players use [the ordinary link](https://willtran87.github.io/project-pecking-order/).
 - **Find five to ten people.** At least two who play idle games, two who do not, and two who will mostly play on a phone. No real phone has been tried yet.
 - **Tell them only this:** "It is about an office full of chickens. Play it as much or as little as you like for a week." Do not explain traits, the manager or moving. Whether they find those is part of the question.
 
