@@ -64,6 +64,32 @@ About one hen in three has a trait, and keeps it for good. Each one has to chang
 - **Loss leaves a mark.** When a hen goes, the one beside her keeps something of hers, on top of her own screen. Nobody mentions it.
 - **A quiet department is one that has lost somebody well liked.** Its screens are dark until noon.
 
+## Memos
+
+![A memo from Fox and Partners about Henrietta, on a day that is going to be short](media/memo.jpg)
+
+About every third day somebody wants an answer. It is the only thing in the game that asks you something other than what to buy.
+
+| From | Asks | Yes means | It costs |
+|---|---|---|---|
+| Fox and Partners | May they hire one of your better hens away? | They pay for her | She leaves now |
+| Perch Staffing | Will you take on somebody with experience and a catch? | A senior hen, cheaper than bringing one up | Eggs, and nearly always one of your juniors has to give up her desk |
+| Training | One place left on a course | She has a trait for good | Eggs |
+| A hen | Shall we all stop for cake? | Nobody dozes off for the rest of the day | Ten seconds of laying |
+| A hen | It is about the noise | The loud one stops, and those near her sleep less | What she laid extra |
+| Payroll | Shall everybody stay late? | Overtime eggs tomorrow | They doze off twice as often tomorrow |
+| The farmer | More today, or less today? | The other way round tomorrow | |
+| The farmer | A bet on what is in the tank at 5:00 | Half as much tomorrow if you win | A fifth more if you lose |
+
+- **No never changes anything.** It is the first answer on the page, and a memo nobody reads lapses when he comes. So nobody loses a hen to something they did not notice. There are none on the manager's days or while you are away.
+- **Neither answer may be plainly right.** Every sum is worked out from what a promotion costs here and now, because an offer that is fair on day 5 is a gift on day 50. `npm run memos` plays both answers out for four days, hundreds of times, and compares the two. Each should come out ahead in roughly a third to two thirds of cases. A player who agrees to everything but the fox finishes an office as fast as one who agrees to nothing.
+- **What was agreed is over the day after.** `today` and `tomorrow` in the save hold the terms. The next target is worked out as if there had been none, or one good bet would make every day after it easier.
+- **They come before noon,** so there is still a day in which to act on the answer.
+- **She goes the other way.** Somebody who leaves for another job walks out of the door and down the street, not to the truck, and everybody watches. Records says where she went.
+- **Hens can be given a name of your own.** It is in her file. No two may have the same one, or the farmer's list would make no sense.
+
+The rules are in `sim/memos.ts` and `sim/game.ts`, the words in `ui/memo.ts`.
+
 ## Look
 
 | 11:25 | 4:45 |
@@ -98,7 +124,7 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **Hens are people.** Whoever has just been hired or promoted has her name over her for two seconds. The first to reach a rank gets a chord, and her whole department hops. Records names the best layer and the one who has been there longest.
 - **Records measures days against their targets.** Targets grow a thousandfold in a month, so the chart shows how full the tank was at 5:00 and never plain eggs.
 - **Goals pay nothing.** Six of them in Records, worked out from the office as it stands (`sim/goals.ts`), so nothing about them is saved. They start again in every office.
-- **Service awards pay nothing either, but they are kept.** 22 of them (`sim/awards.ts`), worked out from the office where possible and noticed as they happen where not. Each is written down with the office and the day. Five give away what is coming, so they are only listed as confidential until they are earned. An award that is also a goal is announced once, as the award.
+- **Service awards pay nothing either, but they are kept.** 24 of them (`sim/awards.ts`), worked out from the office where possible and noticed as they happen where not. Each is written down with the office and the day. Five give away what is coming, so they are only listed as confidential until they are earned. An award that is also a goal is announced once, as the award.
 - **One line of news at a time.** Two at once take turns, and on a phone they stand above the buttons, never on them. A new choice, such as the manager or the move, is announced once.
 - **The red ring is what he wants.** One is round the tank. When he is short, one hangs over every hen picked for him, and goes with her to the truck. Hens can be picked at their desks as well as in the list. The opening film has no rings, because nobody chooses there.
 - **The hens leave in single file,** all at one pace and nearest first, so that they do not walk through each other. Only a very big payment, near thirty hens, still bunches up. The camera starts at their desks and goes out with them. The film's walk past Mabel uses the same rule.
@@ -172,6 +198,6 @@ New players, and anyone who opens a new office, first watch 50 seconds of somebo
 ## Not built yet
 
 - Anything learned from real players. [PLAYTEST.md](PLAYTEST.md) is ready, and nobody has played the longer game yet
-- The farmer changing over time, or anyone else visiting (the fox from the old game is an obvious candidate)
+- The farmer changing over time, or anyone else visiting. The fox from the old game only writes
 - Testing on real phones, and with a real screen reader by somebody who uses one
 - The rest of the list at the end of [PLAN.md](PLAN.md)

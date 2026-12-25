@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { Batch, place, type Kit } from "./kit.ts";
 import { HOPPER } from "./layout.ts";
-import { halo, letter, ringing } from "./paint.ts";
+import { halo, letter, ringing, slip } from "./paint.ts";
 import type { Entry } from "./tubes.ts";
 
 const SHELL = new THREE.Color("#fff6e4");
@@ -246,6 +246,7 @@ export class Bits {
   private rings = new Map<number, Ring>();
   private hoops: Batch;
   private bells: THREE.Sprite[] = [];
+  private paper: THREE.Sprite;
 
   constructor() {
     const shape = new THREE.SphereGeometry(1, 6, 4);
@@ -269,6 +270,9 @@ export class Bits {
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: "#ffcf4a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.glow.visible = false;
     this.root.add(this.glow);
+    this.paper = new THREE.Sprite(new THREE.SpriteMaterial({ map: slip(), transparent: true, depthTest: false, fog: false }));
+    this.paper.visible = false;
+    this.root.add(this.paper);
     const bell = ringing();
     for (let i = 0; i < 12; i++) {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: bell, transparent: true, depthTest: false, fog: false }));
@@ -314,6 +318,15 @@ export class Bits {
       sprite.material.rotation = shake * 0.16;
       sprite.scale.setScalar(0.62 * Math.max(1, far));
     }
+  }
+
+  /** A memo, waiting where it was put down. `far` as for the halo. */
+  memo(at: THREE.Vector3 | null, time: number, far = 1): void {
+    this.paper.visible = at !== null;
+    if (!at) return;
+    this.paper.position.set(at.x, at.y + Math.sin(time * 2.2) * 0.05, at.z);
+    this.paper.material.rotation = Math.sin(time * 1.3) * 0.07;
+    this.paper.scale.setScalar(0.74 * Math.max(1, far));
   }
 
   /** `far` is how many times further off than usual it is seen from. */

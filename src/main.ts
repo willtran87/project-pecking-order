@@ -24,6 +24,7 @@ import { awayHeading, heading } from "./ui/heading.ts";
 import { Hud } from "./ui/hud.ts";
 import { Menu, type Board } from "./ui/menu.ts";
 import { choose, download } from "./ui/files.ts";
+import { memoPage } from "./ui/memo.ts";
 import { badFilePage, elsewherePage, newerPage, pausePage, replacePage, titlePage, type Desk } from "./ui/pages.ts";
 import { about, arrivalPage, cardPage, companyPage, endPage, managerPage, movePage, peoplePage, reportPage, type Floor } from "./ui/people.ts";
 import { loadPictures } from "./ui/pictures.ts";
@@ -102,6 +103,7 @@ async function boot(): Promise<void> {
       const call = game.state.calls[0];
       if (call) poke(call.hen);
     },
+    readMemo: () => readMemo(),
     stopSeating: () => seat(null),
     letItGo: () => game.askHimToLetGo(),
     catchGolden: () => game.catchGolden(),
@@ -170,6 +172,10 @@ async function boot(): Promise<void> {
     point: (id) => {
       closeBoard();
       seat(id);
+    },
+    answer: (yes) => {
+      closeBoard();
+      if (!game.answerMemo(yes)) sound.refuse();
     },
     moveOut: (keep, policy) => {
       closeBoard();
@@ -425,6 +431,10 @@ async function boot(): Promise<void> {
     openBoard(() => (id === game.state.manager?.id ? managerPage(floor) : cardPage(floor, id)));
   }
 
+  function readMemo(): void {
+    if (game.state.memo && !game.state.visit) openBoard(() => memoPage(floor));
+  }
+
   let hover: number | null = null;
   /** Whoever has just been hired or promoted, with her name over her for a moment. */
   let fresh: { id: number; words: string; left: number } | null = null;
@@ -453,6 +463,7 @@ async function boot(): Promise<void> {
       hover = null;
       if (target?.kind === "golden") game.catchGolden();
       if (target?.kind === "phone") game.answerPhone();
+      if (target?.kind === "memo") readMemo();
     }
   };
   canvas.addEventListener("pointermove", (e) => {
@@ -476,7 +487,7 @@ async function boot(): Promise<void> {
       else if (seating !== null) seat(null);
       else pause(true);
     }
-    if (e.key === "m" || e.key === "M") {
+    if ((e.key === "m" || e.key === "M") && !(e.target instanceof HTMLInputElement && e.target.type === "text")) {
       desk.mute(!sound.muted);
       menu.refresh();
       if (playing && !paused) hud.toast(sound.muted ? "Sound off. Press M to turn it on." : "Sound on.", true);
@@ -664,7 +675,7 @@ async function boot(): Promise<void> {
     const hen = who === undefined ? undefined : game.hen(who);
     const covers = hen && game.state.visit?.stage === "choose" && hen !== game.state.manager;
     const words = seating !== null ? "Where to?" : fresh?.id === who ? fresh?.words
-      : covers ? `${traitOf(hen) ? `${traitOf(hen)!.name}. ` : ""}Covers ${eggs(game.covers(hen))}` : hen ? world.breaks.says(hen.id) : "";
+      : covers ? `${traitOf(hen) ? `${traitOf(hen)!.name}. ` : ""}Covers ${eggs(game.covers(hen))}` : hen ? (game.state.today.stop > 0 && hen.desk >= 0 ? "Having cake" : world.breaks.says(hen.id)) : "";
     hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null, words);
     if (waiting) curtain.overMabel(world.tagPosition(first()));
     if ((saveWait -= dt) <= 0) {

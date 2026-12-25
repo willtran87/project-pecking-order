@@ -7,8 +7,8 @@ const $ = <T extends HTMLElement>(selector: string): T => document.querySelector
 
 export interface Line {
   label: string;
-  /** A second line under it, smaller. */
-  note?: string;
+  /** A second line under it, smaller. A function is read again whenever something changes. */
+  note?: string | (() => string);
   /** A small picture in front, by its name in `PICTURES`. */
   thumb?: string;
   /** The right-hand column. Read again whenever something changes. */
@@ -16,6 +16,8 @@ export interface Line {
   run?: () => void;
   /** A level from 0 to 1 instead of a button. */
   level?: { get: () => number; set: (value: number) => void };
+  /** Something to write on instead of a button. Enter does what the next line does. */
+  text?: { get: () => string; set: (value: string) => void; most: number; enter: () => void };
   danger?: boolean;
   /** Listed, but not to be had right now. */
   off?: boolean | (() => boolean);
@@ -159,7 +161,7 @@ export class Menu {
     // Whatever stays in sight has to be last to do it.
     lines.sort((a, b) => Number(a.stick ?? false) - Number(b.stick ?? false));
     this.list.classList.toggle("long", lines.some((l) => l.thumb));
-    for (const line of lines) nodes.push(line.level ? this.slider(line, line.level) : this.button(line));
+    for (const line of lines) nodes.push(line.level ? this.slider(line, line.level) : line.text ? this.writing(line, line.text) : this.button(line));
     this.list.replaceChildren(...nodes);
     this.refresh();
     this.list.scrollTop = 0;
@@ -219,10 +221,35 @@ export class Menu {
     return this.stop(node, input);
   }
 
+  private writing(line: Line, text: NonNullable<Line["text"]>): HTMLElement {
+    const node = document.createElement("label");
+    node.className = "entry write";
+    const input = document.createElement("input");
+    Object.assign(input, { type: "text", value: text.get(), maxLength: text.most, autocomplete: "off", spellcheck: false, enterKeyHint: "done" });
+    input.setAttribute("autocapitalize", "words");
+    input.addEventListener("input", () => {
+      text.set(input.value);
+      this.refresh();
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        text.enter();
+      }
+    });
+    // Ready to be typed over.
+    input.addEventListener("focus", () => input.select());
+    node.append(this.text(line.label), input);
+    return this.stop(node, input);
+  }
+
   /** The egg follows the keyboard and the mouse alike. */
   private stop(row: HTMLElement, focus: HTMLElement): HTMLElement {
     row.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "mouse" && document.activeElement !== focus && !e.buttons) focus.focus({ preventScroll: true });
+      if (e.pointerType !== "mouse" || document.activeElement === focus || e.buttons) return;
+      // Not out from under somebody who is writing.
+      if (document.activeElement instanceof HTMLInputElement && document.activeElement.type === "text") return;
+      focus.focus({ preventScroll: true });
     });
     focus.addEventListener("focus", () => {
       this.mark();
@@ -231,13 +258,20 @@ export class Menu {
     return row;
   }
 
-  private text(words: string, note?: string): HTMLElement {
+  private text(words: string, note?: string | (() => string)): HTMLElement {
     const node = document.createElement("span");
     node.className = "words";
     node.textContent = words;
     if (note) {
       const small = document.createElement("small");
-      small.textContent = note;
+      if (typeof note === "string") small.textContent = note;
+      else {
+        small.setAttribute("aria-live", "polite");
+        this.values.push(() => {
+          const now = note();
+          if (small.textContent !== now) small.textContent = now;
+        });
+      }
       node.append(small);
     }
     return node;

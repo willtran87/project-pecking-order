@@ -32,6 +32,8 @@ export const AWARDS: readonly AwardDef[] = [
   { id: "found", name: "Found property", what: "A golden egg picked up", on: "goldenCaught" },
   // Moving day does not count. He gets nearly everybody.
   { id: "farewell", name: "Fond farewell", what: "The farmer given his favourite", is: ({ state: s }) => !s.moving && s.visit?.taken.some((h) => h.trait === "favourite") === true },
+  { id: "wager", name: "Shook on it", what: "A bet won from the farmer", on: "betWon" },
+  { id: "reference", name: "A good reference", what: "A hen gone to work for somebody else", on: "left" },
   { id: "delegation", name: "Delegation", what: "An office manager at the desk by the door", is: ({ state: s }) => s.manager !== null },
   { id: "fortnight", name: "A good fortnight", what: "Ten targets met in a row", goal: "streak" },
   { id: "staffed", name: "Fully staffed", what: "A hen at every desk", goal: "desks" },

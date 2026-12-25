@@ -138,6 +138,37 @@ export const CALL_SECONDS = 8;
 export const CALL_SLOWS_FOR = 15;
 export const CALL_SLOWS_TO = 0.5;
 
+/** Memos. None before this day in an office, never two days running, and this likely on any other. */
+export const MEMO_FROM = 3;
+export const MEMO_CHANCE = 0.5;
+/** They arrive between these, as shares of the day still to go: always before noon. */
+export const MEMO_ARRIVES = [0.72, 0.9] as const;
+/** The last few are not asked again. */
+export const MEMOS_KEPT = 4;
+/** What an egg a second is worth is how long the best promotion takes to pay for itself, within reason. */
+export const FAIR_SECONDS = [60, 900] as const;
+/** What the fox pays and Training asks, against what is fair. */
+export const FOX_PAYS = 1.4;
+export const COURSE_FACTOR = 0.9;
+/** These two bring no eggs by themselves: a share of her next promotion, and seconds of her laying. */
+export const LEARNER_COURSE = 0.25;
+export const FAVOURITE_COURSE = 30;
+/** What somebody with experience and a catch costs, against bringing up your own. */
+export const AGENCY_FACTOR = 0.5;
+/** Everybody stops this long for cake. It is only offered while hens are awake for this much of the day. */
+export const CAKE_STOPS = 10;
+export const CAKE_BETWEEN = [0.7, 0.95] as const;
+/** Staying late brings this many seconds of laying, and tomorrow hens doze off this many times as often. */
+export const LATE_SECONDS = 13;
+export const TIRED_NAPS = 2;
+/** What he asks for today and tomorrow, against what he would have. */
+export const SOONER = { today: 1.25, tomorrow: 0.65 } as const;
+/** He only asks for more if the office is on pace for this many times what he would get. */
+export const SOONER_SPARE = 1.05;
+export const LATER = { today: 0.75, tomorrow: 1.3 } as const;
+/** The bet is for this much over what is due, or this much over what you would have anyway. */
+export const BET = { over: 1.2, reach: 1.12, won: 0.5, lost: 1.2 } as const;
+
 /** His truck, for sale at head office. The last thing you buy. */
 export const TRUCK_PRICE = 8_000_000_000_000;
 

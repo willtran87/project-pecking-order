@@ -106,6 +106,11 @@ function busy(): Game {
   s.slow[2] = 7;
   s.calls = [{ hen: s.hens[5]!.id, left: 4 }];
   s.noon = { held: 100, taken: 1, met: false };
+  s.memo = { id: "course", hen: s.hens[4]!.id, name: null, eggs: 900, trait: "learner", rank: 0 };
+  s.filed = ["bet", "cake"];
+  s.today = { asks: 1.25, stop: 3, awake: true, tired: true, bet: 5000 };
+  s.tomorrow = { ...s.today, asks: 0.65, stop: 0, bet: 0 };
+  s.departed.unshift({ name: "Una", rank: 2, day: 3, to: "fox" }, { name: "Joan", rank: 0, day: 2, to: "agency" });
   const office = new Game(s);
   office.appoint(office.state.hens[7]!.id);
   office.handOverDays(true);
@@ -127,6 +132,17 @@ test("Writing an office down and reading it back changes nothing", () => {
     assert.deepEqual(readState(JSON.parse(JSON.stringify(g.state))), g.state);
   }
   assert.ok(visits > 10);
+});
+
+test("A memo that makes no sense is dropped, and the office opens all the same", () => {
+  const { state } = busy();
+  const plain = { hen: null, name: null, eggs: 5, trait: null, rank: 0 };
+  const quiet = state.hens.find((h) => h.trait !== "loud")!.id;
+  const kinds = ["fox", "course", "cake", "noise", "agency"] as const;
+  for (const memo of [...kinds.map((id) => ({ ...plain, id })), { ...plain, id: "fox" as const, hen: 99999 }, { ...plain, id: "noise" as const, hen: quiet, name: "Dot" }]) {
+    const read = readState({ ...structuredClone(state), memo });
+    assert.deepEqual(read, { ...state, memo: null }, memo.id);
+  }
 });
 
 test("A damaged save is refused or still works, and never breaks the game", () => {

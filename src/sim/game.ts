@@ -6,6 +6,7 @@ import type { AssetId } from "./balance.ts";
 import * as C from "./company.ts";
 import type { PolicyId } from "./company.ts";
 import { doTheBooks } from "./manager.ts";
+import { HIS, draw, type Memo, type MemoId } from "./memos.ts";
 import { nextName } from "./names.ts";
 import { COMPANY_BONUS, LOUD_NAPS, TRAITS, TRAIT_SHARE, traitOf, type TraitId } from "./traits.ts";
 
@@ -67,6 +68,21 @@ export interface DayRecord {
   taken: number;
 }
 
+/** What has been agreed to about one day. */
+export interface Terms {
+  /** What he asks for, against what he would have asked. */
+  asks: number;
+  /** Seconds that nobody will be at her desk. There is cake. */
+  stop: number;
+  /** Nobody dozes off, or everybody does so more often. */
+  awake: boolean;
+  tired: boolean;
+  /** Eggs that have to be there when he next comes, or 0 without a bet. */
+  bet: number;
+}
+
+export const usual = (): Terms => ({ asks: 1, stop: 0, awake: false, tired: false, bet: 0 });
+
 /** What goes with you from one office to the next. */
 export interface Company {
   /** Which office this is. 0 is Downtown. */
@@ -100,8 +116,8 @@ export interface GameState {
   visit: Visit | null;
   nextHen: number;
   totals: { laid: number; met: number; missed: number; lost: number; bestStreak: number };
-  /** Most recent birds the farmer took, newest first. */
-  departed: { name: string; rank: number; day: number }[];
+  /** The last birds to go, newest first. With the farmer, unless it says otherwise. */
+  departed: { name: string; rank: number; day: number; to?: "fox" | "agency" }[];
   /** The last DAYS_KEPT days, oldest first. */
   days: DayRecord[];
   seed: number;
@@ -130,6 +146,15 @@ export interface GameState {
   moving: { keep: number[]; policy: PolicyId } | null;
   /** You own the truck. */
   truck: boolean;
+  /** On your desk, waiting for an answer. */
+  memo: Memo | null;
+  /** When today's comes, in seconds before 5:00, or -1. */
+  memoDue: number;
+  /** The day of the last one, and what the last few were about. */
+  memoDay: number;
+  filed: MemoId[];
+  today: Terms;
+  tomorrow: Terms;
 }
 
 /** What the manager has to say when you come back. */
@@ -146,6 +171,13 @@ export type GameEvent =
   | { type: "hire" | "promote" | "nap" | "wake"; hen: number }
   | { type: "call" | "callTaken" | "callMissed" | "callPassed"; hen: number }
   | { type: "seat"; hens: number[] }
+  /** There is something else about her now, or nothing any more. */
+  | { type: "trait" | "name"; hen: number }
+  | { type: "memo"; id: MemoId }
+  | { type: "memoAnswered"; memo: Memo; yes: boolean }
+  | { type: "memoGone" | "betWon" | "betLost" }
+  /** She has gone to work for somebody else. */
+  | { type: "left"; hen: number; desk: number; name: string; to: "fox" | "agency" }
   | { type: "manager"; hen: number; before: number | null }
   | { type: "truck" }
   | { type: "lease"; pod: number }
@@ -159,7 +191,7 @@ export type GameEvent =
   | { type: "newDay"; overtime: number };
 
 /** Raising this needs a step in saved.ts, or older offices will not open. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** What reaches a hen from the ones around her. */
 interface Floor {
@@ -185,7 +217,7 @@ export class Game {
     this.state = state ?? Game.fresh(seed);
     this.state.next ??= this.whoIsNext();
     // Offices saved before the target had a ceiling can owe several days' work.
-    if (state) this.state.quota = Math.min(this.state.quota, this.mostHeAsks(false));
+    if (state) this.state.quota = Math.min(this.state.quota, this.mostHeAsks(false) * Math.max(1, this.state.today.asks));
   }
 
   static fresh(seed: number, company?: Company): GameState {
@@ -224,6 +256,12 @@ export class Game {
       letGo: false,
       moving: null,
       truck: false,
+      memo: null,
+      memoDue: -1,
+      memoDay: 0,
+      filed: [],
+      today: usual(),
+      tomorrow: usual(),
     };
     // Everyone who starts with you is ordinary. What there is to learn walks in later.
     while (!company && state.hens.length < B.START_HENS) {
@@ -366,9 +404,10 @@ export class Game {
 
   /** Average seconds before she dozes off, and seconds until something wakes her. */
   naps(hen: Hen): { every: number; lasts: number } {
-    if (hen.trait === "light") return { every: Infinity, lasts: 0 };
+    const { today } = this.state;
+    if (hen.trait === "light" || today.awake) return { every: Infinity, lasts: 0 };
     const pod = podOf(hen);
-    const often = (this.place.drowsy ?? 1) * (this.around.loud[hen.desk] ? LOUD_NAPS : 1);
+    const often = (this.place.drowsy ?? 1) * (this.around.loud[hen.desk] ? LOUD_NAPS : 1) * (today.tired ? B.TIRED_NAPS : 1);
     const rested = (this.has("cooler") ? B.COOLER_NAP_FACTOR : 1) * (this.has("vending") ? B.VENDING_NAP_FACTOR : 1);
     return {
       every: (B.NAP_EVERY * rested) / often,
@@ -389,11 +428,55 @@ export class Game {
     return sum;
   }
 
+  /** The share of what they could lay that they are awake for, all told. */
+  get awake(): number {
+    let all = 0;
+    for (const h of this.state.hens) all += this.henRate(h);
+    return this.rate / all;
+  }
+
+  /** Expected eggs per second if there were this about her instead. */
+  rateIf(hen: Hen, trait: TraitId | null): number {
+    const was = hen.trait;
+    const { floor } = this;
+    hen.trait = trait;
+    this.floor = null;
+    try {
+      return this.rate;
+    } finally {
+      hen.trait = was;
+      this.floor = floor;
+    }
+  }
+
+  /** What this many more eggs a second are worth here and now, going by the best promotion there is. */
+  fair(gain: number): number {
+    let best = Infinity;
+    for (let r = 1; r <= this.topRank; r++) {
+      const hen = this.candidate(r);
+      if (hen) best = Math.min(best, this.promotePrice(r, hen) / this.lifts(hen, r));
+    }
+    const [least, most] = B.FAIR_SECONDS;
+    return tidy(gain * Math.min(most, Math.max(least, best)));
+  }
+
+  /** What it would cost to hire somebody ordinary and bring her up to this rank. */
+  raising(rank: number): number {
+    const ordinary = newHen(-1, "", null, 0, 0);
+    let sum = this.hirePrice;
+    for (let r = 1; r <= rank; r++) sum += this.promotePrice(r, ordinary);
+    return sum;
+  }
+
+  tidy(n: number): number {
+    return tidy(n);
+  }
+
   /** Of the next `seconds`, how many this department will put in. */
   working(pod: number, seconds: number): number {
-    const { clock, quiet, slow } = this.state;
+    const { clock, quiet, slow, today } = this.state;
     const still = quiet.includes(pod) ? Math.min(seconds, Math.max(0, clock - B.NOON)) : 0;
-    return Math.max(0, seconds - still - Math.min(seconds, slow[pod]!) * (1 - B.CALL_SLOWS_TO));
+    return Math.max(0, seconds - still - Math.min(seconds, today.stop) - Math.min(seconds, slow[pod]!) * (1 - B.CALL_SLOWS_TO));
   }
 
   /** Eggs the flock should lay in the next `seconds` of today. */
@@ -512,11 +595,18 @@ export class Game {
     return desk;
   }
 
-  private whoIsNext(): NonNullable<GameState["next"]> {
+  /** Somebody nobody here has heard of. */
+  stranger(): string {
     const s = this.state;
-    const known = [...s.hens, ...s.departed, ...(s.manager ? [s.manager] : []), ...(s.next ? [s.next] : [])];
-    const { name, next } = nextName(s.names, new Set(known.map((h) => h.name)));
+    const known = [...s.hens, ...s.departed, ...(s.manager ? [s.manager] : []), ...(s.next ? [s.next] : [])].map((h) => h.name);
+    if (s.memo?.name) known.push(s.memo.name);
+    const { name, next } = nextName(s.names, new Set(known));
     s.names = next;
+    return name;
+  }
+
+  private whoIsNext(): NonNullable<GameState["next"]> {
+    const name = this.stranger();
     const roll = this.random() / TRAIT_SHARE;
     return { name, trait: roll < 1 ? TRAITS[Math.floor(roll * TRAITS.length)]!.id : null };
   }
@@ -580,6 +670,10 @@ export class Game {
     // He has no reason to ring any more.
     s.phone = 0;
     s.phoneDue = -1;
+    // Nor does anything he had in mind still stand.
+    if (s.memo && HIS.has(s.memo.id)) this.withdraw();
+    s.today.bet = 0;
+    s.tomorrow.asks = 1;
     this.events.push({ type: "truck" });
     return true;
   }
@@ -625,6 +719,8 @@ export class Game {
     if (last) s.hens.push(Object.assign(last, { desk: hen.desk, dawnRank: last.rank }));
     s.manager = Object.assign(hen, { desk: MANAGER_DESK, nap: 0, lay: 0 });
     s.calls = s.calls.filter((c) => c.hen !== id);
+    // Nobody can hire her away or send her on a course from there.
+    if (s.memo?.hen === id) this.withdraw();
     this.events.push({ type: "manager", hen: id, before: last?.id ?? null });
     return true;
   }
@@ -632,6 +728,135 @@ export class Game {
   /** Whether she runs the days from tomorrow. It is settled in the morning, not at 4:59. */
   handOverDays(toHer: boolean): void {
     this.state.handed = toHer && this.state.manager !== null;
+  }
+
+  // ---- Memos --------------------------------------------------------------
+
+  /** What it takes to say yes to this one. */
+  get memoPrice(): number {
+    const { memo } = this.state;
+    return memo?.id === "course" || memo?.id === "agency" ? memo.eggs : 0;
+  }
+
+  /** Why the player cannot say yes right now. */
+  get memoBlocked(): "eggs" | "desks" | null {
+    const { memo, hens, eggs } = this.state;
+    if (memo?.id === "agency" && memo.hen === null && hens.length >= this.desks) return "desks";
+    return eggs < this.memoPrice ? "eggs" : null;
+  }
+
+  answerMemo(yes: boolean): boolean {
+    const s = this.state;
+    const { memo } = s;
+    if (!memo || !this.open || (yes && (this.memoBlocked !== null || !this.spend(this.memoPrice)))) return false;
+    s.memo = null;
+    this.events.push({ type: "memoAnswered", memo, yes });
+    if (yes) this.agree(memo);
+    return true;
+  }
+
+  private agree(memo: Memo): void {
+    const s = this.state;
+    const hen = s.hens.find((h) => h.id === memo.hen);
+    switch (memo.id) {
+      case "fox":
+        if (hen) this.release(hen, "fox");
+        // He bought her. Nobody laid these.
+        s.eggs += memo.eggs;
+        return;
+      case "agency": {
+        if (hen) this.release(hen, "agency");
+        const her = { ...newHen(s.nextHen++, memo.name!, memo.trait, this.freeDesk, s.company.office), rank: memo.rank };
+        s.hens.push(her);
+        this.events.push({ type: "hire", hen: her.id });
+        return;
+      }
+      case "course":
+      case "noise":
+        if (!hen) return;
+        hen.trait = memo.trait;
+        this.floor = null;
+        this.events.push({ type: "trait", hen: hen.id });
+        return;
+      case "cake":
+        s.today.stop = B.CAKE_STOPS;
+        s.today.awake = true;
+        for (const h of s.hens) {
+          if (h.nap <= 0) continue;
+          h.nap = 0;
+          this.events.push({ type: "wake", hen: h.id });
+        }
+        return;
+      case "late":
+        s.overtime += memo.eggs;
+        s.tomorrow.tired = true;
+        return;
+      case "sooner":
+      case "later": {
+        const { today, tomorrow } = memo.id === "sooner" ? B.SOONER : B.LATER;
+        s.quota = memo.eggs;
+        s.today.asks = today;
+        s.tomorrow.asks = tomorrow;
+        return;
+      }
+      case "bet":
+        s.today.bet = memo.eggs;
+        return;
+    }
+  }
+
+  /** Out of the door, with her things in a box. */
+  private release(hen: Hen, to: "fox" | "agency"): void {
+    const s = this.state;
+    s.hens = s.hens.filter((h) => h !== hen);
+    s.calls = s.calls.filter((c) => c.hen !== hen.id);
+    this.remember([hen]);
+    s.departed.unshift({ name: hen.name, rank: hen.rank, day: s.day, to });
+    s.departed.length = Math.min(s.departed.length, 40);
+    this.events.push({ type: "left", hen: hen.id, desk: hen.desk, name: hen.name, to });
+  }
+
+  private withdraw(): void {
+    if (!this.state.memo) return;
+    this.state.memo = null;
+    this.events.push({ type: "memoGone" });
+  }
+
+  /** Whether there will be one today, and when. The manager deals with hers by herself. */
+  private memoToday(): number {
+    const s = this.state;
+    if (s.managed || s.day < B.MEMO_FROM || s.day - s.memoDay < 2) return -1;
+    if (s.filed.length && this.random() >= B.MEMO_CHANCE) return -1;
+    const [latest, earliest] = B.MEMO_ARRIVES;
+    return B.DAY_SECONDS * (latest + (earliest - latest) * this.random());
+  }
+
+  private deliver(): void {
+    const s = this.state;
+    s.memoDue = -1;
+    s.memo = draw(this, () => this.random());
+    if (!s.memo) return;
+    s.memoDay = s.day;
+    s.filed = [...s.filed, s.memo.id].slice(-B.MEMOS_KEPT);
+    this.events.push({ type: "memo", id: s.memo.id });
+  }
+
+  // ---- Names --------------------------------------------------------------
+
+  /** Whether somebody else here is already called that. */
+  nameTaken(id: number, name: string): string | null {
+    const { hens, manager } = this.state;
+    const same = (other: string) => other.toLowerCase() === tidyName(name).toLowerCase();
+    return [...hens, ...(manager ? [manager] : [])].find((h) => h.id !== id && same(h.name))?.name ?? null;
+  }
+
+  rename(id: number, name: string): boolean {
+    const hen = this.hen(id);
+    const now = tidyName(name);
+    if (!hen || !now || now === hen.name || this.nameTaken(id, now)) return false;
+    hen.name = now;
+    this.events.push({ type: "name", hen: id });
+    return true;
   }
 
   // ---- Hands-on work ------------------------------------------------------
@@ -734,8 +959,11 @@ export class Game {
   private stepWork(dt: number): void {
     const s = this.state;
     const still = s.clock > B.NOON ? s.quiet : [];
+    const stopped = s.today.stop > 0;
+    s.today.stop = Math.max(0, s.today.stop - dt);
     for (const hen of s.hens) {
       if (hen.pokeWait > 0) hen.pokeWait = Math.max(0, hen.pokeWait - dt);
+      if (stopped) continue;
       if (hen.nap > 0) {
         hen.nap = Math.max(0, hen.nap - dt);
         if (hen.nap === 0) this.events.push({ type: "wake", hen: hen.id });
@@ -773,6 +1001,7 @@ export class Game {
     s.clock -= dt;
     if (s.managed && Math.floor(before / B.MANAGER_LOOKS_EVERY) !== Math.floor(s.clock / B.MANAGER_LOOKS_EVERY)) doTheBooks(this);
     if (before > B.NOON && s.clock <= B.NOON) s.quiet = [];
+    if (before > s.memoDue && s.clock <= s.memoDue) this.deliver();
     if (this.place.twice && !s.noon && !s.truck && before > this.firstVisit && s.clock <= this.firstVisit) {
       s.clock = this.firstVisit;
       return this.startVisit();
@@ -824,6 +1053,12 @@ export class Game {
     if (!noon) s.clock = 0;
     this.quieten();
     const eggs = Math.floor(s.eggs);
+    if (s.today.bet > 0) {
+      const won = eggs >= s.today.bet;
+      s.tomorrow.asks = won ? B.BET.won : B.BET.lost;
+      s.today.bet = 0;
+      this.events.push({ type: won ? "betWon" : "betLost" });
+    }
     const shortfall = Math.max(0, amount - eggs);
     // Hens only ever leave in front of the player.
     const stage = s.truck ? "nobody" : shortfall > 0 && this.alone ? "wait" : "arrive";
@@ -846,6 +1081,7 @@ export class Game {
     s.golden = 0;
     s.phone = 0;
     s.calls = [];
+    this.withdraw();
     for (const hen of s.hens) hen.nap = 0;
   }
 
@@ -1023,16 +1259,39 @@ export class Game {
 
   /** "The farmer saw what you can do." The target follows output, within limits. */
   nextQuota(met: boolean): number {
+    const { today, tomorrow } = this.state;
+    const ruled = this.state.handed || this.alone;
+    const most = this.mostHeAsks(ruled);
+    // What was agreed about today is over. Only what he would have asked counts.
+    const next = Math.min(most, this.ordinarily(() => this.asksNext(met, this.state.quota / today.asks)));
+    if (tomorrow.asks === 1) return next;
+    const agreed = tidy(next * tomorrow.asks);
+    // Not on her days. She has to be able to manage it.
+    return ruled ? Math.min(most, agreed) : agreed;
+  }
+
+  /** As on a day about which nothing has been agreed. */
+  private ordinarily<T>(read: () => T): T {
+    const { today } = this.state;
+    this.state.today = usual();
+    try {
+      return read();
+    } finally {
+      this.state.today = today;
+    }
+  }
+
+  private asksNext(met: boolean, asked: number): number {
     const s = this.state;
     const t = Math.min(1, s.day / B.QUOTA_SHARE_DAYS);
     const share = B.QUOTA_SHARE_START + (B.QUOTA_SHARE_END - B.QUOTA_SHARE_START) * t;
     let next = share * this.rate * B.DAY_SECONDS * this.asks;
-    next = Math.min(next, s.quota * B.QUOTA_MAX_GROWTH);
+    next = Math.min(next, asked * B.QUOTA_MAX_GROWTH);
     // A miss still follows output. Otherwise missing on purpose every day
     // would pin the target near zero for the price of one hen.
-    next = met ? Math.max(next, s.quota * B.QUOTA_MIN_GROWTH) : next * B.QUOTA_AFTER_MISS;
+    next = met ? Math.max(next, asked * B.QUOTA_MIN_GROWTH) : next * B.QUOTA_AFTER_MISS;
     if (this.has("cabinet")) next *= B.CABINET_FACTOR;
-    return Math.min(this.mostHeAsks(s.handed || this.alone), tidy(Math.max(B.FIRST_QUOTA / 2, next)));
+    return tidy(Math.max(B.FIRST_QUOTA / 2, next));
   }
 
   /** What he wants here, against Downtown. */
@@ -1042,6 +1301,10 @@ export class Game {
 
   /** Targets grow every day whether or not the office does, so they need a ceiling. */
   private mostHeAsks(managed: boolean): number {
+    return this.ordinarily(() => this.ceiling(managed));
+  }
+
+  private ceiling(managed: boolean): number {
     const { hens, quiet } = this.state;
     const share = managed ? B.QUOTA_CEILING_MANAGED : this.complete ? B.QUOTA_CEILING_COMPLETE : B.QUOTA_CEILING;
     let laid = 0;
@@ -1054,6 +1317,8 @@ export class Game {
     const s = this.state;
     // The player may have handed over, or taken over, since he said a number.
     s.quota = s.truck ? 0 : this.nextQuota(s.visit!.shortfall === 0 && s.noon?.met !== false);
+    s.today = s.tomorrow;
+    s.tomorrow = usual();
     s.visit = null;
     s.noon = null;
     s.trained = false;
@@ -1070,6 +1335,7 @@ export class Game {
     if (overtime > 0) this.earn(overtime);
     // The phone rings on two days out of three, mid-shift.
     s.phoneDue = !s.truck && this.random() < 2 / 3 ? B.DAY_SECONDS * (0.35 + 0.35 * this.random()) : -1;
+    s.memoDue = this.memoToday();
     this.events.push({ type: "newDay", overtime });
   }
 
@@ -1088,7 +1354,7 @@ export class Game {
 
   /** What the flock lays if the player is gone this long, without a manager's days. */
   overtimeFor(seconds: number): number {
-    return seconds < B.AWAY_MIN_SECONDS ? 0 : this.rate * B.AWAY_RATE * Math.min(seconds, B.AWAY_CAP_SECONDS);
+    return seconds < B.AWAY_MIN_SECONDS ? 0 : this.ordinarily(() => this.rate) * B.AWAY_RATE * Math.min(seconds, B.AWAY_CAP_SECONDS);
   }
 
   /** Whether the manager can carry on by herself from here. Nobody is owed and nobody is packing. */
@@ -1113,6 +1379,8 @@ export class Game {
     this.events.length = 0;
     s.managed = true;
     s.calls = [];
+    s.memo = null;
+    s.memoDue = -1;
     if (!s.visit && !s.truck) s.quota = Math.min(s.quota, this.mostHeAsks(true));
     for (let left = Math.min(seconds, B.MANAGER_CAP_SECONDS); left > 0 && s.visit?.stage !== "wait"; left -= 1) {
       this.step(Math.min(1, left));
@@ -1211,6 +1479,7 @@ export class Game {
       }],
     });
     state.names = old.names;
+    state.filed = old.filed;
     state.hens = old.hens.map((h, i) => ({ ...h, id: i, desk: i, rank: 0, dawnRank: 0, lay: i / old.hens.length, nap: 0, pokeWait: 0 }));
     state.nextHen = state.hens.length;
     this.state = state;
@@ -1250,6 +1519,11 @@ function newHen(id: number, name: string, trait: TraitId | null, desk: number, f
     from,
   };
 }
+
+/** As long as there is room for on the plate by the door. */
+export const NAME_LENGTH = 16;
+/** A name as it will be written, whatever was typed. */
+export const tidyName = (name: string): string => [...name.replace(/\s+/g, " ").trim()].slice(0, NAME_LENGTH).join("").trim();
 
 /** Round to two significant figures, so targets read like targets. */
 export function tidy(n: number, round = Math.ceil): number {

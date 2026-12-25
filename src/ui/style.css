@@ -363,6 +363,12 @@ h2,
   color: var(--ink);
 }
 
+.chip.memo {
+  border-radius: 4px 4px 14px 4px;
+  background: linear-gradient(#fff, var(--paper));
+  color: var(--ink);
+}
+
 .chip.gold {
   background: linear-gradient(var(--yolk-lit), var(--yolk));
   color: var(--ink);
@@ -1495,7 +1501,22 @@ h2,
   }
 }
 
-.entry input {
+.entry input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+  padding: 7px 12px 8px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.5) inset;
+  color: var(--ink);
+  font: inherit;
+  text-shadow: none;
+  user-select: text;
+}
+
+.entry input[type="range"] {
   appearance: none;
   width: 46%;
   height: 32px;
@@ -1521,6 +1542,61 @@ h2,
   border-radius: 50% / 58% 58% 42% 42%;
   background: linear-gradient(120deg, #fff, #e8e2d2);
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+}
+
+/* A memo, pinned to the board. */
+.paper {
+  margin: 10px 22px 14px;
+  padding: 14px 20px 18px;
+  border-radius: 2px 2px 16px 2px;
+  background: linear-gradient(#fff, var(--paper) 45%);
+  box-shadow: 0 10px 22px -8px rgb(0 0 0 / 0.8), 0 2px 4px rgb(0 0 0 / 0.5);
+  color: var(--ink);
+  font-size: calc(19px * var(--text));
+  line-height: 1.36;
+  text-wrap: pretty;
+  rotate: -0.5deg;
+}
+
+.paper dl {
+  margin-bottom: 11px;
+  padding-bottom: 9px;
+  border-bottom: 2px solid var(--petrol);
+  font-size: calc(17px * var(--text));
+}
+
+.paper dl > div {
+  display: flex;
+  gap: 10px;
+}
+
+.paper dt {
+  width: 3.1em;
+  color: #51666f;
+}
+
+.paper dd {
+  font-weight: 600;
+}
+
+/* He writes on whatever there is in the truck. */
+.paper[data-from="farmer"] {
+  border-radius: 2px;
+  background: linear-gradient(#ead9ae, #dfc991);
+  rotate: 0.9deg;
+}
+
+.paper[data-from="farmer"] dl {
+  border-color: var(--red);
+}
+
+.paper[data-from="farmer"] dt {
+  color: #5f5228;
+}
+
+/* Good paper, and nobody here chose it. */
+.paper[data-from="fox"] dl {
+  border-bottom: 3px double #9a4a22;
 }
 
 /* What is in a file, under the name and before what you can do about it. */
@@ -1565,6 +1641,18 @@ h2,
   font-weight: 600;
   text-align: right;
   text-wrap: balance;
+}
+
+@media (max-width: 480px) {
+  .card,
+  .card dl > div {
+    gap: 12px;
+  }
+
+  .card img {
+    width: 72px;
+    height: 72px;
+  }
 }
 
 /* What has been given, and what there is to be had. */
@@ -1613,7 +1701,7 @@ h2,
   color: #c3d0d5;
 }
 
-.board:has(.card, .long, .awards) {
+.board:has(.card, .long, .awards, .paper) {
   width: min(560px, 100%);
 }
 

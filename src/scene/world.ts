@@ -1,16 +1,17 @@
 // Turns game state and events into the 3D office. Nothing here changes the game.
 
 import * as THREE from "three";
-import { DAY_SECONDS, DESKS_PER_POD, NOON, VISIT, WALLBOARD_BONUS, type AssetId } from "../sim/balance.ts";
+import { CAKE_STOPS, DAY_SECONDS, DESKS_PER_POD, NOON, VISIT, WALLBOARD_BONUS, type AssetId } from "../sim/balance.ts";
 import { MANAGER_DESK, podOf, type Game, type GameEvent, type Hen } from "../sim/game.ts";
 import { dueAt, eggs as eggText } from "../sim/offers.ts";
 import { Breaks } from "./breaks.ts";
+import { Cake } from "./cake.ts";
 import { City } from "./city.ts";
 import { Bits, Eggs } from "./effects.ts";
 import { BIGGER, Farmer, TRUCK_SEEN } from "./farmer.ts";
 import { Flock, HEN_COLORS, type Bird } from "./flock.ts";
 import type { Kit } from "./kit.ts";
-import { DOOR, HOPPER, HOPPER_LINE, PLAN, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat } from "./layout.ts";
+import { BLOCK, DOOR, DOWN_THE_STREET, HOPPER, HOPPER_LINE, PLAN, ROAD_Z, TILE_W, TRUCK_PARK_X, TRUCK_REAR, podCenter, seat, wayOut } from "./layout.ts";
 import { Office, setGlow, type DeskLook } from "./office.ts";
 import { LOOKS } from "./places.ts";
 import type { Stage } from "./stage.ts";
@@ -19,11 +20,14 @@ import { Tubes } from "./tubes.ts";
 export type Target =
   | { kind: "hen"; id: number }
   | { kind: "golden" }
+  | { kind: "memo" }
   | { kind: "phone" };
 
 const TMP = new THREE.Vector3();
 /** Clear of a top hat. */
 const RING_OVER = new THREE.Vector3(0, 0.5, 0);
+/** Where a memo about nobody in particular is put down: just inside the door. */
+const TRAY = new THREE.Vector3(DOOR.x, 1.5, DOOR.z - 1.1);
 
 export class World {
   readonly flock: Flock;
@@ -36,6 +40,9 @@ export class World {
   film: { hour: number; sign?: readonly [string, string] } | null = null;
   private city: City;
   private bits = new Bits();
+  private cake = new Cake();
+  /** Somebody on her way out who is not going with the farmer. */
+  private going: Bird | null = null;
   private stage: Stage;
   private game: Game;
   /** The desk under the pointer, while the player is choosing one. */
@@ -59,7 +66,7 @@ export class World {
     this.breaks = new Breaks(this.flock);
     this.eggs.toys = this.breaks.eggs;
     this.spot.visible = false;
-    stage.scene.add(this.spot, this.city.root, this.office.root, this.flock.root, this.eggs.batch, this.tubes.root, this.bits.root, this.farmer.root);
+    stage.scene.add(this.spot, this.city.root, this.office.root, this.flock.root, this.eggs.batch, this.tubes.root, this.bits.root, this.farmer.root, this.cake.root);
     this.reset(game);
   }
 
@@ -72,6 +79,8 @@ export class World {
     this.later = [];
     this.eggs.clear();
     this.breaks.clear();
+    this.cake.clear();
+    this.going = null;
     this.farmer.reset(s.truck);
     this.stage.setShot(null);
     this.stage.setNight(game.place.night === true);
@@ -153,6 +162,29 @@ export class World {
         this.bits.burst(new THREE.Vector3(seat(MANAGER_DESK).x, 0.9, seat(MANAGER_DESK).z + 0.7), "#ffd166", 14);
         return;
       }
+      case "name":
+        this.seatManager();
+        return;
+      case "trait": {
+        const bird = this.flock.birds.get(e.hen);
+        const hen = this.game.hen(e.hen);
+        if (!bird || !hen) return;
+        bird.trait = hen.trait;
+        bird.feels = { mood: "happy", left: 2 };
+        this.bits.burst(this.flock.headOf(bird), "#ffd166", 9);
+        return;
+      }
+      case "memo": {
+        const at = this.memoAt();
+        if (at) this.bits.burst(at, "#f4f5f1", 6);
+        return;
+      }
+      case "memoAnswered":
+        if (e.yes && e.memo.id === "cake") this.stopForCake(e.memo.hen!);
+        return;
+      case "left":
+        this.walkAway(e.hen, e.desk);
+        return;
       case "callTaken": {
         const bird = this.flock.birds.get(e.hen);
         if (bird) this.bits.burst(this.flock.headOf(bird), "#ffd166", 6);
@@ -248,6 +280,42 @@ export class World {
     this.riders = [];
     this.eggs.loaded = 0;
     this.stage.setShot(null);
+  }
+
+  /** She leaves her things on her desk, and goes the other way from the truck. */
+  private walkAway(id: number, desk: number): void {
+    const bird = this.flock.birds.get(id);
+    if (!bird) return;
+    this.office.vacated.add(desk);
+    const out = wayOut(desk, this.flock.guarded);
+    const back = this.breaks.excuse(id);
+    const way = [...(back ? [...back, ...out.slice(4)] : bird.mode === "sit" ? out.slice(1) : out.slice(3)), ...DOWN_THE_STREET].map((p) => p.clone());
+    this.going = bird;
+    bird.asleep = false;
+    bird.feels = null;
+    this.flock.stroll(id, way, 3.4, 0.6, () => {
+      this.flock.birds.delete(id);
+      if (this.going === bird) this.going = null;
+    });
+  }
+
+  private stopForCake(id: number): void {
+    const hen = this.game.hen(id);
+    if (!hen) return;
+    this.breaks.over();
+    const at = seat(hen.desk);
+    this.cake.bring(new THREE.Vector3(at.x + 0.05, 0.63, at.z + 0.62), CAKE_STOPS);
+    // Out go the candles, and up go the rest of them.
+    this.after(3.2, () => this.bits.burst(new THREE.Vector3(at.x, 1.2, at.z + 0.62), "#ffd166", 16));
+    if (!this.stage.calm) this.after(3.3, () => this.wave());
+  }
+
+  /** Where today's memo is lying, or null without one. */
+  private memoAt(): THREE.Vector3 | null {
+    const { memo, visit } = this.game.state;
+    if (!memo || visit || this.film) return null;
+    const bird = memo.hen === null ? undefined : this.flock.birds.get(memo.hen);
+    return bird ? this.flock.headOf(bird).add(new THREE.Vector3(0, 0.75, 0)) : TRAY.clone();
   }
 
   /** Show the player something in the office, then give them their own view back. */
@@ -396,7 +464,7 @@ export class World {
       }
       looks[hen.desk] = {
         // Nothing gets done in a quiet department, and less in one that let a call go.
-        screen: s.visit || quiet ? "off" : hen.nap > 0 || s.slow[pod]! > 0 ? "nap" : "on",
+        screen: s.visit || quiet || s.today.stop > 0 ? "off" : hen.nap > 0 || s.slow[pod]! > 0 ? "nap" : "on",
         settled: hen.dawnRank >= 0,
         // Whoever it was sat beside her.
         keeps: hen.keeps === null ? undefined : hen.desk ^ 1,
@@ -433,7 +501,11 @@ export class World {
 
     this.farmer.update(dt, { left: due.left, visit: s.visit, moving: s.moving !== null, yours: s.truck }, this.stage.lamps);
     this.flock.watching = this.leavers();
-    const busy = this.film !== null || this.stage.calm || s.visit !== null || s.moving !== null || short > 0;
+    // Out of his way.
+    if (this.going && s.visit) this.going.speed = Math.max(this.going.speed, 7.5);
+    this.flock.party = s.today.stop > 0 && !s.visit && !this.film;
+    this.cake.update(dt);
+    const busy = this.film !== null || this.stage.calm || s.visit !== null || s.moving !== null || short > 0 || s.today.stop > 0;
     this.breaks.update(dt, this.game, busy ? 0 : s.truck ? Infinity : due.left);
     const truck = this.farmer.truck.position;
     for (const r of this.riders) r.bird.pos.set(truck.x + r.x, truck.y + r.y, truck.z + r.z);
@@ -457,6 +529,7 @@ export class World {
       if (bird) ringing.push(this.flock.headOf(bird));
     }
     this.bits.ring(ringing, this.time, 40 / this.stage.pixelsPerUnit);
+    this.bits.memo(this.memoAt(), this.time, 40 / this.stage.pixelsPerUnit);
     this.spot.visible = this.aim !== null;
     if (this.aim !== null) this.spot.position.set(seat(this.aim).x, 0.77, seat(this.aim).z + 0.3);
     // As easy to spot across six departments as it would be in one.
@@ -467,6 +540,8 @@ export class World {
   /** Whereabouts they are, on their way out, or null if nobody is. */
   private leavers(): THREE.Vector3 | null {
     const { visit } = this.game.state;
+    // Until she is round the corner.
+    if (!visit && this.going && this.going.pos.x > BLOCK.west + 2) return this.going.pos;
     if (this.film || !visit?.taken.length || (visit.stage !== "load" && visit.stage !== "leave")) return null;
     const to = new THREE.Vector3();
     let n = 0;
@@ -502,6 +577,8 @@ export class World {
       const size = s.calls.some((c) => c.hen === hen.id) ? Math.max(34, unit * 0.85) : Math.max(24, unit * 0.62);
       if (bird) consider(this.flock.headOf(bird, TMP).setY(TMP.y - 0.1), size, { kind: "hen", id: hen.id });
     }
+    const memo = this.memoAt();
+    if (memo) consider(memo, Math.max(30, unit * 0.6), { kind: "memo" });
     if (this.eggs.golden) consider(TMP.copy(this.eggs.golden).setY(0.5), Math.max(44, unit * 0.9), { kind: "golden" });
     if (s.phone > 0) consider(this.office.assetPosition("phone", 1.1), Math.max(48, unit * 1.1), { kind: "phone" });
     return best;

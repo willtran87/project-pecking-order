@@ -12,16 +12,16 @@ The aim is a browser game that would not look out of place next to paid games on
 | What automates it? | One of your own hens, promoted to office manager |
 | Why start again? | You move to a new office, and take three hens with you. The farmer gets the rest |
 | Why does it matter who goes? | About one hen in three has a trait that changes where she sits, whether you promote her and what she is worth at 5:00 |
-| How long is it? | 9.5 to 11 hours of careful play across six offices, up from about three |
+| How long is it? | 9 to 12 hours of careful play across six offices, up from about three |
 
 ## Where each stage stands
 
 | Stage | Done when | Result |
 |---|---|---|
-| 1. Safe saves | A save from today opens in every later version | Built. Seven real older saves are tested |
+| 1. Safe saves | A save from today opens in every later version | Built. Nine real older saves are tested |
 | 2. Manager | Eight hours away never costs a hen, in 20 seeds | Built, and tested on every run |
 | 3. Traits | The best hens to hand over often differ from the lowest ranked | Built, and tested on every run |
-| 4. The move | Leaving early and leaving late finish six offices within a fifth of each other | Built. The slowest way takes 5 to 14% longer than the fastest |
+| 4. The move | Leaving early and leaving late finish six offices within a fifth of each other | Built. Leaving late takes about 15% longer, over 12 seeds |
 | 5. Real players | They can say who they kept and why | **Not done.** [PLAYTEST.md](PLAYTEST.md) has everything needed to run it |
 | 6. Offices 3 to 6, the truck, the ending | The whole game holds up from start to finish | Built. It holds up for simulated players only |
 
@@ -34,8 +34,8 @@ The aim is a browser game that would not look out of place next to paid games on
 | Each share makes hens lay 10% more | 8% | The later offices went by too fast |
 | 12 hens at the top rank, in every office | 12, 24, 32, 40, then 46 | With 12, a later office was over before its new rank was seen on many desks |
 | The same ceiling on his target everywhere | 55 to 85% of Downtown's in later offices | Each office's rule takes something out of a day, and each new rank takes twice as long to pay for itself |
-| 16 to 19 hours in all | 9.5 to 11 | Office 6 was the long one, and its last three hours were only waiting: everything was bought, and the truck was not. It sells more now, and the longest wait is 40 to 70 minutes |
-| A night with the manager is worth 40 to 80 minutes | 10 to 17 minutes from day 15, 19 to 51 from day 25 | She never buys equipment, departments or roosters, and early on those are most of the growth |
+| 16 to 19 hours in all | 9 to 12 | Office 6 was the long one, and its last three hours were only waiting: everything was bought, and the truck was not. It sells more now, and the longest wait is 40 to 70 minutes |
+| A night with the manager is worth 40 to 80 minutes | 11 to 14 minutes from day 15, 47 to 62 from day 25 | She never buys equipment, departments or roosters, and early on those are most of the growth |
 | The same ten pieces of equipment in every office | Two new ones in each office after the first, and three in the last | Late in an office there was nothing left to buy. In each office one of them also eases its rule |
 | Six policies | Eight: also Bulk order and Training budget | With six, the last move had two to choose from instead of three |
 
@@ -45,11 +45,11 @@ Hours of play for a careful simulated player. Nights with the manager shorten th
 
 | You leave each office | Offices 1 to 5, each | Office 6 | All six |
 |---|---|---|---|
-| As soon as you can | 0.8 to 1.8 | 3.2 to 3.7 | 9.5 to 10.6 |
-| When shares per hour peak | 1.1 to 1.8 | 2.3 to 3.3 | 9.5 to 10.5 |
-| When nearly everything is bought | 1.1 to 2.7 | 2.2 to 2.7 | 10.6 to 11.2 |
+| As soon as you can | 0.8 to 2.0 | 2.4 to 2.9 | 9.0 to 9.8 |
+| When shares per hour peak | 1.1 to 2.0 | 2.3 to 2.9 | 9.6 to 9.9 |
+| When nearly everything is bought | 1.1 to 3.0 | 1.8 to 2.9 | 10.6 to 11.9 |
 
-Each row is three random seeds. A casual player with a manager takes 23 to 34 hours, and loses nobody. `npm run balance` prints all of this again. With other seeds the casual player is short once or twice, mostly in the first days of an office, before there is a manager.
+Each row is three random seeds. A casual player with a manager takes 23 to 31 hours, and loses a hen at most. `npm run balance` prints all of this again. With other seeds the casual player is short once or twice, mostly in the first days of an office, before there is a manager.
 
 ## Not known yet
 
@@ -66,7 +66,7 @@ These were never part of this plan, and matter just as much:
 - Testing on real phones, older laptops and fast-refresh screens
 - More music
 
-Built since: separate volumes for music and effects, text size, playing entirely by keyboard, a check of the colours for colour-blind players, a fuss when somebody is the first to reach a rank, six goals for each office, service awards that are kept for good, a safer way to buy many things at once, a browser tab that says how the day is going, equipment of their own for offices 2 to 6, hens who use it on their breaks, and a flock that watches when somebody is taken.
+Built since: separate volumes for music and effects, text size, playing entirely by keyboard, a check of the colours for colour-blind players, a fuss when somebody is the first to reach a rank, six goals for each office, service awards that are kept for good, a safer way to buy many things at once, a browser tab that says how the day is going, equipment of their own for offices 2 to 6, hens who use it on their breaks, a flock that watches when somebody is taken, memos that ask for a decision, and names of your own for the hens.
 
 ## Decided along the way
 

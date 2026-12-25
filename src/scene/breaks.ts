@@ -163,6 +163,18 @@ export class Breaks {
     return true;
   }
 
+  /** She is not coming back from it. The way from where she is to the end of her row, or null if she is at her desk. */
+  excuse(id: number): THREE.Vector3[] | null {
+    const party = this.parties.find((p) => p.guests.some((g) => g.id === id));
+    const guest = party?.guests.find((g) => g.id === id);
+    const bird = this.flock.birds.get(id);
+    if (!party || !guest || !bird) return null;
+    party.guests = party.guests.filter((g) => g !== guest);
+    this.finish(party, NORMAL);
+    bird.pose = null;
+    return nearest(wayThere(guest.desk, party.what, guest.stand)!, bird.pos).slice(2).reverse();
+  }
+
   /** He is here. Everybody look busy. */
   over(): void {
     for (const party of this.parties) this.finish(party, HURRY);
