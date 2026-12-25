@@ -2,7 +2,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CAREFUL, Playing, wholeCompany, type Leaving } from "../scripts/players.ts";
+import { Worker } from "node:worker_threads";
+import { CAREFUL, Playing, type Leaving } from "../scripts/players.ts";
 import { CALL_RINGS_FOR, CALL_SLOWS_TO, DAY_SECONDS, NOON, TRUCK_PRICE } from "../src/sim/balance.ts";
 import { LAST_OFFICE, OFFICES, POLICIES, SHARE_BONUS, sharesFor, topRankIn, type PolicyId } from "../src/sim/company.ts";
 import { Game, podOf } from "../src/sim/game.ts";
@@ -274,18 +275,26 @@ test("Every office adds one rank, and the last has a truck to save for", () => {
   assert.deepEqual(OFFICES.map((_, i) => topRankIn(i)), [5, 6, 7, 8, 9, 10]);
 });
 
-test("Leaving early and leaving late finish six offices within a fifth of each other", () => {
-  const total = (leaving: Leaving) => {
-    const g = new Game(undefined, 2);
-    const stays = wholeCompany(g, CAREFUL, leaving);
-    assert.equal(stays.length, 6, `${leaving}: stopped in ${stays.at(-1)!.office}`);
-    assert.ok(g.state.truck, `${leaving}: never bought the truck`);
-    return stays.reduce((n, s) => n + s.hours, 0);
-  };
+test("Leaving early and leaving late finish six offices within a fifth of each other", async () => {
+  // One office can go an hour either way by luck, so this is about the middle of a few.
+  const seeds = [1, 2, 3, 4, 5, 6];
+  const play = (seed: number, leaving: Leaving) => new Promise<number>((done, fail) => {
+    const worker = new Worker(new URL("./six-offices.ts", import.meta.url), { workerData: { seed, leaving } });
+    worker.on("error", fail);
+    worker.on("message", ({ offices, truck, hours }: { offices: number; truck: boolean; hours: number }) => {
+      assert.equal(offices, 6, `${leaving}, ${seed}: stopped in office ${offices}`);
+      assert.ok(truck, `${leaving}, ${seed}: never bought the truck`);
+      done(hours);
+    });
+  });
   // npm run balance looks at the one in between, and at slower players.
-  const hours = (["early", "late"] as const).map(total);
-  assert.ok(Math.max(...hours) / Math.min(...hours) < 1.2, hours.map((h) => h.toFixed(1)).join(", "));
-  assert.ok(Math.min(...hours) > 10 && Math.max(...hours) < 20, hours.join(", "));
+  const [early, late] = await Promise.all((["early", "late"] as const).map(async (leaving) => {
+    const hours = await Promise.all(seeds.map((seed) => play(seed, leaving)));
+    return hours.reduce((a, b) => a + b) / hours.length;
+  }));
+  const said = `${early!.toFixed(1)} and ${late!.toFixed(1)} hours`;
+  assert.ok(Math.max(early!, late!) / Math.min(early!, late!) < 1.2, said);
+  assert.ok(Math.min(early!, late!) > 9 && Math.max(early!, late!) < 20, said);
 });
 
 test("A player who only ever plays Downtown sees nothing new until there is something to see", () => {

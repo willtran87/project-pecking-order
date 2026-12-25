@@ -93,6 +93,9 @@ export function wayOut(desk: number, guarded = false): Vector3[] {
   ];
 }
 
+/** From the door to the corner and round it, for somebody who is not going with the farmer. */
+export const DOWN_THE_STREET: readonly Vector3[] = [new Vector3(DOOR.x, 0, 11.4), new Vector3(DOOR.x - 1.4, 0, 12.55), new Vector3(BLOCK.west + 1.3, 0, 12.55), new Vector3(BLOCK.west + 1.3, 0, BLOCK.north)];
+
 /** The gap between the north departments and the south ones, clear from side to side. */
 export const CROSSING = 1.4;
 

@@ -8,6 +8,7 @@ import { AWARDS, type AwardDef } from "../sim/awards.ts";
 import { clockTime, daysUntil, dueAt, eggs, holdOn, offers, outlook, rate, type Offer, type Question } from "../sim/offers.ts";
 import { traitOf } from "../sim/traits.ts";
 import { byUse, heldStill } from "./order.ts";
+import { PLACES, outcome, read } from "./memo.ts";
 import { about, count, names } from "./people.ts";
 import { PICTURES } from "./pictures.ts";
 
@@ -21,6 +22,8 @@ export interface HudActions {
   answerPhone(): void;
   /** The phone on a hen's desk that has rung the longest. */
   takeCall(): void;
+  /** The memo on the desk. */
+  readMemo(): void;
   /** Never mind about the desk. */
   stopSeating(): void;
   letItGo(): void;
@@ -115,6 +118,7 @@ export class Hud {
   private gold = $<HTMLButtonElement>(".gold");
   private ring = $<HTMLButtonElement>(".ring");
   private seat = $<HTMLButtonElement>(".seat");
+  private memo = $<HTMLButtonElement>(".chip.memo");
   /** Who the player is finding a desk for. */
   seating: Hen | null = null;
   /** How many of the service awards the player has. */
@@ -146,6 +150,7 @@ export class Hud {
     this.gold.addEventListener("click", () => this.actions.catchGolden());
     this.ring.addEventListener("click", () => this.actions.takeCall());
     this.seat.addEventListener("click", () => this.actions.stopSeating());
+    this.memo.addEventListener("click", () => this.actions.readMemo());
     $(".pause").addEventListener("click", () => this.actions.pause());
     this.sheet.addEventListener("animationend", (e) => {
       if (e.target === this.sheet) this.morning.hidden = true;
@@ -475,14 +480,15 @@ export class Hud {
     this.panel.append(aims);
     this.panel.append(el("h2", "", "So far"), facts);
 
-    this.panel.append(el("h2", "", "Gone with the farmer"));
+    // Some of them went of their own accord.
+    this.panel.append(el("h2", "", s.departed.some((d) => d.to) ? "No longer with us" : "Gone with the farmer"));
     if (s.departed.length === 0) {
       this.panel.append(el("p", "empty", "Nobody yet. Meet the target by 5:00."));
     } else {
       const list = el("ul", "gone");
       for (const d of s.departed) {
         const li = el("li");
-        li.append(el("span", "", d.name), el("span", "", `${B.RANKS[d.rank]!.name}, day ${d.day}`));
+        li.append(el("span", "", d.name), el("span", "", `${B.RANKS[d.rank]!.name}, day ${d.day}${d.to ? `, to ${PLACES[d.to]}` : ""}`));
         list.append(li);
       }
       this.panel.append(list);
@@ -564,6 +570,7 @@ export class Hud {
     const projected = Math.floor(this.game.projected);
     const spare = projected - quota;
     const towards = s.visit?.paid ?? held;
+    const laying = s.today.stop > 0 ? "nobody laying" : `laying ${rate(this.game.rate)}`;
     this.gauge.hidden = calm;
     this.fill.style.transform = `scaleX(${Math.min(1, towards / Math.max(1, quota))})`;
     this.forecast.style.transform = `scaleX(${s.visit ? 0 : Math.min(1, projected / Math.max(1, quota))})`;
@@ -571,14 +578,20 @@ export class Hud {
     const box = $(".target");
     box.dataset.mood = calm ? "pace" : s.visit ? "visit" : held >= quota ? "ready" : spare >= 0 ? "pace" : "short";
     if (s.moving) say(this.pace, "Moving day");
-    else if (s.truck) say(this.pace, `Nothing is due. Laying ${rate(this.game.rate)}`);
+    else if (s.truck) say(this.pace, `Nothing is due, ${laying}`);
     else if (s.visit) say(this.pace, settled(s.visit, s.letGo));
-    else if (held >= quota) say(this.pace, `Ready. ${eggs(held - quota)} spare, laying ${rate(this.game.rate)}`);
-    else if (spare >= 0) say(this.pace, `On pace for ${eggs(projected)}, laying ${rate(this.game.rate)}`);
+    else if (held >= quota) say(this.pace, `Ready. ${eggs(held - quota)} spare, ${laying}`);
+    else if (spare >= 0) say(this.pace, `On pace for ${eggs(projected)}, ${laying}`);
     else say(this.pace, `On pace to be ${eggs(Math.max(1, -spare))} short`);
 
     const extras: string[] = [];
     if (s.managed && s.manager && !s.moving) extras.push(`${s.manager.name} runs today`);
+    if (!s.visit) {
+      if (s.today.stop > 0) extras.push("Everybody has stopped for cake");
+      else if (s.today.awake) extras.push("Nobody dozes off today");
+      if (s.today.tired) extras.push("They stayed late, and doze off twice as often today");
+      if (s.today.bet > 0) extras.push(`The bet is ${eggs(s.today.bet)} by ${dueAt(this.game)}`);
+    }
     // Short today, so it is over. No need to go on about it.
     if (s.streak > 0 && !s.visit?.shortfall) extras.push(`${s.streak}-day streak: hens lay ${Math.round(this.game.streakBonus * 100)}% more`);
     if (s.overtime >= 1 && !s.moving) extras.push(`${eggs(s.overtime)} overtime eggs arrive ${s.truck || this.game.place.twice ? "after 5:00" : "after the farmer's visit"}`);
@@ -606,6 +619,8 @@ export class Hud {
     this.seat.hidden = this.seating === null;
     if (this.seating) say(this.seat, `Choose a desk for ${this.seating.name}, or cancel`);
     this.gold.hidden = s.golden <= 0;
+    this.memo.hidden = s.memo === null || s.visit !== null;
+    if (s.memo) say(this.memo, `Memo: ${read(this.game, s.memo).about}`);
 
     for (const fact of this.facts) say(fact.out, fact.value());
     this.updateShop();
@@ -789,6 +804,18 @@ export class Hud {
     if (e.type === "goldenCaught") this.toast(`Golden egg: ${eggs(e.amount)} eggs`);
     if (e.type === "goldenSwept") this.toast(`The floor polisher brought in a golden egg: ${eggs(e.amount)} eggs`);
     if (e.type === "asset") this.markVisit();
+    if (e.type === "memo") {
+      const { memo, filed } = this.game.state;
+      if (filed.length === 1) this.toast(`Your first memo. It can wait until ${dueAt(this.game)}, and nothing happens if you leave it.`);
+      if (memo) this.tell(`A memo has come: ${read(this.game, memo).about}.`);
+    }
+    if (e.type === "memoAnswered" && e.yes) {
+      const news = outcome(this.game, e.memo);
+      if (news) this.toast(news, true);
+    }
+    if (e.type === "left") this.toast(`${e.name} has gone to ${PLACES[e.to]}.`, true);
+    if (e.type === "betWon") this.toast(`You won the bet. The farmer wants ${Math.round((1 - B.BET.won) * 100)}% less tomorrow.`, true);
+    if (e.type === "betLost") this.toast(`You lost the bet. The farmer wants ${Math.round((B.BET.lost - 1) * 100)}% more tomorrow.`, true);
     if (e.type === "newDay") {
       const { quiet, pods } = this.game.state;
       const news: string[] = [];

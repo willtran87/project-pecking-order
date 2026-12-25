@@ -174,6 +174,29 @@ export class Sound {
       case "callMissed":
         [392, 330].forEach((f, i) => this.tone(f, 0.16, 0.05, "triangle", now + i * 0.14));
         return;
+      case "memo":
+        // Up the tube, and into the tray.
+        this.puff(0.7);
+        [660, 520].forEach((f, i) => this.tone(f, 0.05, 0.06, "triangle", now + 0.16 + i * 0.09, 0.7, 1800));
+        return;
+      case "memoAnswered":
+        // A rubber stamp.
+        this.tone(170, 0.07, 0.2, "sine", now, 0.5);
+        this.tone(900, 0.02, 0.04, "square", now, 0.6, 1600);
+        if (e.yes && e.memo.id === "cake") [523, 523, 587, 523, 698, 659].forEach((f, i) => this.tone(f, i > 3 ? 0.5 : 0.18, 0.06, "triangle", now + 0.5 + [0, 0.22, 0.34, 0.68, 1.02, 1.36][i]!));
+        return;
+      case "trait":
+        this.voice(hen?.trait ?? null);
+        return;
+      case "left":
+        [392, 330, 294].forEach((f, i) => this.tone(f, 0.5, 0.045, "triangle", now + 0.3 + i * 0.3));
+        return;
+      case "betWon":
+        [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.22, 0.06, "triangle", now + i * 0.07));
+        return;
+      case "betLost":
+        [220, 175].forEach((f, i) => this.tone(f, 0.4, 0.09, "sawtooth", now + i * 0.3, 1, 700));
+        return;
       case "seat":
         for (let i = 0; i < 5; i++) this.tone(210 + Math.random() * 110, 0.02, 0.05, "triangle", now + i * 0.11, 0.6, 900);
         return;
