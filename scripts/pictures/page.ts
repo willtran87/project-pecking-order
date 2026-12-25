@@ -4,12 +4,12 @@
 import "@fontsource/caprasimo";
 import "@fontsource/barlow-semi-condensed/600.css";
 import * as THREE from "three";
-import { Face } from "../../src/scene/faces.ts";
 import { WHEELS, WHEEL_RADIUS } from "../../src/scene/farmer.ts";
 import { HEN_COLORS, WEARS, hatted } from "../../src/scene/flock.ts";
 import { FINISH, Kit } from "../../src/scene/kit.ts";
-import { picture } from "../../src/scene/office.ts";
-import { posterArt, starArt } from "../../src/scene/paint.ts";
+import { furnish, picture } from "../../src/scene/office.ts";
+import { starArt } from "../../src/scene/paint.ts";
+import { still } from "../../src/scene/still.ts";
 import { ASSETS } from "../../src/sim/balance.ts";
 
 const SIZE = 176;
@@ -52,19 +52,7 @@ async function take(): Promise<Record<string, string>> {
     for (const child of part.children) (child as THREE.Mesh).material = material;
   };
   const bird = (color: string, ...extras: string[]) => {
-    const hen = group("hen_body", "hen_head", "hen_wing_l", "hen_wing_r", "hen_face", "hen_leg_l", "hen_leg_r", ...extras);
-    // The eyes and beak are set in the same way as the game does it.
-    const neck = kit.part("hen_head").pivot;
-    const at = (name: string) => kit.part(name).pivot.clone().sub(neck);
-    const face = new Face();
-    const head = new THREE.Matrix4().setPosition(neck);
-    const set = (name: string) => (m: THREE.Matrix4) => {
-      const part = kit.make(name, false);
-      m.decompose(part.position, part.quaternion, part.scale);
-      hen.add(part);
-    };
-    face.eyes(head, at("hen_eye"), set("hen_eye"), set("hen_lid"));
-    set("hen_jaw")(face.jaw(head, at("hen_jaw")));
+    const hen = still(kit, extras);
     for (const part of hen.children) if (/body|head|wing|lid/.test(part.name)) repaint(part, FINISH.paint, color);
     return hen;
   };
@@ -93,10 +81,11 @@ async function take(): Promise<Record<string, string>> {
   shoot("truck", truck);
   for (const { id } of ASSETS) {
     const asset = group(`asset_${id}`);
-    if (id === "poster") asset.add(picture(posterArt(), 1.42, 1.76, 0, 1.75, 0.062));
+    furnish(kit, id, asset)?.write("At the top", "48 of 48", "Everybody lays", "+48%", "Eggs a second", "Plenty");
     if (id === "wall") asset.add(picture(starArt("You?", "#fbf6ea"), 0.72, 0.9, 0, 1.56, 0.075));
     if (id === "phone") asset.add(kit.make("phone_base", false), kit.make("phone_handset", false));
-    if (id === "mainframe") asset.add(kit.make("mainframe_lights", false));
+    if (id === "mainframe" || id === "switchboard") asset.add(kit.make(`${id}_lights`, false));
+    if (id === "polisher") asset.add(kit.make("polisher_machine", false));
     shoot(id, asset);
   }
   return taken;

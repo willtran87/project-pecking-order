@@ -36,18 +36,21 @@ Moving office asks the same question once for the whole flock: of everybody here
 
 ## Six offices
 
-![The night shift: 48 hens at their desks under strip lights](media/night.jpg)
+| ![The night shift: 48 hens at their desks under strip lights](media/night.jpg) | ![Head office with everything bought, from the vending machine to the bronze hen](media/head.jpg) |
+|---|---|
 
-| Office | What is different | New at the top |
-|---|---|---|
-| 1. Downtown | Nothing. This is the game as it always was | Vice president |
-| 2. Business park | He comes at noon and at 5:00, for half each time | Senior vice president |
-| 3. Call centre | Desk phones ring. Take the call for eggs, or that department works at half speed for 15 seconds | Executive vice president |
-| 4. Open plan | No partitions, so whatever reaches a department reaches the whole floor | President |
-| 5. Night shift | 9:00 at night to 5:00 in the morning. Hens doze twice as often | Chair |
-| 6. Head office | All of it at once, and his truck is for sale | Owner |
+| Office | What is different | New at the top | New in the shop |
+|---|---|---|---|
+| 1. Downtown | Nothing. This is the game as it always was | Vice president | The first ten |
+| 2. Business park | He comes at noon and at 5:00, for half each time | Senior vice president | Reserved parking, public address system |
+| 3. Call centre | Desk phones ring. Take the call for eggs, or that department works at half speed for 15 seconds | Executive vice president | Switchboard, wallboard |
+| 4. Open plan | No partitions, so whatever reaches a department reaches the whole floor | President | White noise machine, table tennis table |
+| 5. Night shift | 9:00 at night to 5:00 in the morning. Hens doze twice as often | Chair | Vending machine, floor polisher |
+| 6. Head office | All of it at once, and his truck is for sale | Owner | Putting green, stock ticker, bronze hen |
 
 - **Same floor, different building.** Every office has the same plan and 48 desks. `scene/places.ts` holds what changes: floor, carpets, walls, street, trees and light. Add an office there and in `sim/company.ts`.
+- **Each office sells something that eases its own rule.** Reserved parking puts his first visit back to 1:00, the switchboard takes the calls you miss for half the eggs, the white noise machine keeps a loud hen to the desks beside her, and the vending machine keeps everybody awake longer. It costs enough that you have lived with the rule first. Anything that would do nothing in an office is not sold there.
+- **The rest fill the end of an office.** Before them, the last hour or more was only waiting. What each one brings is worked out by asking the rules what the flock would lay with it (`Game.with`), so the shop and the hens can never disagree.
 - **On moving day the ones you keep stay in their seats** while everybody else files past them. Nothing is said about it.
 - **It ends with the truck.** He says it is not for sale. Once it is yours nobody comes at 5:00, and he has left his hat on the chair. The office stays open, with nothing due.
 
@@ -83,13 +86,17 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 - **Nothing tall stands south or east of the office.** The player's camera is up there. `scene/city.ts` keeps those buildings for the cold open only.
 - **Colour belongs to the departments.** Each has its own strong carpet and partitions. The floor, walls and furniture between them stay pale and quiet so the hens stand out.
 - **Things touch the ground, and the city is out of focus.** `scene/lens.ts` adds contact shadows, soft focus and glow after the scene is drawn. It cost about 2 ms a frame at 1600 by 900 on an RTX 3090. `scene/pace.ts` drops it on machines that cannot keep up, and puts it back if that did not help. A machine that needed the simpler picture starts with it next time, and gets another try at the full one after a week.
+- **The browser's tab is part of the office.** It says the time and whether the target is covered, to two figures so that it does not flicker. Behind another tab the day stands still, so there it says what the flock has laid, or that the manager is running things (`ui/heading.ts`).
 - **It is meant to be left open.** `scene/frames.ts` holds the picture to about 60 frames a second on faster screens, half that while another window is in use, and a handful behind the pause menu.
+- **Equipment works when nobody is looking.** The floor polisher leaves its dock by itself, gives the player first go at a golden egg, and gets there as the time runs out. It keeps to the aisles, and goes past no rooster (`scene/polisher.ts`). The wallboard shows real numbers, and the switchboard flashes while a phone rings. The bronze hen is the same model as the others, cast by `scene/still.ts`.
 - **Desks are lived in.** An occupied desk has a program on its screen. After her first night a hen brings something from home: a cactus, a photo, a lamp, binders. So a bare desk with a hen at it is somebody hired today, who covers nothing at 5:00. An empty one is dark and bare. The wall clock tells the game's time.
 - **In the shop, what you can afford comes forward.** Its row is lighter and its price is a yolk button with an egg on it. An egg on a tab means there is something in there you can buy now. What cannot be bought at any price sinks below what can.
+- **Holding a button never gets you into trouble.** It buys about seven a second, and stops when one more would leave less than 5% over what he wants, unless that one pays for itself in time. Going further is one tap at a time. Enter works the same way. Somebody who taps the same thing three times in a row is told about it, once ever.
 - **Nothing in the shop moves under a hand.** Rows change places only when no pointer, finger or keyboard focus is on them, or a second tap would buy something else. `ui/order.ts` has the rule.
 - **Hens are people.** Whoever has just been hired or promoted has her name over her for two seconds. The first to reach a rank gets a chord, and her whole department hops. Records names the best layer and the one who has been there longest.
 - **Records measures days against their targets.** Targets grow a thousandfold in a month, so the chart shows how full the tank was at 5:00 and never plain eggs.
 - **Goals pay nothing.** Six of them in Records, worked out from the office as it stands (`sim/goals.ts`), so nothing about them is saved. They start again in every office.
+- **Service awards pay nothing either, but they are kept.** 22 of them (`sim/awards.ts`), worked out from the office where possible and noticed as they happen where not. Each is written down with the office and the day. Five give away what is coming, so they are only listed as confidential until they are earned. An award that is also a goal is announced once, as the award.
 - **One line of news at a time.** Two at once take turns, and on a phone they stand above the buttons, never on them. A new choice, such as the manager or the move, is announced once.
 - **The red ring is what he wants.** One is round the tank. When he is short, one hangs over every hen picked for him, and goes with her to the truck. Hens can be picked at their desks as well as in the list. The opening film has no rings, because nobody chooses there.
 - **The hens leave in single file,** all at one pace and nearest first, so that they do not walk through each other. Only a very big payment, near thirty hens, still bunches up. The camera starts at their desks and goes out with them. The film's walk past Mabel uses the same rule.
@@ -141,6 +148,7 @@ An office can hold many hours, so nothing the game does by itself may lose one.
 - **A newer version's save is left alone.** The game asks for a reload and does not offer a new office.
 - **One tab has the office.** Another one steps aside and offers "Carry on here". Before this, closing a forgotten tab could put an old day back over a new one.
 - **A file is the same save.** It goes through the same checks, and opening one asks first if there is already an office.
+- **Service awards are kept apart from the office,** so closing one does not lose them. A file carries them too, and opening it adds them to the ones already there. Nothing ever takes one away.
 
 ## Cold open
 

@@ -163,6 +163,13 @@ export class Sound {
         this.tone(340, 0.04, 0.1, "square", now);
         this.cluck(1.3, now + 0.06);
         return;
+      case "callPassed":
+        // A plug going in, some way off.
+        [880, 1174].forEach((f, i) => this.tone(f, 0.05, 0.035, "square", now + i * 0.07, 1, 1400));
+        return;
+      case "goldenSwept":
+        [1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.2, 0.035, "triangle", now + i * 0.05));
+        return;
       case "callMissed":
         [392, 330].forEach((f, i) => this.tone(f, 0.16, 0.05, "triangle", now + i * 0.14));
         return;
@@ -289,6 +296,14 @@ export class Sound {
   /** Today's target is in the tank. */
   enough(): void {
     if (this.ready) [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.26, 0.07, "triangle", this.ctx!.currentTime + i * 0.09));
+  }
+
+  /** A service award: the bell on the manager's desk, and a chord under it. */
+  award(): void {
+    if (!this.ready) return;
+    const now = this.ctx!.currentTime;
+    [2093, 4186].forEach((f, i) => this.tone(f, 0.9, i ? 0.016 : 0.05, "sine", now));
+    [523, 659, 784].forEach((f) => this.tone(f, 0.8, 0.045, "triangle", now + 0.16));
   }
 
   refuse(): void {

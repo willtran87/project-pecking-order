@@ -1,10 +1,12 @@
 // What is written on the boards.
 
-import type { Settings, TextSize } from "../save.ts";
+import type { Awards, Settings, TextSize } from "../save.ts";
 import type { Picture } from "../scene/stage.ts";
 import { FIRST_QUOTA } from "../sim/balance.ts";
 import { eggs } from "../sim/offers.ts";
+import { AWARDS } from "../sim/awards.ts";
 import type { Problem } from "../sim/saved.ts";
+import { awardsPage, held } from "./awards.ts";
 import type { Line, Menu, Page } from "./menu.ts";
 import { PICTURES } from "./pictures.ts";
 
@@ -19,6 +21,7 @@ export interface Desk {
   goHome(): void;
   saveFile(): void;
   openFile(): void;
+  awards(): Awards;
   settings: Settings;
   /** The volume has changed: hear it, keep it. */
   apply(): void;
@@ -47,6 +50,8 @@ export function titlePage(d: Desk, news?: string): Page {
         { label: "Watch the opening", value: () => "50 seconds", run: d.watch },
       ]
     : [{ label: "Clock in", value: () => "Day 1", run: d.open }];
+  const n = held(d.awards());
+  if (n) lines.push({ label: "Service awards", value: () => `${n} of ${AWARDS.length}`, run: () => d.menu.go(awardsPage(d.awards())) });
   return { say: news, lines: [...lines, ...common(d)] };
 }
 
@@ -129,7 +134,7 @@ function startOver(d: Desk): Page {
   const office = d.office()!;
   return {
     head: "Close this office?",
-    say: `${office.past ? `The ${office.past === 1 ? "office" : `${office.past} offices`} before it, your shares and policies, day` : "Day"} ${office.day} and ${office.hens === 1 ? "its one hen" : `all ${office.hens} hens`} go for good. You start again with ${eggs(FIRST_QUOTA)} eggs due.`,
+    say: `${office.past ? `The ${office.past === 1 ? "office" : `${office.past} offices`} before it, your shares and policies, day` : "Day"} ${office.day} and ${office.hens === 1 ? "its one hen" : `all ${office.hens} hens`} go for good.${held(d.awards()) ? " Your service awards stay yours." : ""} You start again with ${eggs(FIRST_QUOTA)} eggs due.`,
     keep: "Keep this office",
     lines: [
       { label: "Save it to a file first", run: d.saveFile },
@@ -196,7 +201,7 @@ function howTo(): Page {
       body.className = "how";
       const list = document.createElement("ol");
       for (const [thumb, words] of [
-        ["rank-0", "Hens lay eggs. Spend them on more hens, promotions and things for the office."],
+        ["rank-0", "Hens lay eggs. Spend them on more hens, promotions and things for the office. Hold a button in the shop to keep buying."],
         ["farmer", "At 5:00 the farmer collects. The panel at the top shows his target and your pace."],
         ["rank-4", "If you are short, you pay the rest in hens. You choose who goes, in the list or at their desks."],
         ["golden", "Tap a hen to hurry an egg or wake her up. Tap a golden egg before it is gone."],
