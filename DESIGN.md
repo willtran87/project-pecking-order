@@ -136,7 +136,7 @@ A downtown insurance office, about 1990. Putty, slate, petrol, aluminium and gla
 The company has its music piped in, and it is what an office had in 1990: electric piano, fretless bass, bossa nova guitar, vibraphone, flute, and strings that are plainly not strings. Pleasant, competent, and played by nobody.
 
 - **The office is the band.** With three hens it is a trio and somebody on the tune. Hi-hats, guitar, vibraphone fills and a second melody join as the desks fill, each at its own head count (`PARTS` in `music/arrange.ts`).
-- **Every day has its own tune.** There are four, each about as long as a working day: Please Hold, Casual Friday, Carpet Tile and Out of Office.
+- **Every day has its own tune.** There are seven, each about as long as a working day, so a week goes by before one comes round again: Please Hold, Casual Friday, Carpet Tile, Out of Office, Overtime, Any Other Business and Minutes of the Last Meeting. Each office starts one further on than the last, which gives the night shift Overtime on its first night.
 - **The farmer brings his own music.** Harmonica, banjo and a boot on the floor, which nobody else in the building has. While the target is not covered they creep in over the company's tune, a clock starts, and the company's tune goes behind a wall. If you have enough eggs you hear none of that until he arrives.
 - **He has one tune in two moods.** Major if you paid, minor if you are short.
 - **At 5:00 the tape machine is switched off,** so the company's tune winds down in pitch. The next one starts from the top in the morning.
@@ -152,6 +152,8 @@ Plain and slightly too calm. The company never says anything bad has happened. T
 ## Playing without a mouse, or without seeing it
 
 - **Everything can be done from the keyboard.** `H` wakes a hen or hurries the best one who is ready. `1`, `2` and `3` are the three tabs. A question from the farmer takes the focus, with the answer he would accept already filled in.
+- **A controller moves the same outline.** The stick or D-pad goes to the next thing on the screen in that direction, and one button presses it, so there is no second interface to keep up. How to play shows the buttons by the names on the controller in hand. `ui/pad.ts` has the rules.
+- **Less motion is a setting too.** It follows the computer unless the player says otherwise. Everything that moves for show asks `stage.calm`, or is switched off under `:root[data-calm]` in `style.css`.
 - **What happens is also said.** A hidden line (`.news`) tells screen readers when the farmer comes, who left, what the new day asks for and when the target is met.
 - **Text has three sizes.** Every size in `style.css` is multiplied by `--text`, except the big egg count and the name of the game. The shop gets wider to make room.
 - **Colour is never the only sign.** Short days are red and also stand below the target line, and every warning is in words.
@@ -170,6 +172,9 @@ The title screen is the player's own office, at its own time of day, seen from t
 ## Saves
 
 An office can hold many hours, so nothing the game does by itself may lose one.
+
+- **When the game breaks, it stops.** An error in the middle of a frame ends the day at once and saves nothing more, because the save from a few seconds before is good and what is left in memory may not be. The page that comes up can go back in, or save the office to a file. So can the pages for a browser without 3D graphics and for a load that failed. If it breaks twice in a quarter of an hour, it is probably the office itself, so the page also offers yesterday's copy, or a new office if there is none.
+- **It opens without a connection.** `scripts/offline.ts` writes `sw.js` when the game is built. The page itself always comes from the network if there is one, so an update is never held back. The models have a mark in their address that changes with them, or a browser could put new code together with old models for ten minutes after an update.
 
 - **Every old office still opens.** To change what is saved, raise `SAVE_VERSION`, add a step to `sim/saved.ts`, and keep a real save from before the change in `tests/saves`. The tests fail without all three. The original is put aside before it is upgraded.
 - **A save is checked before it is used.** If it is damaged, the copy from the day before opens, and the title screen says so. The damaged one is put aside, not deleted.

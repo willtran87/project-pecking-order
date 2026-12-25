@@ -80,7 +80,7 @@
       <div class="board">
         <h2 class="head" id="menu-head" hidden></h2>
         <p class="say" hidden></p>
-        <div class="entries"><p class="entry loading" role="status">Setting out the desks</p></div>
+        <div class="entries"><p class="entry loading"><span role="status">Setting out the desks</span><span class="room" aria-hidden="true"></span></p></div>
       </div>
       <!-- The opening has no words, so this tells its story to screen readers. -->
       <div class="unseen" id="menu-about">
@@ -91,6 +91,17 @@
     </section>
     <div class="dark" aria-hidden="true"></div>
 
+    <script>
+      // Nothing else can speak up when the game's own file does not arrive.
+      addEventListener("error", (e) => {
+        const line = document.querySelector(".loading");
+        if (!line || !(e.target instanceof HTMLScriptElement)) return;
+        line.className = "say";
+        line.closest(".menu").classList.add("alone");
+        line.textContent = "The game did not arrive. Check the connection, then load this page again.";
+      }, true);
+    </script>
+    <noscript><style>.menu .board { display: none; } .noscript { position: fixed; z-index: 9; left: 24px; bottom: 24px; color: #fff; font: 600 20px/1.4 sans-serif; }</style><p class="noscript">Pecking Order needs JavaScript, which is switched off in this browser.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

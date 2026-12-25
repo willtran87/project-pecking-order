@@ -1,6 +1,7 @@
 // What is written on the boards.
 
-import type { Awards, Settings, TextSize } from "../save.ts";
+import type { Awards, Motion, Settings, TextSize } from "../save.ts";
+import { PROGRAMME } from "../music/tunes.ts";
 import type { Picture } from "../scene/stage.ts";
 import { FIRST_QUOTA } from "../sim/balance.ts";
 import { eggs } from "../sim/offers.ts";
@@ -8,6 +9,7 @@ import { AWARDS } from "../sim/awards.ts";
 import type { Problem } from "../sim/saved.ts";
 import { awardsPage, held } from "./awards.ts";
 import type { Line, Menu, Page } from "./menu.ts";
+import type { Names } from "./pad.ts";
 import { PICTURES } from "./pictures.ts";
 
 export interface Desk {
@@ -29,12 +31,17 @@ export interface Desk {
   applyPicture(): void;
   /** And the words. */
   applyText(): void;
+  /** And how much moves. */
+  applyMotion(): void;
   muted(): boolean;
+  /** The buttons of the controller somebody is using, if they are. */
+  pad(): Names | null;
   mute(on: boolean): void;
 }
 
 const QUALITIES: Record<Picture, string> = { auto: "Automatic", best: "Best", fast: "Fast" };
 const TEXTS: Record<TextSize, string> = { normal: "Normal", large: "Large", largest: "Largest" };
+const MOTIONS: Record<Motion, string> = { auto: "Automatic", full: "Full", less: "Less" };
 const after = <T extends string>(all: Record<T, string>, now: T): T => {
   const keys = Object.keys(all) as T[];
   return keys[(keys.indexOf(now) + 1) % keys.length]!;
@@ -52,7 +59,7 @@ export function titlePage(d: Desk, news?: string): Page {
     : [{ label: "Clock in", value: () => "Day 1", run: d.open }];
   const n = held(d.awards());
   if (n) lines.push({ label: "Service awards", value: () => `${n} of ${AWARDS.length}`, run: () => d.menu.go(awardsPage(d.awards())) });
-  return { say: news, lines: [...lines, ...common(d)] };
+  return { say: news, lines: [...lines, ...common(d), { label: "Credits", run: () => d.menu.go(creditsPage()) }] };
 }
 
 export function pausePage(d: Desk): Page {
@@ -70,7 +77,7 @@ export function pausePage(d: Desk): Page {
 }
 
 const common = (d: Desk): Line[] => [
-  { label: "How to play", run: () => d.menu.go(howTo()) },
+  { label: "How to play", run: () => d.menu.go(howTo(d.pad())) },
   { label: "Settings", run: () => d.menu.go(settingsPage(d)) },
   { label: "Save file", run: () => d.menu.go(filePage(d)) },
 ];
@@ -121,6 +128,43 @@ export function newerPage(reload: () => void): Page {
   };
 }
 
+/** What to do about an office that is on this computer when the game is not running. */
+const rescue = (save: (() => void) | null): Line[] => (save ? [{ label: "Save my office to a file", run: save }] : []);
+
+/** `save` is null if there is no office in this browser. */
+export function noGraphicsPage(again: () => void, save: (() => void) | null): Page {
+  return {
+    say: `The office is drawn in 3D, and this browser has no 3D graphics to draw it with. Try another browser, or look for "graphics acceleration" in this one's settings and turn it on.${save ? " Your office is safe, and a file of it opens anywhere." : ""}`,
+    lines: [{ label: "Try again", run: again }, ...rescue(save)],
+  };
+}
+
+export function notLoadedPage(again: () => void, save: (() => void) | null): Page {
+  return {
+    say: `Part of the office did not arrive. It is usually the connection.${save ? " Your own office is safe." : ""}`,
+    lines: [{ label: "Try again", run: again }, ...rescue(save)],
+  };
+}
+
+/** What else there is to open, for an office that breaks the game every time. */
+export interface WaysOut {
+  /** The copy from before, if there is one. */
+  spare: { day: number; open: () => void } | null;
+  fresh: () => void;
+}
+
+/** Something broke in the middle of the day. `ways` is null the first time, when it may well have been bad luck. */
+export function brokenPage(again: () => void, save: (() => void) | null, ways: WaysOut | null): Page {
+  const lines: Line[] = [{ label: save ? "Go back in" : "Start again", run: again }, ...rescue(save)];
+  if (!save || !ways) return { say: `Something in the game broke, so it has stopped. ${save ? "Your office was saved a few seconds before." : ""}`.trim(), lines };
+  if (ways.spare) lines.push({ label: "Open yesterday's copy", value: () => `Day ${ways.spare!.day}`, run: ways.spare.open });
+  else lines.push({ label: "Close it and open a new office", run: ways.fresh, danger: true });
+  return {
+    say: `The game broke again, so it is probably something in this office. Save it to a file first, and then ${ways.spare ? "try the copy from before" : "you can open a new one. This one goes for good"}.`,
+    lines,
+  };
+}
+
 /** Two tabs, one office. The other one has it now. */
 export function elsewherePage(carryOn: () => void): Page {
   return {
@@ -166,6 +210,14 @@ function settingsPage(d: Desk): Page {
       },
     },
   ];
+  lines.push({
+    label: "Motion",
+    value: () => MOTIONS[settings.motion],
+    run: () => {
+      settings.motion = after(MOTIONS, settings.motion);
+      d.applyMotion();
+    },
+  });
   if (document.fullscreenEnabled) {
     lines.push({
       label: "Full screen",
@@ -193,7 +245,37 @@ function settingsPage(d: Desk): Page {
   }
 }
 
-function howTo(): Page {
+function creditsPage(): Page {
+  return {
+    head: "Credits",
+    say: `Pecking Order, version ${__VERSION__}. No hens were restructured in the making of this game.`,
+    body: () => {
+      const list = document.createElement("dl");
+      list.className = "credits";
+      for (const [what, who] of [
+        ["Music", `${PROGRAMME.map((t) => t.name).join(", ")}, and two for the farmer. Written for the game and played live by the company band, which is your browser.`],
+        ["Models", "Built in Blender, one hen at a time."],
+        ["Lettering", "Caprasimo, by The Caprasimo Project Authors. Barlow Semi Condensed, by The Barlow Project Authors."],
+        ["3D", "three.js, by the three.js authors."],
+      ] as const) {
+        const row = document.createElement("div");
+        const dt = document.createElement("dt");
+        const dd = document.createElement("dd");
+        dt.textContent = what;
+        dd.textContent = who;
+        row.append(dt, dd);
+        list.append(row);
+      }
+      return list;
+    },
+    lines: [{ label: "Licences", value: () => "Opens a new tab", run: () => void open(`${import.meta.env.BASE_URL}licences.txt`, "_blank", "noopener") }],
+  };
+}
+
+const KEYS = [["Drag or arrow keys", "Look around"], ["H", "Hurry an egg, or wake a hen"], ["Right click or hold a hen", "Her file"], ["1, 2, 3", "Flock, Office, Records"], ["Wheel, + and −", "Closer or further"], ["Esc", "Pause"], ["M", "Sound on or off"]] as const;
+const buttons = (n: Names) => [["Left stick or D-pad", "Move the outline"], [n.press, "Press. Hold it to keep buying"], [n.back, "Back"], [n.hurry, "Hurry an egg, or wake a hen"], [n.answer, "See to whatever has come up"], ["Shoulder buttons", "Flock, Office, Records"], ["Right stick, triggers", "Look around, closer or further"], ["Start", "Pause"]] as const;
+
+function howTo(pad: Names | null): Page {
   return {
     head: "How to play",
     body: () => {
@@ -218,9 +300,9 @@ function howTo(): Page {
         list.append(item);
       }
       body.append(list);
-      if (matchMedia("(hover: hover)").matches) {
+      if (pad || matchMedia("(hover: hover)").matches) {
         const keys = document.createElement("dl");
-        for (const [key, does] of [["Drag or arrow keys", "Look around"], ["H", "Hurry an egg, or wake a hen"], ["Right click or hold a hen", "Her file"], ["1, 2, 3", "Flock, Office, Records"], ["Wheel, + and −", "Closer or further"], ["Esc", "Pause"], ["M", "Sound on or off"]] as const) {
+        for (const [key, does] of pad ? buttons(pad) : KEYS) {
           const row = document.createElement("div");
           const dt = document.createElement("dt");
           const dd = document.createElement("dd");

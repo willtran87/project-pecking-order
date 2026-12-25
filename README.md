@@ -2,11 +2,11 @@
 
 An idle game about running a downtown office full of chickens. Hens lay eggs at their desks all day. At 5:00 the farmer drives in to collect. If you are short, you make up the difference in chickens.
 
-**[Play it in your browser](https://willtran87.github.io/project-pecking-order/)**. There is nothing to install, and your office is saved in that browser. It has a layout for phones, not yet tested on a real one.
+**[Play it in your browser](https://willtran87.github.io/project-pecking-order/)**. There is nothing to install, and your office is saved in that browser. After the first visit it also opens without a connection. It has a layout for phones, not yet tested on a real one.
 
 ![The title screen: the player's own office at sunset, with the farmer's red truck parked outside](media/title.jpg)
 
-Built with [three.js](https://threejs.org) and [Blender](https://www.blender.org). This is a prototype.
+Built with [three.js](https://threejs.org) and [Blender](https://www.blender.org). Everything in it, the music included, was made for this game, apart from the two typefaces.
 
 ## How it plays
 
@@ -54,7 +54,7 @@ The office will be short at noon, and Fox and Partners would pay well for Henrie
 |---|---|
 | <img src="media/office.jpg" width="560" alt="Three departments at work in the morning, with the shop on the right"> | <img src="media/phone.jpg" width="190" alt="The same office on a phone held upright, with the shop underneath and the farmer on the phone"> |
 
-Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `H` hurries an egg, `1`, `2` and `3` turn to Flock, Office and Records, `Esc` pauses, and `M` turns the sound on or off. Volume, picture quality, text size and full screen are under Settings.
+Drag to look around, scroll or pinch to zoom, tap a hen to hurry an egg or wake her. Arrow keys and `+`/`-` also move the camera, `H` hurries an egg, `1`, `2` and `3` turn to Flock, Office and Records, `Esc` pauses, and `M` turns the sound on or off. A controller works too: the stick or D-pad moves the outline, and How to play lists the rest of its buttons. Volume, picture quality, text size, how much moves and full screen are under Settings.
 
 ## Run it
 
@@ -70,7 +70,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development server |
-| `npm test` | Tests for the rules, the music, saved offices and settings, and the shop's pictures |
+| `npm test` | Tests for the rules, the music, saved offices and settings, controllers, and the shop's pictures |
 | `npm run balance` | Plays one office as six kinds of player, then nights with a manager, then all six offices. Takes a minute or two |
 | `npm run memos` | Plays both answers to every memo and says how often each comes out ahead. Takes a minute |
 | `npm run playtest -- <folder>` | Sums up the save files that players send back. [PLAYTEST.md](PLAYTEST.md) says what to ask them |
@@ -88,7 +88,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | [src/ui/](src/ui) | The HUD and menus, in plain DOM and CSS |
 | [src/main.ts](src/main.ts) | Loading, the main loop, and coming and going |
 | [src/save.ts](src/save.ts) | What the browser remembers. [saved.ts](src/sim/saved.ts) reads and upgrades offices from older versions |
-| [scripts/](scripts) | The commands above that are not Vite |
+| [scripts/](scripts) | The commands above that are not Vite, and [offline.ts](scripts/offline.ts), which makes the built game open without a connection |
 | [tests/](tests) | What `npm test` runs. [saves/](tests/saves) has real offices from older versions |
 | [blender/](blender) | Model source, one script to a subject: [hens](blender/hens.py), [farmer and truck](blender/farmer.py), [office](blender/office.py), [what the later offices sell](blender/later.py), [building](blender/building.py), [street](blender/street.py). [build_kit.py](blender/build_kit.py) turns them into `public/models/kit.glb` and `pecking-order.blend` |
 | [DESIGN.md](DESIGN.md) | What the game is trying to be, and what is not built yet |

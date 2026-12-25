@@ -83,8 +83,6 @@ export class Menu {
     if (!this.open || !this.pages.length) this.returnTo = document.activeElement as HTMLElement | null;
     this.root.hidden = false;
     this.root.dataset.at = place;
-    if (place === "title") this.root.setAttribute("aria-describedby", "menu-about");
-    else this.root.removeAttribute("aria-describedby");
     this.shut(true);
     this.pages = [entry(board)];
     this.draw();
@@ -128,6 +126,15 @@ export class Menu {
     this.draw(false);
   }
 
+  /** How much of the office has arrived, from 0 to 1. */
+  loading(share: number): void {
+    const row = this.list.querySelector<HTMLElement>(".loading");
+    if (!row) return;
+    const done = Math.min(1, share);
+    row.style.setProperty("--done", String(done));
+    row.querySelector(".room")!.textContent = `${Math.round(done * 100)}%`;
+  }
+
   /** With no office behind it, because it did not load or cannot be opened. */
   alone(page: Page): void {
     this.root.classList.add("alone");
@@ -145,6 +152,9 @@ export class Menu {
   }
 
   private draw(fresh = true): void {
+    // What the game is about is on the wall beside the first page, and is read out with that one only.
+    if (this.root.dataset.at === "title" && this.pages.length === 1) this.root.setAttribute("aria-describedby", "menu-about");
+    else this.root.removeAttribute("aria-describedby");
     const { page, at } = this.pages.at(-1)!;
     this.values = [];
     this.head.textContent = page.head ?? "";
