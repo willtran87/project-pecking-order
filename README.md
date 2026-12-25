@@ -41,6 +41,10 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 
 Head office, with nearly everything in it. The space is reserved, so the farmer comes at 1:00 instead of noon.
 
+![Two hens in top hats playing table tennis with an egg, and two more talking by the water cooler](media/break.jpg)
+
+The hens use what you buy. The table is the size it is, so every shot is a jump.
+
 | On a computer | On a phone |
 |---|---|
 | <img src="media/office.jpg" width="560" alt="Three departments at work in the morning, with the shop on the right"> | <img src="media/phone.jpg" width="190" alt="The same office on a phone held upright, with the shop underneath and the farmer on the phone"> |

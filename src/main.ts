@@ -62,6 +62,7 @@ async function boot(): Promise<void> {
     document.fonts.load("500 40px 'Barlow Semi Condensed'"),
   ]);
   const world = new World(stage, kit, game);
+  world.breaks.heard = (what) => sound.idle(what);
   stage.warm();
   /** False on the title screen and during the film. */
   let playing = false;
@@ -663,7 +664,7 @@ async function boot(): Promise<void> {
     const hen = who === undefined ? undefined : game.hen(who);
     const covers = hen && game.state.visit?.stage === "choose" && hen !== game.state.manager;
     const words = seating !== null ? "Where to?" : fresh?.id === who ? fresh?.words
-      : covers ? `${traitOf(hen) ? `${traitOf(hen)!.name}. ` : ""}Covers ${eggs(game.covers(hen))}` : "";
+      : covers ? `${traitOf(hen) ? `${traitOf(hen)!.name}. ` : ""}Covers ${eggs(game.covers(hen))}` : hen ? world.breaks.says(hen.id) : "";
     hud.nameTag(hen ?? null, hen ? world.tagPosition(hen.id) : null, words);
     if (waiting) curtain.overMabel(world.tagPosition(first()));
     if ((saveWait -= dt) <= 0) {

@@ -547,7 +547,7 @@ export class Office {
       this.tapes.set(a.id, mark);
       this.root.add(mark);
     }
-    for (const [x, z] of [[-14.0, 7.8], [14.1, 7.8]] as const) {
+    for (const [x, z] of [[-14.0, 7.8], [13.8, -7.7]] as const) {
       const plant = this.kit.make("plant");
       plant.position.set(x, 0, z);
       plant.scale.setScalar(1.25);
