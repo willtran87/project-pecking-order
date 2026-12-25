@@ -64,10 +64,9 @@ These were never part of this plan, and matter just as much:
 
 - A screen reader test by somebody who uses one. What it should say is built, but only checked by reading what is sent to it
 - Testing on real phones, older laptops and fast-refresh screens
-- More reactions from the flock when somebody is taken
-- More music and effects
+- More music
 
-Built since: separate volumes for music and effects, text size, playing entirely by keyboard, a check of the colours for colour-blind players, a fuss when somebody is the first to reach a rank, six goals for each office, service awards that are kept for good, a safer way to buy many things at once, a browser tab that says how the day is going, and equipment of their own for offices 2 to 6.
+Built since: separate volumes for music and effects, text size, playing entirely by keyboard, a check of the colours for colour-blind players, a fuss when somebody is the first to reach a rank, six goals for each office, service awards that are kept for good, a safer way to buy many things at once, a browser tab that says how the day is going, equipment of their own for offices 2 to 6, hens who use it on their breaks, and a flock that watches when somebody is taken.
 
 ## Decided along the way
 

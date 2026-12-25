@@ -2,6 +2,7 @@
 
 import { Band, type Levels } from "./music/band.ts";
 import type { Learned, Rehearsed } from "./music/rehearse.ts";
+import type { Noise } from "./scene/breaks.ts";
 import type { GameEvent } from "./sim/game.ts";
 import type { TraitId } from "./sim/traits.ts";
 
@@ -251,6 +252,22 @@ export class Sound {
       // The heel. Phone speakers cannot play the thud under it.
       this.tone(620, 0.03, 0.09, "triangle", now, 0.5, 1800);
     } else this.tone(210 + Math.random() * 110, 0.02, 0.05, "triangle", now, 0.6, 900);
+  }
+
+  /** Somebody on her break. All of it is some way off. */
+  idle(what: Noise): void {
+    if (!this.ready) return;
+    const now = this.ctx!.currentTime;
+    const soft = (freq: number, seconds: number, volume: number, wait = 0, bend = 1, lowpass = 1500) => this.tone(freq, seconds, volume, "triangle", now + wait, bend, lowpass);
+    if (what === "bat") {
+      soft(1050 + Math.random() * 120, 0.02, 0.035, 0, 0.8, 2600);
+      soft(780, 0.018, 0.022, 0.48, 0.8, 2200);
+    } else if (what === "putt") soft(900, 0.03, 0.045, 0, 0.7, 2200);
+    else if (what === "in") [0, 0.09, 0.15].forEach((wait, i) => soft(620 - i * 60, 0.03, 0.05 - i * 0.012, wait, 0.8));
+    else if (what === "clunk") {
+      soft(150, 0.1, 0.12, 0, 0.5, 700);
+      soft(320, 0.05, 0.04, 0.09, 0.7);
+    } else [0, 0.11, 0.22].forEach((wait) => soft(380 + Math.random() * 90, 0.04, 0.03, wait, 1.5));
   }
 
   tick(pitch = 0): void {

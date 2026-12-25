@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { DESKS_PER_POD, MAX_PODS } from "../sim/balance.ts";
 import type { TraitId } from "../sim/traits.ts";
+import type { Pose } from "./breaks.ts";
 import { Face, type MoodName } from "./faces.ts";
 import type { Batch, Kit } from "./kit.ts";
 import { TILE_W, podCenter, seat, wayAcross, wayOut } from "./layout.ts";
@@ -32,7 +33,7 @@ const MAX_BIRDS = MAX_PODS * (DESKS_PER_POD + 1) + DESKS_PER_POD + 1;
 /** Two eyes, and a lid above and below each. */
 const EACH: Record<string, number> = { hen_eye: 2, hen_lid: 4 };
 
-type Mode = "walk" | "sit" | "patrol" | "truck";
+type Mode = "walk" | "sit" | "stand" | "patrol" | "truck";
 
 export interface Bird {
   id: number;
@@ -52,6 +53,8 @@ export interface Bird {
   quiet: boolean;
   nod: number;
   turn: number;
+  /** Which way she sits, against straight ahead. */
+  aside: number;
   phase: number;
   /** Squash spring: height above or below normal, and its speed. */
   squash: number;
@@ -67,6 +70,10 @@ export interface Bird {
   feels: { mood: MoodName; left: number } | null;
   /** Direction for the cold open: hold this look, or work on whatever happens. */
   cue: { nod: number; turn: number; mood: MoodName } | "work" | null;
+  /** What she is doing on her break, once she is there. */
+  pose: Pose | null;
+  /** Whose things are still on the next desk, though she is not: to her left (1) or her right (-1). */
+  misses: -1 | 0 | 1;
 }
 
 const root = new THREE.Matrix4();
@@ -85,6 +92,8 @@ export class Flock {
   dread = 0;
   /** The hens the player has picked for him, while there is still time to change it. */
   marked: ReadonlySet<number> | null = null;
+  /** Where the ones who are leaving have got to. Everybody else watches. */
+  watching: THREE.Vector3 | null = null;
   /** There is a manager's desk by the door to walk round. */
   guarded = false;
   private batches = new Map<string, Batch>();
@@ -142,8 +151,8 @@ export class Flock {
   private create(id: number, rank: number, rooster: boolean): Bird {
     const bird: Bird = {
       id, rooster, rank, desk: 0, trait: null, mode: "sit", pos: new THREE.Vector3(), yaw: 0, path: [], speed: 5, wait: 0, arrive: null,
-      asleep: false, quiet: false, nod: 0, turn: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1,
-      leaving: false, face: new Face(), feels: null, cue: null,
+      asleep: false, quiet: false, nod: 0, turn: 0, aside: 0, phase: Math.abs(id * 2.39) % 10, squash: 0, squashV: 0, hop: 0, hopV: 0, flap: 0, grow: 1,
+      leaving: false, face: new Face(), feels: null, cue: null, pose: null, misses: 0,
     };
     this.birds.set(id, bird);
     return bird;
@@ -162,9 +171,21 @@ export class Flock {
     bird.arrive = () => this.sit(bird, desk);
   }
 
-  private sit(bird: Bird, desk: number): void {
+  /** Somewhere and back in her own time. The path is all of it, with nothing filled in. */
+  stroll(id: number, path: THREE.Vector3[], speed: number, wait: number, arrive: () => void): void {
+    const bird = this.birds.get(id);
+    if (!bird) return;
+    bird.mode = "walk";
+    bird.path = path;
+    bird.speed = speed;
+    bird.wait = wait;
+    bird.arrive = arrive;
+  }
+
+  sit(bird: Bird, desk: number): void {
     const at = seat(desk);
     bird.mode = "sit";
+    bird.pose = null;
     bird.pos.set(at.x, 0, at.z);
     bird.yaw = 0;
     bird.squashV = -3;
@@ -403,6 +424,23 @@ export class Flock {
             break;
         }
       }
+      if (!bird.cue && this.watching) {
+        // Everybody looks. Nobody says anything.
+        const way = Math.atan2(this.watching.x - bird.pos.x, this.watching.z - bird.pos.z);
+        aside = THREE.MathUtils.clamp(way * 0.4, -0.7, 0.7);
+        turn = THREE.MathUtils.clamp(way - aside, -1.25, 1.25);
+        nod = -0.06;
+        lean = fuss = talk = 0;
+        mood = bird.misses || bird.quiet ? "sad" : "worried";
+      } else if (!bird.cue && bird.misses && !uneasy && Math.sin(t * 0.55) > 0.5) {
+        // Her box is still there.
+        turn = bird.misses * 1.2;
+        nod = 0.14;
+        fuss = talk = 0;
+        mood = "sad";
+      }
+    } else if (bird.mode === "stand" && bird.pose) {
+      ({ nod, turn, mood, talk } = bird.pose);
     } else if (moving) {
       // Chickens keep the head still while the body catches up.
       nod = 0.05 + Math.sin(stride) * 0.12;
@@ -410,7 +448,9 @@ export class Flock {
     } else if (bird.mode === "patrol") {
       turn = Math.sin(t * 2.2) * 0.9;
     } else if (bird.mode === "truck") {
-      turn = Math.sin(t * 1.3) * 0.6;
+      // The ones who are not coming back look at the office for as long as they can.
+      const back = Math.PI - bird.yaw;
+      turn = bird.leaving ? THREE.MathUtils.clamp(Math.atan2(Math.sin(back), Math.cos(back)), -1.3, 1.3) : Math.sin(t * 1.3) * 0.6;
     }
     if (bird.rooster) mood = "stern";
     if (bird.leaving) mood = bird.mode === "truck" ? "sad" : "worried";
@@ -425,6 +465,7 @@ export class Flock {
     const k = Math.min(1, dt * 16);
     bird.nod += (nod - bird.nod) * k;
     bird.turn += (turn - bird.turn) * k;
+    bird.aside += (aside - bird.aside) * k;
 
     const breath = Math.sin(t * (bird.asleep ? 1.7 : 3.1)) * (bird.asleep ? 0.03 : 0.012);
     const tall = 1 + bird.squash + breath;
@@ -432,7 +473,7 @@ export class Flock {
     const roll = moving ? Math.sin(stride) * 0.09 : 0;
     root.compose(
       v.set(bird.pos.x + (tremble ? Math.sin(t * 47) * tremble : 0), this.seatHeight(bird) + bird.hop + lift, bird.pos.z),
-      q.setFromEuler(e.set(0, bird.yaw + aside, roll + lean, "YXZ")),
+      q.setFromEuler(e.set(0, bird.yaw + bird.aside, roll + lean, "YXZ")),
       s.set(size * wide, size * tall, size * wide),
     );
 
