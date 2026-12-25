@@ -19,8 +19,9 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 - **Falling short costs hens.** You choose who goes, in the list or by tapping them at their desks: many juniors, or a few seniors. The farmer always leaves you one.
 - **Meeting the target raises the next one,** up to about what the office can lay in a day. It also builds a streak that makes everyone lay more.
 - **Records keeps the last 14 days.** It shows how each one stood at 5:00, who lays the most, and who left with the farmer. It also has six goals for the office you are in, from ten targets in a row to everybody at the top rank.
-- **Service awards are for good.** There are 22, from the first target met to things you will not see coming. They stay with you through every move, and even if you open a new office.
-- **Some hens are not like the others.** About one in three has something about her: a fast learner, a loud voice, the farmer's favourite. It changes whether you promote her, where she sits and whether you would hand her over. Right-click a hen, or hold a finger on her, to open her file.
+- **Service awards are for good.** There are 24, from the first target met to things you will not see coming. They stay with you through every move, and even if you open a new office.
+- **Some hens are not like the others.** About one in three has something about her: a fast learner, a loud voice, the farmer's favourite. It changes whether you promote her, where she sits and whether you would hand her over. Right-click a hen, or hold a finger on her, to open her file. You can change her name there.
+- **Every few days somebody sends a memo.** A rival wants to hire one of your best away, somebody has a birthday, the farmer fancies a bet. Neither answer is plainly right, and nothing happens if you leave it.
 - **Leaving is safe.** You never lose a hen while you are away. The clock stops, and the flock lays at half speed for up to two hours.
 - **One hen can run the place.** Make her office manager, and when you are out for longer she works real days, up to eight hours of them. If she is ever short, the farmer sits down and waits for you.
 - **Then you move to a bigger office.** You choose three hens to take. The farmer gets the rest. There are six offices, each with a new rank at the top, its own rule and equipment you have not seen before, and the last one ends the story.
@@ -45,6 +46,10 @@ Head office, with nearly everything in it. The space is reserved, so the farmer 
 
 The hens use what you buy. The table is the size it is, so every shot is a jump.
 
+![A memo from Fox and Partners, who would like to hire Henrietta away for 2.5 million eggs](media/memo.jpg)
+
+The office will be short at noon, and Fox and Partners would pay well for Henrietta.
+
 | On a computer | On a phone |
 |---|---|
 | <img src="media/office.jpg" width="560" alt="Three departments at work in the morning, with the shop on the right"> | <img src="media/phone.jpg" width="190" alt="The same office on a phone held upright, with the shop underneath and the farmer on the phone"> |
@@ -67,6 +72,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | `npm run dev` | Development server |
 | `npm test` | Tests for the rules, the music, saved offices and settings, and the shop's pictures |
 | `npm run balance` | Plays one office as six kinds of player, then nights with a manager, then all six offices. Takes a minute or two |
+| `npm run memos` | Plays both answers to every memo and says how often each comes out ahead. Takes a minute |
 | `npm run playtest -- <folder>` | Sums up the save files that players send back. [PLAYTEST.md](PLAYTEST.md) says what to ask them |
 | `npm run build` | Type-check, then build to `site/` |
 | `npm run models` | Rebuild every model from the scripts in `blender/`, in about a minute and a half (needs Blender 5) |

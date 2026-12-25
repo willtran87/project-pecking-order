@@ -19,6 +19,8 @@ export interface Player {
   pays?: PayStyle;
   /** Has a manager as soon as they may, and lets her run the days. */
   hands?: true;
+  /** What they say to a memo, or null to leave it. Without this, whatever seems fair enough. */
+  reply?: (g: Game) => boolean | null;
 }
 
 export const CAREFUL: Player = { name: "careful", every: 1, margin: 1.05, wakes: true, taps: 1, answers: 0.8 };
@@ -73,6 +75,19 @@ export function options(g: Game): Option[] {
   return list.sort((a, b) => a.price / a.gain - b.price / b.gain);
 }
 
+/**
+ * Yes to whatever the page does not warn them about, and no to the fox. It says what
+ * they are on pace for, so nobody promises what they will not have. Somebody without
+ * a desk waits for one.
+ */
+const sensible = (g: Game): boolean | null => {
+  if (g.memoBlocked) return g.memoBlocked === "desks" ? null : false;
+  const { id, eggs } = g.state.memo!;
+  if (id === "fox") return false;
+  if (id === "bet") return g.projected > eggs * 0.85;
+  return g.projected - g.memoPrice > g.due.amount * (id === "sooner" ? B.SOONER.today : 1) * 1.1;
+};
+
 /** One person at one office, half a second at a time. */
 export class Playing {
   /** Seconds played. */
@@ -120,6 +135,8 @@ export class Playing {
       for (const h of s.hens) if (h.pokeWait === 0 && (!best || h.rank > best.rank)) best = h;
       if (best) g.poke(best.id);
     }
+    const said = s.memo ? (p.reply ?? sensible)(g) : null;
+    if (said !== null) g.answerMemo(said);
     if ((this.wait -= dt) <= 0) {
       this.wait = p.every;
       this.shop();

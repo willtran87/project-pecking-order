@@ -92,6 +92,8 @@ export class Flock {
   dread = 0;
   /** The hens the player has picked for him, while there is still time to change it. */
   marked: ReadonlySet<number> | null = null;
+  /** There is cake. */
+  party = false;
   /** Where the ones who are leaving have got to. Everybody else watches. */
   watching: THREE.Vector3 | null = null;
   /** There is a manager's desk by the door to walk round. */
@@ -424,7 +426,17 @@ export class Flock {
             break;
         }
       }
-      if (!bird.cue && this.watching) {
+      if (!bird.cue && this.party && !bird.quiet) {
+        // A bite, and a word with whoever is next to her, and another bite.
+        const bite = (t * 0.45) % 1;
+        const side = Math.sin(t * 0.7 + bird.phase * 3) > 0 ? 1 : -1;
+        nod = bite < 0.32 ? 0.55 + 0.3 * Math.max(0, Math.sin(t * 13)) : -0.05 + Math.sin(t * 6) * 0.08;
+        turn = bite < 0.32 ? 0 : side * 0.95;
+        aside = side * 0.18;
+        lean = fuss = 0;
+        talk = bite < 0.32 ? 0 : Math.max(0, Math.sin(t * 12) + Math.sin(t * 5.1) * 0.5) * 0.6;
+        mood = bite < 0.32 ? "busy" : "happy";
+      } else if (!bird.cue && this.watching) {
         // Everybody looks. Nobody says anything.
         const way = Math.atan2(this.watching.x - bird.pos.x, this.watching.z - bird.pos.z);
         aside = THREE.MathUtils.clamp(way * 0.4, -0.7, 0.7);

@@ -293,6 +293,35 @@ export function ringing(): THREE.CanvasTexture {
   });
 }
 
+/** Over whoever a memo is about: the memo, with a corner turned down. */
+export function slip(): THREE.CanvasTexture {
+  return canvas(128, 128, (c) => {
+    c.shadowColor = "rgb(9 24 32 / 0.5)";
+    c.shadowBlur = 8;
+    c.shadowOffsetY = 3;
+    c.fillStyle = "#f4f5f1";
+    c.beginPath();
+    c.moveTo(28, 14);
+    c.lineTo(80, 14);
+    c.lineTo(102, 36);
+    c.lineTo(102, 114);
+    c.lineTo(28, 114);
+    c.closePath();
+    c.fill();
+    c.shadowColor = "transparent";
+    c.fillStyle = "#a9bcc4";
+    c.beginPath();
+    c.moveTo(80, 14);
+    c.lineTo(80, 36);
+    c.lineTo(102, 36);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#274e5d";
+    c.fillRect(39, 30, 30, 10);
+    for (const [y, w] of [[54, 52], [70, 52], [86, 34]] as const) c.fillRect(39, y, w, 6);
+  });
+}
+
 export function doormat(): THREE.CanvasTexture {
   return canvas(768, 320, (c, w, h) => {
     c.fillStyle = "#26343c";
