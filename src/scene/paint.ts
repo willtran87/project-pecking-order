@@ -535,6 +535,87 @@ export function starArt(name: string, color: string): THREE.CanvasTexture {
 }
 
 /** A sign whose words can change. */
+/** What the wallboard says: three things to know, and what each of them is. */
+export function wallboard(): Sign {
+  return new Sign(1024, 208, (c, w, h, words) => {
+    c.fillStyle = "#12181b";
+    c.fillRect(0, 0, w, h);
+    c.textAlign = "center";
+    for (let i = 0; i < 3; i++) {
+      const x = (w * (i + 0.5)) / 3;
+      c.fillStyle = "#9fb6bd";
+      c.font = "600 38px 'Barlow Semi Condensed'";
+      c.fillText(words[i * 2]!, x, 56);
+      c.fillStyle = ["#7be08c", "#ffd166", "#8fd3e6"][i]!;
+      c.font = "600 104px 'Barlow Semi Condensed'";
+      c.fillText(words[i * 2 + 1]!, x, 162, w / 3 - 30);
+      if (i) {
+        c.fillStyle = "#2c393f";
+        c.fillRect((w * i) / 3 - 2, 26, 4, h - 52);
+      }
+    }
+  });
+}
+
+export function reserved(): THREE.CanvasTexture {
+  return canvas(512, 330, (c, w, h) => {
+    c.fillStyle = "#f6f2e6";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#1c3b48";
+    c.fillRect(0, 0, w, 132);
+    c.textAlign = "center";
+    c.fillStyle = "#ffe6a8";
+    c.font = "88px Caprasimo";
+    c.fillText("Reserved", w / 2, 96, w - 40);
+    c.fillStyle = "#26323d";
+    c.font = "600 62px 'Barlow Semi Condensed'";
+    c.fillText("The farmer", w / 2, 212);
+    c.font = "500 50px 'Barlow Semi Condensed'";
+    c.fillText("From 1:00", w / 2, 280);
+  });
+}
+
+/** The space itself, as painted on the road. `k` is pixels to a unit. */
+export function bay(w: number, d: number): THREE.CanvasTexture {
+  const k = 72;
+  return canvas(Math.round(w * k), Math.round(d * k), (c, cw, ch) => {
+    c.strokeStyle = "#e4e2d6";
+    c.lineWidth = 11;
+    c.beginPath();
+    c.moveTo(6, 0);
+    c.lineTo(6, ch - 6);
+    c.lineTo(cw - 6, ch - 6);
+    c.lineTo(cw - 6, 0);
+    c.stroke();
+    c.fillStyle = "#e4e2d6";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "600 128px 'Barlow Semi Condensed'";
+    c.fillText("RESERVED", cw / 2, ch / 2, cw - 80);
+    // A good many tyres have been over it.
+    c.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 260; i++) {
+      c.globalAlpha = 0.25 + ((i * 37) % 50) / 100;
+      c.fillRect((i * 263) % cw, (i * 149) % ch, 4 + ((i * 7) % 22), 2 + (i % 4));
+    }
+  });
+}
+
+/** Under the bronze hen. */
+export function plaque(): THREE.CanvasTexture {
+  return canvas(512, 268, (c, w, h) => {
+    c.fillStyle = "#b98322";
+    c.fillRect(0, 0, w, h);
+    c.textAlign = "center";
+    c.fillStyle = "#33230a";
+    c.font = "82px Caprasimo";
+    c.fillText("Everybody", w / 2, 118, w - 50);
+    c.font = "600 37px 'Barlow Semi Condensed'";
+    c.fillText("With the thanks of", w / 2, 178);
+    c.fillText("the management", w / 2, 222);
+  });
+}
+
 export class Sign {
   readonly texture: THREE.CanvasTexture;
   private c: CanvasRenderingContext2D;

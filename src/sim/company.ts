@@ -1,7 +1,7 @@
 // What lasts longer than one office: where the company moves to next, the shares
 // you leave with, and the policies you have talked it into.
 
-import { MAX_PODS, OFFICE_RANKS } from "./balance.ts";
+import { ASSETS, MAX_PODS, OFFICE_RANKS, type AssetDef } from "./balance.ts";
 
 export interface OfficeDef {
   name: string;
@@ -60,7 +60,7 @@ export const OFFICES: readonly OfficeDef[] = [
   },
   {
     name: "Head office",
-    rule: "Everything at once: two visits a day, phones on every desk, no partitions, and tired hens. There is also something new in the shop.",
+    rule: "Everything at once: two visits a day, phones on every desk, no partitions, and tired hens. There is also something in the shop that is not for sale.",
     twice: true,
     calls: true,
     open: true,
@@ -70,6 +70,18 @@ export const OFFICES: readonly OfficeDef[] = [
   },
 ];
 export const LAST_OFFICE = OFFICES.length - 1;
+
+/** The equipment an office sells, cheapest first. */
+export function catalogueIn(office: number): AssetDef[] {
+  const place = OFFICES[office]!;
+  return ASSETS.filter((a) => (a.eases ? Boolean(place[a.eases]) : office >= (a.from ?? 0)));
+}
+
+/** The part of it that no office before this one had. */
+export function newIn(office: number): AssetDef[] {
+  const seen = new Set(OFFICES.slice(0, office).flatMap((_, i) => catalogueIn(i)));
+  return catalogueIn(office).filter((a) => !seen.has(a));
+}
 
 /** Shares grow with the cube root, or each office would go by faster than the last. */
 export const EGGS_PER_SHARE = 1_000_000;

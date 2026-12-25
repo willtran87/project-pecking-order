@@ -139,7 +139,10 @@ export const CALL_SLOWS_FOR = 15;
 export const CALL_SLOWS_TO = 0.5;
 
 /** His truck, for sale at head office. The last thing you buy. */
-export const TRUCK_PRICE = 3_000_000_000_000;
+export const TRUCK_PRICE = 8_000_000_000_000;
+
+/** Holding a button in the shop leaves enough for him times this. Hens doze, and phones get missed. */
+export const HOLD_MARGIN = 1.05;
 
 /** Asking for somebody else costs this much of hiring her. */
 export const PASS_FACTOR = 0.25;
@@ -154,15 +157,32 @@ export type AssetId =
   | "table"
   | "nest"
   | "mainframe"
-  | "wall";
+  | "wall"
+  | "speakers"
+  | "parking"
+  | "wallboard"
+  | "switchboard"
+  | "tennis"
+  | "noise"
+  | "vending"
+  | "polisher"
+  | "green"
+  | "ticker"
+  | "statue";
 
 export interface AssetDef {
   id: AssetId;
   name: string;
   effect: string;
   price: number;
+  /** The first office that sells it. Every one after that does too. */
+  from?: number;
+  /** Sold only where the office has this rule, because it does nothing anywhere else. */
+  eases?: "twice" | "calls" | "drowsy";
 }
 
+/** Cheapest first. Each office after the first sells two things nobody has seen before,
+ *  and one of the two eases whatever is different about it. Head office has three. */
 export const ASSETS: readonly AssetDef[] = [
   { id: "coffee", name: "Drip coffee", effect: "Every hen lays 30% more", price: 160 },
   { id: "cooler", name: "Water cooler", effect: "Hens doze off half as often", price: 550 },
@@ -174,6 +194,17 @@ export const ASSETS: readonly AssetDef[] = [
   { id: "nest", name: "Golden nest", effect: "Golden eggs turn up. Tap one for 15 seconds of output", price: 110_000 },
   { id: "mainframe", name: "Mainframe", effect: "Every hen lays 75% more", price: 380_000 },
   { id: "wall", name: "Employee of the month", effect: "Your streak bonus counts double", price: 1_200_000 },
+  { id: "speakers", name: "Public address system", effect: "Roosters make a department lay 30% more, not 15%", price: 10_000_000, from: 1 },
+  { id: "parking", name: "Reserved parking", effect: "The farmer comes at 1:00 instead of noon", price: 30_000_000, eases: "twice" },
+  { id: "wallboard", name: "Wallboard", effect: "Every hen lays 1% more for each hen at the top rank", price: 100_000_000, from: 2 },
+  { id: "switchboard", name: "Switchboard", effect: "Takes the calls you miss, for half the eggs", price: 250_000_000, eases: "calls" },
+  { id: "tennis", name: "Table tennis table", effect: "Good company is worth three times as much", price: 700_000_000, from: 3 },
+  { id: "noise", name: "White noise machine", effect: "Loud hens only disturb the hens beside them", price: 2_000_000_000, from: 3 },
+  { id: "vending", name: "Vending machine", effect: "Hens doze off half as often", price: 7_000_000_000, eases: "drowsy" },
+  { id: "polisher", name: "Floor polisher", effect: "Brings in the golden eggs you miss", price: 25_000_000_000, from: 4 },
+  { id: "green", name: "Putting green", effect: "The farmer asks for a quarter less", price: 100_000_000_000, from: 5 },
+  { id: "ticker", name: "Stock ticker", effect: "Each share makes hens lay 10% more, not 8%", price: 600_000_000_000, from: 5 },
+  { id: "statue", name: "Bronze hen", effect: "Every hen lays twice as much", price: 3_500_000_000_000, from: 5 },
 ];
 
 export const COFFEE_BONUS = 1.3;
@@ -183,3 +214,16 @@ export const POSTER_POKE_FACTOR = 3;
 export const COPIER_SHARE = 0.08;
 export const CABINET_FACTOR = 0.9;
 export const TABLE_FACTOR = 1.5;
+/** What a rooster is worth over the loudspeakers. */
+export const SPEAKERS_BONUS = 0.3;
+/** Seconds still to go at 1:00, when he comes instead if he has somewhere to park. */
+export const LATE_LUNCH = NOON - DAY_SECONDS / (DAY_CLOSES_AT - DAY_OPENS_AT);
+/** For each hen at the top. */
+export const WALLBOARD_BONUS = 0.01;
+/** Of what a call is worth to somebody who takes it herself. */
+export const SWITCHBOARD_SHARE = 0.5;
+export const TENNIS_FACTOR = 3;
+export const VENDING_NAP_FACTOR = 2;
+export const TICKER_BONUS = 0.1;
+export const GREEN_FACTOR = 0.75;
+export const STATUE_BONUS = 2;

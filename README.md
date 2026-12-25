@@ -15,15 +15,17 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 ![The opening: the farmer points at his truck and seven hens file past, watched by Mabel from her desk](media/opening.jpg)
 
 - **Eggs are both your money and your debt.** Spend them on hens, promotions, departments and equipment. Whatever is left in the egg tank at 5:00 has to cover the farmer's target.
-- **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you.
+- **The shop tells you the risk.** Each purchase says whether it pays for itself today, or how short it would leave you. Hold a button to keep buying: it stops while there is still a little to spare.
 - **Falling short costs hens.** You choose who goes, in the list or by tapping them at their desks: many juniors, or a few seniors. The farmer always leaves you one.
 - **Meeting the target raises the next one,** up to about what the office can lay in a day. It also builds a streak that makes everyone lay more.
 - **Records keeps the last 14 days.** It shows how each one stood at 5:00, who lays the most, and who left with the farmer. It also has six goals for the office you are in, from ten targets in a row to everybody at the top rank.
+- **Service awards are for good.** There are 22, from the first target met to things you will not see coming. They stay with you through every move, and even if you open a new office.
 - **Some hens are not like the others.** About one in three has something about her: a fast learner, a loud voice, the farmer's favourite. It changes whether you promote her, where she sits and whether you would hand her over. Right-click a hen, or hold a finger on her, to open her file.
 - **Leaving is safe.** You never lose a hen while you are away. The clock stops, and the flock lays at half speed for up to two hours.
 - **One hen can run the place.** Make her office manager, and when you are out for longer she works real days, up to eight hours of them. If she is ever short, the farmer sits down and waits for you.
-- **Then you move to a bigger office.** You choose three hens to take. The farmer gets the rest. There are six offices, each with a new rank at the top and its own rule, and the last one ends the story.
+- **Then you move to a bigger office.** You choose three hens to take. The farmer gets the rest. There are six offices, each with a new rank at the top, its own rule and equipment you have not seen before, and the last one ends the story.
 - **Your office is kept in the browser.** It is saved every few seconds. **Save file** in the menu makes a copy to keep, or to open on another computer.
+- **The tab keeps you posted.** With another window in front, the browser's tab says what time it is and whether the target is covered. Behind another tab, it says what the flock has laid without you.
 
 | Before 5:00 | At 5:00 |
 |---|---|
@@ -34,6 +36,10 @@ New players first watch a 50 second opening: Mabel's first day, and everyone els
 |---|---|
 | ![Nearly forty hens file into the farmer's truck past rows of empty desks, while three stay in their seats](media/moving.jpg) | ![The fifth office at night, lamps on, with 48 hens at work](media/night.jpg) |
 | Three hens stay with you. The other 38 go with the farmer. | The fifth office opens at 9:00 at night. |
+
+![Head office with everything bought: a row of equipment along the north wall, a bronze hen and a putting green on the pavement, and a reserved space for the farmer's truck](media/head.jpg)
+
+Head office, with nearly everything in it. The space is reserved, so the farmer comes at 1:00 instead of noon.
 
 | On a computer | On a phone |
 |---|---|
@@ -74,7 +80,7 @@ Then open http://localhost:5188. Add `?speed=8` to run the clock faster while de
 | [src/save.ts](src/save.ts) | What the browser remembers. [saved.ts](src/sim/saved.ts) reads and upgrades offices from older versions |
 | [scripts/](scripts) | The commands above that are not Vite |
 | [tests/](tests) | What `npm test` runs. [saves/](tests/saves) has real offices from older versions |
-| [blender/](blender) | Model source, one script to a subject: [hens](blender/hens.py), [farmer and truck](blender/farmer.py), [office](blender/office.py), [building](blender/building.py), [street](blender/street.py). [build_kit.py](blender/build_kit.py) turns them into `public/models/kit.glb` and `pecking-order.blend` |
+| [blender/](blender) | Model source, one script to a subject: [hens](blender/hens.py), [farmer and truck](blender/farmer.py), [office](blender/office.py), [what the later offices sell](blender/later.py), [building](blender/building.py), [street](blender/street.py). [build_kit.py](blender/build_kit.py) turns them into `public/models/kit.glb` and `pecking-order.blend` |
 | [DESIGN.md](DESIGN.md) | What the game is trying to be, and what is not built yet |
 | [PLAN.md](PLAN.md) | How it became a longer game: what was planned, what was built, and what is still untested |
 | [PLAYTEST.md](PLAYTEST.md) | How to run a week with real players |

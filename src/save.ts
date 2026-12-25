@@ -1,5 +1,6 @@
 import type { Habit } from "./scene/pace.ts";
 import type { Picture } from "./scene/stage.ts";
+import { LAST_OFFICE } from "./sim/company.ts";
 import { Game, SAVE_VERSION, type GameState } from "./sim/game.ts";
 import { readState, type Problem } from "./sim/saved.ts";
 
@@ -14,6 +15,9 @@ const MUTE = "pecking-order.muted";
 const SETTINGS = "pecking-order.settings";
 const PACE = "pecking-order.pace";
 const RESUME = "pecking-order.resume";
+/** Not part of any office, so a new one does not take them away. */
+const AWARDS = "pecking-order.awards";
+const HOLDS = "pecking-order.holds";
 
 /** After this long the full picture gets another chance. Machines are sometimes just busy. */
 const HABIT_LASTS = 7 * 24 * 60 * 60 * 1000;
@@ -21,17 +25,26 @@ const HABIT_LASTS = 7 * 24 * 60 * 60 * 1000;
 interface Saved {
   at: number;
   state: GameState;
+  /** In files only. */
+  awards?: Record<string, Given>;
 }
+
+/** Where and when an award was given. Null if it was due already the first time anybody looked. */
+export type Given = { office: number; day: number } | null;
+/** By the id of the award. */
+export type Awards = ReadonlyMap<string, Given>;
 
 export interface Office {
   game: Game;
   /** When somebody was last there. */
   at: number;
+  /** The ones that came in the same file. */
+  awards: Awards;
 }
 
-/** An office as text, for the browser or a file. */
-export function write(game: Game, at = Date.now()): string {
-  return JSON.stringify({ at, state: game.state } satisfies Saved);
+/** An office as text, for the browser or a file. A file has the awards in it as well. */
+export function write(game: Game, at = Date.now(), awards?: Awards): string {
+  return JSON.stringify({ at, state: game.state, ...(awards?.size ? { awards: Object.fromEntries(awards) } : {}) } satisfies Saved);
 }
 
 export function read(text: string): Office | Problem {
@@ -44,7 +57,20 @@ export function read(text: string): Office | Problem {
   const state = readState(saved?.state);
   if (typeof state === "string") return state;
   const at = Number.isFinite(saved!.at) ? Math.min(saved!.at!, Date.now()) : Date.now();
-  return { game: new Game(state), at };
+  return { game: new Game(state), at, awards: readAwards(saved!.awards) };
+}
+
+/** Whatever makes sense in there. One this version has never heard of is kept, for the version that has. */
+function readAwards(x: unknown): Map<string, Given> {
+  const awards = new Map<string, Given>();
+  if (typeof x !== "object" || x === null || Array.isArray(x)) return awards;
+  const whole = (n: unknown, min: number, max: number): n is number => Number.isSafeInteger(n) && (n as number) >= min && (n as number) <= max;
+  for (const [id, given] of Object.entries(x).slice(0, 200)) {
+    if (!/^[a-z]{1,20}$/.test(id)) continue;
+    const { office, day } = (given ?? {}) as Partial<NonNullable<Given>>;
+    awards.set(id, whole(office, 0, LAST_OFFICE) && whole(day, 1, Number.MAX_SAFE_INTEGER) ? { office, day } : null);
+  }
+  return awards;
 }
 
 /** What this tab last read or wrote. Anything else in there was put there by another tab. */
@@ -129,6 +155,42 @@ export function clear(): void {
     localStorage.removeItem(BACKUP);
   } catch {
     // Nothing was saved.
+  }
+}
+
+export function loadAwards(): Awards {
+  try {
+    return readAwards(JSON.parse(localStorage.getItem(AWARDS) ?? "{}"));
+  } catch {
+    return new Map();
+  }
+}
+
+/** Adds these to the ones that are there already, which may have come from another tab. Nothing is ever taken off. */
+export function keepAwards(had: Awards, more: Awards): Awards {
+  const all = new Map([...more, ...had, ...loadAwards()]);
+  try {
+    localStorage.setItem(AWARDS, JSON.stringify(Object.fromEntries(all)));
+  } catch {
+    // They last as long as the page does.
+  }
+  return all;
+}
+
+/** Whether the player knows that holding a button in the shop keeps buying. */
+export function knowsHolding(): boolean {
+  try {
+    return localStorage.getItem(HOLDS) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function learnedHolding(): void {
+  try {
+    localStorage.setItem(HOLDS, "1");
+  } catch {
+    // Then they may hear it again.
   }
 }
 

@@ -4,7 +4,7 @@
     npm run models -- --preview also render contact sheets
 
 The models themselves are next door: hens.py, farmer.py (and his truck),
-office.py, building.py and street.py, out of the shapes in shapes.py and the
+office.py, later.py, building.py and street.py, out of the shapes in shapes.py and the
 colours in palette.py.
 
 Object names are the contract with src/scene/kit.ts. An object's location is
@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 from building import building, lobby  # noqa: E402
 from farmer import EYE as HIS_EYE, farmer, truck  # noqa: E402
 from hens import EYE, EYE_OUT, accessories, hen, rooster  # noqa: E402
+from later import later  # noqa: E402
 from palette import FARMER  # noqa: E402
 from office import cabinet, coffee, cooler, copier, golden_nest, honours_wall, mainframe, manager, phone, poster, table, workstation  # noqa: E402
 from shapes import make_materials, settle  # noqa: E402
@@ -37,6 +38,7 @@ TOGETHER = [
     HEN, ["rooster_tail", "hen_body"], ["rooster_cape", "hen_head"], MAN,
     ["desk", "monitor", "screen", "chair", "nest", "partition", "partition_trim"],
     ["asset_phone", "phone_base", "phone_handset"], ["asset_mainframe", "mainframe_lights"],
+    ["asset_switchboard", "switchboard_lights"],
 ]
 # Not these: a flat wall has nothing but corners to be dark in, and an eye should shine.
 UNSHADED = {"wall", "wall_window", "wall_feature", "elevator", "post", "clock", "hen_eye", "hen_lid", "farmer_eye", "farmer_lid", "egg", "screen", "truck_lights"}
@@ -125,6 +127,13 @@ def preview(out):
     sheet(os.path.join(out, "assets2.png"), [
         ["asset_cabinet"], ["asset_table"], ["asset_nest"], ["asset_mainframe", "mainframe_lights"], ["asset_wall"],
     ], 3.2, (9, -14, 9), (0, 0, 0.8), 15, (1800, 760))
+    sheet(os.path.join(out, "later.png"), [
+        ["asset_speakers"], ["asset_parking"], ["asset_switchboard", "switchboard_lights"], ["asset_tennis"], ["asset_noise"], ["asset_vending"],
+    ], 3.2, (9, -14, 9), (0, 0, 0.9), 18, (1900, 760))
+    sheet(os.path.join(out, "later2.png"), [
+        ["asset_polisher", "polisher_machine"], ["polisher_machine"], ["asset_ticker"], ["asset_statue"], ["asset_green"],
+    ], 2.6, (6, -14, 9), (0, 0, 0.6), 14.5, (1900, 760))
+    sheet(os.path.join(out, "later3.png"), [["asset_wallboard"]], 2.6, (3, -14, 5), (0, 0, 3), 6, (900, 400))
     man = [*MAN, *eyes("farmer", HIS_EYE, FARMER, 0, 118)]
     sheet(os.path.join(out, "street.png"), [
         ["truck", "truck_lights"], man, ["car"], ["tree"], ["planter"], ["streetlamp"], ["rooftop"],
@@ -144,6 +153,7 @@ def main():
     workstation()
     for build in (coffee, cooler, poster, copier, phone, cabinet, table, manager, golden_nest, mainframe, honours_wall):
         build()
+    later()
     building()
     lobby()
     truck()

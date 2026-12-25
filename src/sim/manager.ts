@@ -19,7 +19,7 @@ function choices(g: Game): Choice[] {
   }
   for (let r = 1; r <= g.topRank; r++) {
     const hen = g.candidate(r);
-    if (hen) list.push({ price: g.promotePrice(r, hen), gain: (g.henRate(hen, r) - g.henRate(hen)) * g.uptime(hen), go: () => g.promote(r, hen.id) });
+    if (hen) list.push({ price: g.promotePrice(r, hen), gain: g.lifts(hen, r), go: () => g.promote(r, hen.id) });
   }
   return list.sort((a, b) => a.price / a.gain - b.price / b.gain);
 }
@@ -27,7 +27,7 @@ function choices(g: Game): Choice[] {
 /** What has to be in the tank at 5:00 besides his: enough to have half ready again by noon. */
 function forTomorrow(g: Game): number {
   if (!g.place.twice || g.due.noon) return 0;
-  const byNoon = g.rate * (B.DAY_SECONDS - B.NOON);
+  const byNoon = g.rate * (B.DAY_SECONDS - g.firstVisit);
   return Math.max(0, (g.state.quota / 2) * B.QUOTA_MIN_GROWTH * B.MANAGER_MARGIN - byNoon);
 }
 
