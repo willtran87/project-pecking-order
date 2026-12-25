@@ -15,6 +15,7 @@ const MUTE = "pecking-order.muted";
 const SETTINGS = "pecking-order.settings";
 const PACE = "pecking-order.pace";
 const RESUME = "pecking-order.resume";
+const BROKE = "pecking-order.broke";
 /** Not part of any office, so a new one does not take them away. */
 const AWARDS = "pecking-order.awards";
 const HOLDS = "pecking-order.holds";
@@ -91,6 +92,8 @@ export function load(): Found {
     if (office === "newer") return office;
     if (office !== "unreadable") {
       if (versionOf(known) !== SAVE_VERSION) putAside(BEFORE, known);
+      // Coming back is not a new day, so yesterday's copy stays yesterday's.
+      if (spareDay() !== null) backedUp = office.game.state.day;
       return { office, fromBackup: false };
     }
     putAside(DAMAGED, known);
@@ -125,6 +128,55 @@ export function isOurs(): boolean {
     return localStorage.getItem(KEY) === known;
   } catch {
     return true;
+  }
+}
+
+/** The office exactly as this browser has it, for when the game itself cannot be trusted with it. */
+export function asSaved(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** The day of the copy that could be opened instead. Null if there is none from an earlier day: one from today is as broken as today. */
+export function spareDay(): number | null {
+  try {
+    const [spare, now] = [BACKUP, KEY].map((key) => read(localStorage.getItem(key) ?? ""));
+    if (typeof spare !== "object" || typeof now !== "object") return null;
+    const [a, b] = [spare.game.state, now.game.state];
+    return a.company.office < b.company.office || (a.company.office === b.company.office && a.day < b.day) ? a.day : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The office breaks the game every time, so it goes aside, for the copy from before or
+ * for nothing. This tab still thinks it has the old one, so it cannot write it back.
+ */
+export function replaceBroken(by: "spare" | "nothing"): void {
+  try {
+    const text = localStorage.getItem(KEY);
+    if (text !== null) putAside(DAMAGED, text);
+    const spare = by === "spare" ? localStorage.getItem(BACKUP) : null;
+    if (spare === null) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, spare);
+    localStorage.removeItem(BACKUP);
+  } catch {
+    // Then nothing was saved, and there is nothing to replace.
+  }
+}
+
+/** The game has just broken. True if it did so not long ago as well, which makes it the office and not bad luck. */
+export function brokeAgain(now = Date.now()): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(BROKE) ?? 0);
+    sessionStorage.setItem(BROKE, String(now));
+    return now - last < 15 * 60 * 1000;
+  } catch {
+    return false;
   }
 }
 
@@ -216,14 +268,18 @@ export interface Settings {
   effects: number;
   picture: Picture;
   text: TextSize;
+  motion: Motion;
 }
+
+/** "auto" goes by what the computer has been told. */
+export type Motion = "auto" | "full" | "less";
 
 /** How much bigger than drawn the words are. */
 export const TEXT_SIZES = { normal: 1, large: 1.15, largest: 1.3 } as const;
 export type TextSize = keyof typeof TEXT_SIZES;
 
 export function loadSettings(): Settings {
-  const settings: Settings = { music: 1, effects: 1, picture: "auto", text: "normal" };
+  const settings: Settings = { music: 1, effects: 1, picture: "auto", text: "normal", motion: "auto" };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS) ?? "{}") as Partial<Settings>;
     const level = (n: unknown) => (typeof n === "number" && n >= 0 && n <= 1 ? n : 1);
@@ -231,6 +287,7 @@ export function loadSettings(): Settings {
     settings.effects = level(saved.effects);
     if (saved.picture === "best" || saved.picture === "fast") settings.picture = saved.picture;
     if (saved.text === "large" || saved.text === "largest") settings.text = saved.text;
+    if (saved.motion === "full" || saved.motion === "less") settings.motion = saved.motion;
   } catch {
     // Nothing saved, or not by us.
   }
