@@ -13,12 +13,15 @@ import { Front } from "./scene/front.ts";
 import { Stage } from "./scene/stage.ts";
 import { World } from "./scene/world.ts";
 import { AWAY_MIN_SECONDS, DAY_SECONDS } from "./sim/balance.ts";
-import { Game, type Hen } from "./sim/game.ts";
-import { eggs } from "./sim/offers.ts";
+import { won } from "./sim/awards.ts";
+import { Game, type GameEvent, type Hen } from "./sim/game.ts";
+import { clockTime, eggs } from "./sim/offers.ts";
 import { traitOf } from "./sim/traits.ts";
 import { MABEL, yesterday } from "./sim/yesterday.ts";
 import { Curtain } from "./ui/curtain.ts";
-import { Hud, clockTime } from "./ui/hud.ts";
+import { awardsPage, held } from "./ui/awards.ts";
+import { awayHeading, heading } from "./ui/heading.ts";
+import { Hud } from "./ui/hud.ts";
 import { Menu, type Board } from "./ui/menu.ts";
 import { choose, download } from "./ui/files.ts";
 import { badFilePage, elsewherePage, newerPage, pausePage, replacePage, titlePage, type Desk } from "./ui/pages.ts";
@@ -26,6 +29,7 @@ import { about, arrivalPage, cardPage, companyPage, endPage, managerPage, movePa
 import { loadPictures } from "./ui/pictures.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
+const NAME = document.title;
 
 async function boot(): Promise<void> {
   // Development only: ?coldopen plays the opening again and leaves the save alone.
@@ -73,6 +77,11 @@ async function boot(): Promise<void> {
   let seating: number | null = null;
   /** When the player last left it. The flock works on, slowly, until they are back. */
   let leftAt = saved?.office.at ?? Date.now();
+  let awards = store.loadAwards();
+  /** What has happened since anybody last thought about awards. */
+  const heard = new Set<GameEvent["type"]>();
+  /** They have been thought about since the player came in. */
+  let reviewed = false;
 
   const hud = new Hud(game, {
     buy: (offer) => {
@@ -80,8 +89,8 @@ async function boot(): Promise<void> {
     },
     look: (id) => world.glance(id),
     ask: (question) => {
-      const { manager, move, people, company } = { manager: managerPage, move: movePage, people: peoplePage, company: companyPage };
-      openBoard(() => ({ manager, move, people, company })[question](floor));
+      const pages = { manager: managerPage, move: movePage, people: peoplePage, company: companyPage, awards: () => awardsPage(awards, floor.leave) };
+      openBoard(() => pages[question](floor));
     },
     wakeOne: () => {
       const sleeper = game.state.hens.find((h) => h.nap > 0);
@@ -96,9 +105,13 @@ async function boot(): Promise<void> {
     letItGo: () => game.askHimToLetGo(),
     catchGolden: () => game.catchGolden(),
     handOver: (ids) => game.handOver(ids),
+    learnedHolding: () => store.learnedHolding(),
     pause: () => pause(true),
     inset: (right, bottom) => stage.setInset(right, bottom),
   });
+
+  hud.awards = held(awards);
+  hud.knowsHolding = store.knowsHolding();
 
   // ---- Title screen, film, office, pause ------------------------------------
 
@@ -125,7 +138,8 @@ async function boot(): Promise<void> {
       leftAt = Date.now();
       void curtain.change(home);
     },
-    saveFile: () => download(`pecking-order-${game.state.company.office ? `office-${game.state.company.office + 1}-` : ""}day-${game.state.day}.json`, store.write(game, playing ? Date.now() : leftAt)),
+    saveFile: () => download(`pecking-order-${game.state.company.office ? `office-${game.state.company.office + 1}-` : ""}day-${game.state.day}.json`, store.write(game, playing ? Date.now() : leftAt, awards)),
+    awards: () => awards,
     openFile: () => void openFile(),
     apply: () => {
       sound.volume(settings.music, settings.effects);
@@ -182,6 +196,7 @@ async function boot(): Promise<void> {
     curtain.cut();
     curtain.dismissMabel();
     curtain.controls(false);
+    retitle();
     // Before the first office there is only yesterday's.
     if (open) front.show(game);
     else front.show(yesterday(), 0.74);
@@ -197,6 +212,8 @@ async function boot(): Promise<void> {
     hud.setGame(game);
     curtain.controls(true);
     playing = true;
+    reviewed = false;
+    heard.clear();
     // It was met before they left, so they have had their fuss.
     metFor = met() ? nextVisit() : "";
     if (waiting) firstMorning();
@@ -242,6 +259,7 @@ async function boot(): Promise<void> {
     waiting = unopened(game);
     open = true;
     news = "";
+    give(office.awards);
     store.save(game);
     home();
   }
@@ -254,6 +272,33 @@ async function boot(): Promise<void> {
     leaving = false;
     moveIn(found.office);
     enter(0);
+  }
+
+  /** On top of the ones the player has. */
+  function give(more: store.Awards): void {
+    awards = rehearsal ? new Map([...more, ...awards]) : store.keepAwards(awards, more);
+    hud.awards = held(awards);
+  }
+
+  /** Looks for service awards that have come due. */
+  function review(): void {
+    const due = won(game, heard).filter((a) => !awards.has(a.id));
+    heard.clear();
+    const late = !reviewed;
+    reviewed = true;
+    if (!due.length) return;
+    // An office from before there were awards has some coming, but nobody wrote down since when.
+    const given = late ? null : { office: game.state.company.office, day: game.state.day };
+    give(new Map(due.map((a) => [a.id, given])));
+    hud.award(due, late);
+    sound.award();
+  }
+
+  /** The words on the browser's tab. */
+  function retitle(): void {
+    const words = !playing || waiting || leaving && !rehearsal ? "" : document.hidden ? awayHeading(game, (Date.now() - seen) / 1000) : paused ? "Paused" : heading(game);
+    const title = words ? `${words} | ${NAME}` : NAME;
+    if (document.title !== title) document.title = title;
   }
 
   function roll(today: Game, after: () => void): void {
@@ -284,6 +329,7 @@ async function boot(): Promise<void> {
     hud.update();
     hud.clearTheWay();
     hud.nameTag(null, null);
+    retitle();
     menu.show("pause", board);
   }
 
@@ -291,6 +337,7 @@ async function boot(): Promise<void> {
     paused = stage.veiled = false;
     sound.hush(false);
     menu.close();
+    retitle();
   }
 
   /** Point at a desk for this hen, or stop doing that. */
@@ -486,6 +533,8 @@ async function boot(): Promise<void> {
 
   /** When the office last moved. */
   let seen = Date.now();
+  /** Keeps the tab's title going while nothing else is. */
+  let absence = 0;
   function welcomeBack(seconds: number): void {
     if (waiting) return;
     const { overtime, report } = game.absent(seconds);
@@ -512,12 +561,15 @@ async function boot(): Promise<void> {
   }
   document.addEventListener("visibilitychange", () => {
     sound.sleep(document.hidden);
+    clearInterval(absence);
     if (document.hidden) {
       if (playing) keep();
+      absence = window.setInterval(retitle, 1000);
     } else {
       lookAround();
       catchUp();
     }
+    retitle();
   });
   // The browser took the graphics card away and gave it back. The floors and signs
   // were drawn on canvases that went with it, so open the office again from the save.
@@ -536,6 +588,7 @@ async function boot(): Promise<void> {
   const speed = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get("speed") ?? 1) : 1;
   const frames = new Frames();
   let hudWait = 0;
+  let titleWait = 0;
   let saveWait = 5;
 
   /** Whatever has happened in the rules, shown and heard. */
@@ -543,6 +596,7 @@ async function boot(): Promise<void> {
     const short = (game.state.visit?.shortfall ?? 0) > 0;
     for (const e of game.events.splice(0)) {
       const hen = "hen" in e ? game.hen(e.hen) : undefined;
+      heard.add(e.type);
       world.on(e);
       hud.on(e);
       sound.on(e, short, hen && { trait: hen.trait, rank: hen.rank, first: game.isFirst(hen) });
@@ -586,6 +640,7 @@ async function boot(): Promise<void> {
 
     if ((hudWait -= dt) <= 0) {
       hudWait = 0.1;
+      review();
       hud.update();
       const s = game.state;
       const { amount, left } = game.due;
@@ -598,6 +653,10 @@ async function boot(): Promise<void> {
         0.6,
         s.day,
       );
+    }
+    if ((titleWait -= dt) <= 0) {
+      titleWait = 1;
+      retitle();
     }
     if (fresh && (fresh.left -= dt) <= 0) fresh = null;
     const who = seating ?? hud.pointed ?? hover ?? fresh?.id;

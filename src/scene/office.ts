@@ -2,12 +2,15 @@
 
 import * as THREE from "three";
 import { ASSETS, DESKS_PER_POD, MAX_PODS, type AssetId } from "../sim/balance.ts";
+import { catalogueIn } from "../sim/company.ts";
 import { FINISH, glazing, place, type Batch, type Kit } from "./kit.ts";
 import {
-  ASSET_SPOTS, DOOR, HOPPER, HOPPER_LINE, MANAGER, PLAN, TILE_D, TILE_W, VISITOR, podCenter, seat,
+  ASSET_SPOTS, DOOR, HOPPER, HOPPER_LINE, MANAGER, PLAN, ROAD_Y, ROAD_Z, TILE_D, TILE_W, TRUCK_PARK_X, VISITOR, podCenter, seat,
 } from "./layout.ts";
 import * as paint from "./paint.ts";
 import { LOOKS, type Look } from "./places.ts";
+import { Polisher } from "./polisher.ts";
+import { still } from "./still.ts";
 
 const SCREEN_ON = new THREE.Color(1.15, 1.18, 1.2);
 const SCREEN_NAP = new THREE.Color("#33586b");
@@ -75,6 +78,9 @@ export class Office {
   private steam: THREE.Sprite[] = [];
   private star: THREE.Mesh | null = null;
   private starName = "";
+  private wallboard: paint.Sign | null = null;
+  private jacks: THREE.Object3D | null = null;
+  polisher: Polisher | null = null;
   private time = 0;
   private dueSign = new paint.Sign(512, 256, (c, w, h, [top, bottom]) => {
     c.fillStyle = "#26323d";
@@ -118,6 +124,8 @@ export class Office {
   dress(site: Site): void {
     const same = site.office === this.site.office && site.branch === this.site.branch;
     this.site = site;
+    const sold = catalogueIn(site.office).map((a) => a.id);
+    for (const [id, tape] of this.tapes) tape.visible = sold.includes(id) && !this.assets.has(id);
     if (same) return;
     const look: Look = LOOKS[site.office]!;
     this.panels = look.pods.map((p) => new THREE.Color(p.panel));
@@ -207,14 +215,14 @@ export class Office {
   /** Back to an empty floor, for a different office. */
   clear(): void {
     for (const group of this.assets.values()) this.root.remove(group);
-    for (const tape of this.tapes.values()) tape.visible = true;
     this.assets.clear();
     this.vacated.clear();
     this.fresh = true;
     this.pops = [];
     this.reels = [];
     this.steam = [];
-    this.lights = this.handset = this.star = null;
+    this.lights = this.handset = this.star = this.jacks = null;
+    this.wallboard = this.polisher = null;
     this.starName = "";
     this.pods = 0;
     for (const floor of this.podFloors) floor.visible = false;
@@ -295,6 +303,25 @@ export class Office {
     const spot = ASSET_SPOTS[id];
     const group = this.kit.make(`asset_${id}`);
     group.position.set(spot.x, 0, spot.z);
+    group.rotation.y = spot.turn ?? 0;
+    const sign = furnish(this.kit, id, group);
+    if (id === "wallboard") this.wallboard = sign;
+    if (id === "parking") {
+      const [w, d] = [9.2, 3.1];
+      const bay = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: paint.bay(w, d), transparent: true, roughness: 1, depthWrite: false }));
+      bay.rotation.x = -Math.PI / 2;
+      bay.position.set(TRUCK_PARK_X - spot.x, ROAD_Y + 0.01, ROAD_Z - spot.z);
+      bay.receiveShadow = true;
+      group.add(bay);
+    }
+    if (id === "switchboard") {
+      this.jacks = this.kit.make("switchboard_lights");
+      group.add(this.jacks);
+    }
+    if (id === "polisher") {
+      this.polisher = new Polisher(this.kit);
+      group.add(this.polisher.root);
+    }
     if (id === "coffee") {
       for (let i = 0; i < 4; i++) {
         const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: STEAM, color: "#f4f8fa", transparent: true, depthWrite: false }));
@@ -302,7 +329,6 @@ export class Office {
         group.add(puff);
       }
     }
-    if (id === "poster") group.add(picture(paint.posterArt(), 1.42, 1.76, 0, 1.75, 0.062));
     if (id === "wall") {
       this.star = picture(paint.starArt("You?", "#fbf6ea"), 0.72, 0.9, 0, 1.56, 0.075);
       group.add(this.star);
@@ -325,7 +351,8 @@ export class Office {
       }
     }
     this.assets.set(id, group);
-    this.tapes.get(id)!.visible = false;
+    const tape = this.tapes.get(id);
+    if (tape) tape.visible = false;
     this.root.add(group);
     if (animate) {
       group.scale.setScalar(0.001);
@@ -345,6 +372,11 @@ export class Office {
     mat.map?.dispose();
     mat.map = paint.starArt(name, color);
     mat.needsUpdate = true;
+  }
+
+  /** Three things to know, and what each of them is. */
+  setWallboard(...words: string[]): void {
+    this.wallboard?.write(...words);
   }
 
   /** 0 = 9:00, 1 = 5:00. After that the clock waits with everybody else. */
@@ -385,6 +417,10 @@ export class Office {
     this.pops = this.pops.filter((p) => p.t < 1);
     for (const [i, reel] of this.reels.entries()) reel.rotation.z = -this.time * (2 + (i % 3));
     if (this.lights) this.lights.visible = Math.sin(this.time * 9) + Math.sin(this.time * 5.3) > -0.9;
+    if (this.jacks) {
+      const calling = looks.some((l) => l?.ringing);
+      this.jacks.visible = calling ? Math.sin(this.time * 16) > 0 : Math.sin(this.time * 0.9) > -0.8;
+    }
     for (const [i, puff] of this.steam.entries()) {
       const t = (this.time * 0.34 + i / this.steam.length) % 1;
       puff.position.set(-0.6 + Math.sin(this.time * 0.9 + i * 2) * 0.05 * (1 + t), 1.75 + t * 0.8, 0);
@@ -499,13 +535,14 @@ export class Office {
     }
 
     for (const a of ASSETS) {
-      const s = ASSET_SPOTS[a.id];
+      const { x, z, w, d, turn = 0 } = ASSET_SPOTS[a.id];
+      if (!w || !d) continue;
       const mark = new THREE.Mesh(
-        new THREE.PlaneGeometry(s.w, s.d),
-        new THREE.MeshStandardMaterial({ map: paint.tape(s.w, s.d), transparent: true, roughness: 1, opacity: 0.75 }),
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshStandardMaterial({ map: paint.tape(w, d), transparent: true, roughness: 1, opacity: 0.75 }),
       );
-      mark.rotation.x = -Math.PI / 2;
-      mark.position.set(s.x, 0.014, s.z);
+      mark.rotation.set(-Math.PI / 2, 0, turn);
+      mark.position.set(x, 0.014, z);
       mark.receiveShadow = true;
       this.tapes.set(a.id, mark);
       this.root.add(mark);
@@ -595,6 +632,30 @@ export function picture(map: THREE.Texture, w: number, h: number, x: number, y: 
   mesh.position.set(x, y, z);
   mesh.receiveShadow = true;
   return mesh;
+}
+
+const BRONZE = new THREE.MeshStandardMaterial({ color: "#a87a3d", metalness: 0.72, roughness: 0.36, envMapIntensity: 1.5 });
+
+/** What is written on it, or stands on it, that did not come from Blender in one piece.
+ *  The shop's pictures have to have this too. Gives back the sign, if it is one that changes. */
+export function furnish(kit: Kit, id: AssetId, group: THREE.Object3D): paint.Sign | null {
+  if (id === "poster") group.add(picture(paint.posterArt(), 1.42, 1.76, 0, 1.75, 0.062));
+  if (id === "parking") group.add(picture(paint.reserved(), 1.26, 0.81, 0, 1.62, 0.079));
+  if (id === "statue") {
+    const plate = picture(paint.plaque(), 0.80, 0.42, 0, 0.84, 0.584);
+    plate.rotation.x = THREE.MathUtils.degToRad(-3);
+    const hen = still(kit, ["hen_comb", "acc_tie"], true);
+    hen.traverse((o) => o instanceof THREE.Mesh && (o.material = BRONZE));
+    hen.scale.setScalar(1.75);
+    hen.position.y = 1.37;
+    group.add(plate, hen);
+  }
+  if (id !== "wallboard") return null;
+  const sign = paint.wallboard();
+  const face = picture(sign.texture, 4.16, 0.84, 0, 3.06, 0.08);
+  face.material = new THREE.MeshBasicMaterial({ map: sign.texture });
+  group.add(face);
+  return sign;
 }
 
 /** Brightens or dims everything that glows, such as headlights and lamps. */

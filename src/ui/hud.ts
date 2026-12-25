@@ -4,7 +4,8 @@
 import * as B from "../sim/balance.ts";
 import type { DayRecord, Game, GameEvent, Hen, PayStyle, Visit } from "../sim/game.ts";
 import { goals } from "../sim/goals.ts";
-import { daysUntil, dueAt, eggs, offers, outlook, rate, type Offer, type Question } from "../sim/offers.ts";
+import { AWARDS, type AwardDef } from "../sim/awards.ts";
+import { clockTime, daysUntil, dueAt, eggs, holdOn, offers, outlook, rate, type Offer, type Question } from "../sim/offers.ts";
 import { traitOf } from "../sim/traits.ts";
 import { byUse, heldStill } from "./order.ts";
 import { about, count, names } from "./people.ts";
@@ -13,7 +14,7 @@ import { PICTURES } from "./pictures.ts";
 export interface HudActions {
   buy(offer: Offer): void;
   /** Open the board this row is about. */
-  ask(question: Question | "people" | "company"): void;
+  ask(question: Question | "people" | "company" | "awards"): void;
   /** Show something the office already has. */
   look(id: B.AssetId): void;
   wakeOne(): void;
@@ -25,6 +26,8 @@ export interface HudActions {
   letItGo(): void;
   catchGolden(): void;
   handOver(ids: number[]): void;
+  /** They know about holding a button in the shop now. */
+  learnedHolding(): void;
   pause(): void;
   inset(right: number, bottom: number): void;
 }
@@ -114,6 +117,11 @@ export class Hud {
   private seat = $<HTMLButtonElement>(".seat");
   /** Who the player is finding a desk for. */
   seating: Hen | null = null;
+  /** How many of the service awards the player has. */
+  awards = 0;
+  knowsHolding = false;
+  /** The row that was tapped last, and when the last few times were. */
+  private taps: { key: string; at: number[] } = { key: "", at: [] };
 
   constructor(game: Game, actions: HudActions) {
     this.game = game;
@@ -181,9 +189,15 @@ export class Hud {
     this.seen.clear();
     this.reading = -1;
     this.seating = null;
-    // He comes at noon as well, in some offices.
-    this.hours[B.DAY_CLOSES_AT - B.DAY_OPENS_AT - (B.DAY_CLOSES_AT - 12)]!.classList.toggle("visit-too", game.place.twice === true && !game.state.truck);
+    this.markVisit();
     this.show("flock");
+  }
+
+  /** He comes for half of it earlier on, in some offices. */
+  private markVisit(): void {
+    const { place, state, firstVisit } = this.game;
+    const at = (B.DAY_SECONDS - firstVisit) / (B.DAY_SECONDS / (B.DAY_CLOSES_AT - B.DAY_OPENS_AT));
+    this.hours.forEach((li, i) => li.classList.toggle("visit-too", place.twice === true && !state.truck && i === at));
   }
 
   // ---- Shop ---------------------------------------------------------------
@@ -230,34 +244,72 @@ export class Hud {
     root.append(img, text, deal);
     const row: Row = { root, title, owned, detail, note, price, offer };
 
-    // Hold to keep buying.
-    let hold = 0;
-    const stop = () => {
-      clearTimeout(hold);
-      hold = 0;
+    const buy = (what: Offer): boolean => {
+      const before = this.game.state.eggs;
+      this.actions.buy(what);
+      if (this.game.state.eggs >= before) return false;
+      replay(root, "bought");
+      return true;
     };
+    // Hold to keep buying, with a mouse, a finger or Enter. What it buys next is worked
+    // out fresh each time, because the row may not have caught up with the last one.
+    let hold = 0;
+    /** How many this press has bought. */
+    let bought = 0;
+    const stop = () => clearTimeout(hold);
     const again = () => {
       hold = window.setTimeout(() => {
-        if (root.getAttribute("aria-disabled") === "true" || row.offer.price === null || row.offer.asks) return stop();
-        buy();
+        const next = root.isConnected ? holdOn(this.game, offer.key) : null;
+        // If it was tight to begin with, letting go still buys the one that was tapped.
+        if (next === "tight") this.toast(bought ? `Stopped there. One more would cut it fine for ${dueAt(this.game)}.` : `It is tight for ${dueAt(this.game)}. One at a time from here.`, true);
+        if (next === null || next === "tight" || !buy(next)) return;
+        bought++;
+        if (bought > 1) this.knowNow();
         again();
       }, 130);
     };
-    const buy = () => {
-      if (row.offer.asks) return this.game.state.visit ? undefined : this.actions.ask(row.offer.asks);
-      if (row.offer.price === null) return row.offer.asset && this.actions.look(row.offer.asset);
-      const before = this.game.state.eggs;
-      this.actions.buy(row.offer);
-      if (this.game.state.eggs < before) replay(root, "bought");
-    };
-    for (const name of ["fresh", "bought"]) root.addEventListener("animationend", () => root.classList.remove(name));
-    root.addEventListener("click", buy);
-    root.addEventListener("pointerdown", () => {
+    const press = (already: number) => {
       stop();
+      bought = already;
       hold = window.setTimeout(again, 420);
+    };
+    root.addEventListener("click", (e) => {
+      // Letting go after a hold is a click too, but nobody means it as one more.
+      if (bought && e.detail > 0) return;
+      const what = row.offer;
+      if (what.asks) return this.game.state.visit ? undefined : this.actions.ask(what.asks);
+      if (what.price === null) return what.asset && this.actions.look(what.asset);
+      if (buy(what)) this.tapped(what.key);
     });
-    for (const type of ["pointerup", "pointerleave", "pointercancel"] as const) root.addEventListener(type, stop);
+    root.addEventListener("pointerdown", (e) => e.button === 0 && press(0));
+    for (const type of ["pointerup", "pointerleave", "pointercancel", "keyup", "blur"] as const) root.addEventListener(type, stop);
+    root.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      // By itself a held key clicks thirty times a second.
+      if (e.repeat) e.preventDefault();
+      else press(1);
+    });
+    // On a phone, holding a picture offers to save it.
+    root.addEventListener("contextmenu", (e) => e.preventDefault());
+    for (const name of ["fresh", "bought"]) root.addEventListener("animationend", () => root.classList.remove(name));
     return row;
+  }
+
+  private knowNow(): void {
+    if (this.knowsHolding) return;
+    this.knowsHolding = true;
+    this.actions.learnedHolding();
+  }
+
+  /** Somebody buying the same thing one tap at a time has not heard that there is another way. */
+  private tapped(key: string): void {
+    if (this.knowsHolding) return;
+    const now = performance.now();
+    this.taps = { key, at: [...(this.taps.key === key ? this.taps.at : []), now].filter((at) => now - at < 6000) };
+    const next = this.taps.at.length < 3 ? null : holdOn(this.game, key);
+    if (next === null || next === "tight") return;
+    this.knowNow();
+    this.toast("Hold the button to keep buying. It stops before you run short.");
   }
 
   private updateShop(): void {
@@ -303,6 +355,14 @@ export class Hud {
     }
     // The map remembers the order on screen, for the next time it has to hold still.
     this.rows = new Map(shown.map((o) => [o.key, this.rows.get(o.key)!]));
+  }
+
+  /** Something for the wall. `late` ones were due before anybody looked. */
+  award(given: readonly AwardDef[], late: boolean): void {
+    // It is the same news as the goal, so once is enough.
+    for (const { goal } of given) if (goal) this.known?.add(goal);
+    if (late && given.length > 1) this.toast(`${given.length} service awards were waiting for you. They are under Records.`);
+    else for (const { name, what } of given) this.toast(`Service award: ${name}. ${what}.`);
   }
 
   /** Says it once when a choice opens up or a goal is reached, but not about how things already were. */
@@ -364,15 +424,18 @@ export class Hud {
   private records(): void {
     const s = this.game.state;
     if (s.days.length > 0) this.panel.append(this.daysChart(s.days));
-    const files = (label: string, value: string, ask: "people" | "company") => {
+    const files = (label: string, value: () => string, ask: "people" | "company" | "awards") => {
       const button = el("button", "files");
       button.type = "button";
-      button.append(el("span", "", label), el("span", "", value));
+      const out = el("span", "", value());
+      button.append(el("span", "", label), out);
+      this.facts.push({ out, value });
       button.addEventListener("click", () => this.actions.ask(ask));
       this.panel.append(button);
     };
-    files("Personnel files", count(s.hens.length + (s.manager ? 1 : 0), "hen"), "people");
-    if (s.company.past.length) files("The company", `Office ${s.company.office + 1}`, "company");
+    files("Personnel files", () => count(s.hens.length + (s.manager ? 1 : 0), "hen"), "people");
+    files("Service awards", () => `${this.awards} of ${AWARDS.length}`, "awards");
+    if (s.company.past.length) files("The company", () => `Office ${s.company.office + 1}`, "company");
     const facts = el("dl", "facts");
     const fact = (name: string, value: () => string) => {
       const div = el("div");
@@ -724,6 +787,8 @@ export class Hud {
     if (e.type === "phoneAnswered") this.toast("You kept the farmer talking for 15 seconds.");
     if (e.type === "golden") this.toast("A golden egg rolled out of the nest.");
     if (e.type === "goldenCaught") this.toast(`Golden egg: ${eggs(e.amount)} eggs`);
+    if (e.type === "goldenSwept") this.toast(`The floor polisher brought in a golden egg: ${eggs(e.amount)} eggs`);
+    if (e.type === "asset") this.markVisit();
     if (e.type === "newDay") {
       const { quiet, pods } = this.game.state;
       const news: string[] = [];
@@ -733,7 +798,7 @@ export class Hud {
     }
     if (e.type === "manager") this.toast(`${this.game.hen(e.hen)!.name} has the desk by the door.`);
     if (e.type === "truck") {
-      this.hours.forEach((li) => li.classList.remove("visit-too"));
+      this.markVisit();
       this.toast("The truck is yours. The farmer walked home.");
     }
     if (e.type === "newDay" && this.tab === "records") this.show("records");
@@ -829,11 +894,4 @@ function settled(v: Visit, letGo: boolean): string {
   if (v.stage === "leave" && v.taken.length === 0 && letGo) return "The farmer lets it go";
   if (v.taken.length === 0) return `The farmer is ${eggs(v.shortfall)} short`;
   return `He takes ${v.taken.length === 1 ? v.taken[0]!.name : `${v.taken.length} hens`} instead`;
-}
-
-export function clockTime(left: number): string {
-  const hours = B.DAY_CLOSES_AT - (left / B.DAY_SECONDS) * (B.DAY_CLOSES_AT - B.DAY_OPENS_AT);
-  const minutes = Math.floor((hours * 60) / 5) * 5;
-  const h = Math.floor(minutes / 60);
-  return `${((h + 11) % 12) + 1}:${String(minutes % 60).padStart(2, "0")}`;
 }

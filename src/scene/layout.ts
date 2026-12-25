@@ -94,7 +94,7 @@ export function wayOut(desk: number, guarded = false): Vector3[] {
 }
 
 /** The gap between the north departments and the south ones, clear from side to side. */
-const CROSSING = 1.4;
+export const CROSSING = 1.4;
 
 /** From one desk to another, without walking through anybody's. */
 export function wayAcross(from: number, to: number): Vector3[] {
@@ -107,8 +107,18 @@ export function wayAcross(from: number, to: number): Vector3[] {
   return [...out.slice(1, 4), ...cross, ...into.slice(2)];
 }
 
-/** Assets line the north wall in price order. `w` and `d` are the taped-out footprint. */
-export const ASSET_SPOTS: Record<AssetId, { x: number; z: number; w: number; d: number }> = {
+export interface Spot {
+  x: number;
+  z: number;
+  /** The footprint taped out for it. What hangs up, or stands outside, has none. */
+  w?: number;
+  d?: number;
+  turn?: number;
+}
+
+/** What Downtown sells lines the north wall in price order. The rest goes in front of
+ *  that, along the west wall, and out on the pavement. */
+export const ASSET_SPOTS: Record<AssetId, Spot> = {
   coffee: { x: -12.9, z: -8.2, w: 2.6, d: 1.2 },
   cooler: { x: -10.7, z: -8.2, w: 0.9, d: 1.0 },
   poster: { x: -8.8, z: -8.2, w: 1.9, d: 0.9 },
@@ -119,4 +129,15 @@ export const ASSET_SPOTS: Record<AssetId, { x: number; z: number; w: number; d: 
   nest: { x: 4.5, z: -7.9, w: 1.4, d: 1.4 },
   mainframe: { x: 7.5, z: -8.1, w: 3.3, d: 1.2 },
   wall: { x: 11.4, z: -8.3, w: 2.6, d: 1.0 },
+  speakers: { x: -10.4, z: -6.2, w: 1.3, d: 1.0 },
+  parking: { x: 5.0, z: 12.35 },
+  wallboard: { x: 3.07, z: -8.85 },
+  switchboard: { x: -14.1, z: 1.4, w: 2.2, d: 1.1, turn: Math.PI / 2 },
+  tennis: { x: -7.2, z: -6.1, w: 2.9, d: 1.6 },
+  noise: { x: 5.2, z: -5.9, w: 1.0, d: 1.0 },
+  vending: { x: -13.6, z: -6.2, w: 1.7, d: 1.1, turn: 0.7 },
+  polisher: { x: 9.9, z: -6.1, w: 1.3, d: 1.2 },
+  ticker: { x: -2.2, z: -6.2, w: 0.9, d: 1.5 },
+  green: { x: 12.6, z: 9.9 },
+  statue: { x: 7.3, z: 10.1 },
 };
